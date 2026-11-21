@@ -195,6 +195,17 @@ class MissionTaskSampleAssignmentTest extends TestCase
         $this->assertSame(1, $om['reception']['taches_receptionnees']);
         $this->assertSame(['1233ID'], $om['reception']['pv_numbers']);
         $this->assertSame([$sample->transco_number], $om['reception']['numeros_reception']);
+        $this->assertSame(1, $om['reception']['jalons']);
+        $this->assertSame(1, $om['reception']['jalons_receptionnes']);
+        $this->assertSame('Contrôle de béton', $om['reception']['groupes'][0]['libelle']);
+        $this->assertSame([$sample->transco_number], $om['reception']['groupes'][0]['numeros_transco']);
+        $this->assertSame(['1233ID'], $om['reception']['groupes'][0]['pv_numbers']);
+
+        // Fiche de l'OdM labo : jalons réceptionnés + PV de la mission terrain sur la tâche.
+        $fiche = $this->actingAs($lab, 'sanctum')->getJson('/api/ordres-mission/'.$om['id'])->assertOk();
+        $this->assertTrue($fiche->json('reception.groupes.0.recu'));
+        $this->assertSame([$sample->fold_number], $fiche->json('reception.groupes.0.folds'));
+        $this->assertSame(['1233ID'], $fiche->json('lignes.0.mission_tasks.0.samples.0.task.pv_numbers'));
     }
 
     public function test_received_sample_replaces_a_fold_left_in_transit_on_the_labo_task(): void

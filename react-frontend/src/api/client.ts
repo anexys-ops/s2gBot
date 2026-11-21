@@ -3614,14 +3614,38 @@ export interface OrdreMissionLigne {
   equipment?: { id: number; name: string; code?: string } | null
   articleAction?: ArticleAction | null
   article?: { id: number; code: string; libelle: string; unite?: string | null } | null
-  missionTasks?: MissionTask[]
+  mission_tasks?: MissionTask[]
+}
+
+/** Un jalon du devis (ou une ligne hors jalon) d'un ordre de mission, avec son état de réception. */
+export interface OrdreMissionReceptionGroupe {
+  key: string
+  jalon: { id: string; code: string | null; label: string } | null
+  libelle: string
+  taches: number
+  taches_receptionnees: number
+  recu: boolean
+  folds: string[]
+  numeros_transco: string[]
+  pv_numbers: string[]
+  derniere_reception_at: string | null
+}
+
+export interface OrdreMissionReception {
+  taches: number
+  taches_receptionnees: number
+  jalons: number
+  jalons_receptionnes: number
+  pv_numbers: string[]
+  numeros_reception: string[]
+  groupes: OrdreMissionReceptionGroupe[]
 }
 
 export interface OrdreMission {
   id: number
   numero: string
-  /** Suivi de réception (liste) : tâches dont l'échantillon est arrivé au labo, PV, n° de réception. */
-  reception?: { taches: number; taches_receptionnees: number; pv_numbers: string[]; numeros_reception: string[] }
+  /** Suivi de réception (liste + fiche), regroupé par jalon du devis. numeros_reception = n° transco. */
+  reception?: OrdreMissionReception
   unique_number?: string
   bon_commande_id: number
   dossier_id?: number | null

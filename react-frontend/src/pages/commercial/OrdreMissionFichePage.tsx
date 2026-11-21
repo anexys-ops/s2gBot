@@ -22,7 +22,7 @@ import StatusBadge, { ligneStatutBadgeProps, ordreMissionStatutBadgeProps } from
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import CentreGroupField from '../../components/centres/CentreGroupField'
 import { useAuth } from '../../contexts/AuthContext'
-import { dateInputFromApi } from '../../lib/appLocale'
+import { dateInputFromApi, formatAppDate } from '../../lib/appLocale'
 import {
   ordreMissionBonCommande,
   ordreMissionDossier,
@@ -213,6 +213,74 @@ function JalonBulkControls({
         {pending ? 'Validation…' : `Valider (${group.lignes.length})`}
       </button>
     </div>
+  )
+}
+
+/** N° transco des échantillons rattachés à une tâche. */
+function taskTranscos(task: MissionTask): string[] {
+  return [...new Set((task.samples ?? []).map((s) => s.transco_number).filter((v): v is string => !!v))]
+}
+
+/** N° PV de la tâche et des missions terrain qui ont produit ses FOLD (tâche labo). */
+function taskPvNumbers(task: MissionTask): string[] {
+  const pv = [...(task.pv_numbers ?? []), ...(task.samples ?? []).flatMap((s) => s.task?.pv_numbers ?? [])]
+  return [...new Set(pv.map(String))]
+}
+
+/** Bloc « Jalons réceptionnés » : jalons de l'OdM dont un échantillon est arrivé au labo. */
+function OmJalonsReceptionnes({ om }: { om: OrdreMission }) {
+  const r = om.reception
+  if (!r || !r.jalons) return null
+  const recus = r.groupes.filter((g) => g.recu)
+  const chantier = om.site?.name ?? om.dossier?.site?.name ?? '—'
+  return (
+    <section className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: '1rem' }} aria-label="Jalons réceptionnés">
+      <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--color-border)', display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <span style={{ fontWeight: 600 }}>Jalons réceptionnés</span>
+        <StatusBadge variant={recus.length === 0 ? 'neutral' : recus.length >= r.jalons ? 'success' : 'warning'} size="sm">
+          {recus.length}/{r.jalons} jalon{r.jalons > 1 ? 's' : ''}
+        </StatusBadge>
+        {r.groupes.some((g) => !g.recu) ? (
+          <span className="text-muted" style={{ fontSize: '0.82rem' }}>
+            En attente : {r.groupes.filter((g) => !g.recu).map((g) => g.libelle).join(', ')}
+          </span>
+        ) : null}
+      </div>
+      {recus.length === 0 ? (
+        <p className="text-muted" style={{ padding: '0.75rem 1rem', margin: 0 }}>Aucun jalon réceptionné pour le moment.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table data-table--compact">
+            <thead>
+              <tr>
+                <th>Jalon</th>
+                <th>N° transco</th>
+                <th>N° PV client</th>
+                <th>FOLD</th>
+                <th>Chantier</th>
+                <th>Client</th>
+                <th>Tâches</th>
+                <th>Réceptionné le</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recus.map((g) => (
+                <tr key={g.key}>
+                  <td><strong>{g.libelle}</strong></td>
+                  <td>{g.numeros_transco.join(', ') || '—'}</td>
+                  <td>{g.pv_numbers.join(', ') || '—'}</td>
+                  <td>{g.folds.join(', ') || '—'}</td>
+                  <td>{chantier}</td>
+                  <td>{om.client?.name ?? '—'}</td>
+                  <td>{g.taches_receptionnees}/{g.taches}</td>
+                  <td>{g.derniere_reception_at ? formatAppDate(g.derniere_reception_at) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -671,6 +739,8 @@ export default function OrdreMissionFichePage() {
         ) : null}
       </section>
 
+      <OmJalonsReceptionnes om={om} />
+
       {/* Lignes */}
       <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: '1rem' }}>
         <div
@@ -909,18 +979,23 @@ export default function OrdreMissionFichePage() {
                           </div>
                         </td>
                         <td style={{ fontSize: '0.8rem' }}>
-                          {ligne.missionTasks?.[0] ? (
+                          {ligne.mission_tasks?.[0] ? (
                             <>
                               <div>
                                 <strong>FOLD :</strong>{' '}
-                                {ligne.missionTasks[0].samples?.length
-                                  ? ligne.missionTasks[0].samples.map((s) => s.fold_number).filter(Boolean).join(', ')
+                                {ligne.mission_tasks[0].samples?.length
+                                  ? ligne.mission_tasks[0].samples.map((s) => s.fold_number).filter(Boolean).join(', ')
                                   : '—'}
                               </div>
+                              {taskTranscos(ligne.mission_tasks[0]).length ? (
+                                <div>
+                                  <strong>Transco :</strong> {taskTranscos(ligne.mission_tasks[0]).join(', ')}
+                                </div>
+                              ) : null}
                               <div>
                                 <strong>PV :</strong>{' '}
-                                {ligne.missionTasks[0].pv_numbers?.length
-                                  ? ligne.missionTasks[0].pv_numbers.join(', ')
+                                {taskPvNumbers(ligne.mission_tasks[0]).length
+                                  ? taskPvNumbers(ligne.mission_tasks[0]).join(', ')
                                   : '—'}
                               </div>
                             </>
@@ -937,13 +1012,13 @@ export default function OrdreMissionFichePage() {
                               >
                                 {isSavingThisLine ? 'Validation…' : 'Valider'}
                               </button>
-                              {om.type === 'labo' && ligne.missionTasks?.[0] ? (
+                              {om.type === 'labo' && ligne.mission_tasks?.[0] ? (
                                 <button
                                   type="button"
                                   className="btn btn-secondary btn-sm"
-                                  onClick={() => setFoldTask(ligne.missionTasks![0])}
+                                  onClick={() => setFoldTask(ligne.mission_tasks![0])}
                                 >
-                                  FOLD{ligne.missionTasks[0].samples?.length ? ` (${ligne.missionTasks[0].samples.length})` : ''}
+                                  FOLD{ligne.mission_tasks[0].samples?.length ? ` (${ligne.mission_tasks[0].samples.length})` : ''}
                                 </button>
                               ) : null}
                               <button

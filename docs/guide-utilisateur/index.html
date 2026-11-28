@@ -1,0 +1,653 @@
+<title>Guide utilisateur S2G Lab BTP</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout : sommaire latéral collant (desktop) + colonne de lecture ~68ch ; une colonne sur mobile. */
+:root {
+  --bg: #f7f6f3;
+  --surface: #ffffff;
+  --fg: #1d2330;
+  --muted: #5d6474;
+  --line: #e2ded6;
+  --accent: #b4521f;       /* cuivre, repris des boutons de l'application */
+  --accent-soft: #f6e7dc;
+  --navy: #22324f;         /* bandeau des pages de l'application */
+  --navy-soft: #e6ebf3;
+  --ok: #2f7d4f; --ok-soft: #e3f2e8;
+  --warn: #9a6a0b; --warn-soft: #fbf0d6;
+  --info: #2c5d9e; --info-soft: #e3ecf8;
+  --grey-soft: #eceae6;
+  --shadow: 0 1px 2px rgba(29,35,48,.06), 0 6px 20px rgba(29,35,48,.06);
+  --f-display: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171d; --surface: #1c2028; --fg: #e8e6e1; --muted: #a2a7b3; --line: #2e333d;
+    --accent: #e08a55; --accent-soft: #3a2619; --navy: #8fa8d4; --navy-soft: #1f2a3d;
+    --ok: #6cc391; --ok-soft: #1b3125; --warn: #e2b04f; --warn-soft: #362a12;
+    --info: #86b1ea; --info-soft: #1b2a40; --grey-soft: #2a2e36;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14171d; --surface: #1c2028; --fg: #e8e6e1; --muted: #a2a7b3; --line: #2e333d;
+  --accent: #e08a55; --accent-soft: #3a2619; --navy: #8fa8d4; --navy-soft: #1f2a3d;
+  --ok: #6cc391; --ok-soft: #1b3125; --warn: #e2b04f; --warn-soft: #362a12;
+  --info: #86b1ea; --info-soft: #1b2a40; --grey-soft: #2a2e36;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
+  color-scheme: dark;
+}
+html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 17px/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+.shell { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 56px; padding-block: 40px 80px; }
+@media (max-width: 900px) { .shell { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 24px 56px; } }
+
+/* Sommaire */
+nav.toc { position: sticky; top: calc(24px + env(safe-area-inset-top, 0px)); align-self: start; max-height: calc(100vh - 48px); overflow: auto; font-size: 15px; }
+nav.toc .brand { font-family: var(--f-display); font-weight: 800; font-size: 15px; color: var(--navy); letter-spacing: .02em; margin-bottom: 14px; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+nav.toc li.grp { margin-top: 12px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; padding-left: 10px; }
+nav.toc a { display: block; padding: 4px 10px; border-radius: 6px; color: var(--fg); text-decoration: none; border-left: 2px solid transparent; }
+nav.toc a:hover { background: var(--grey-soft); }
+nav.toc a.on { border-left-color: var(--accent); color: var(--accent); font-weight: 600; }
+@media (max-width: 900px) {
+  nav.toc { position: static; max-height: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  nav.toc ol { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  nav.toc li.grp { grid-column: 1 / -1; }
+}
+
+main { min-width: 0; }
+.prose { max-width: 70ch; }
+
+header.cover { border-bottom: 1px solid var(--line); padding-bottom: 28px; margin-bottom: 8px; }
+.eyebrow { font: 700 12px/1 var(--f-display); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 800 clamp(30px, 4.4vw, 44px)/1.12 var(--f-display); margin: 12px 0 14px; text-wrap: balance; color: var(--fg); }
+.lede { font-size: 19px; color: var(--muted); max-width: 62ch; margin: 0; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 18px; font-size: 14px; color: var(--muted); }
+.meta b { color: var(--fg); font-weight: 600; }
+
+section { padding-top: 44px; }
+h2 { font: 800 26px/1.2 var(--f-display); margin: 0 0 6px; text-wrap: balance; }
+h2 .num { color: var(--accent); margin-right: 10px; font-variant-numeric: tabular-nums; }
+h3 { font: 700 19px/1.3 var(--f-display); margin: 28px 0 6px; }
+p { margin: 10px 0; }
+.where { font-size: 14px; color: var(--muted); margin: 0 0 14px; }
+.where span { font-family: var(--f-mono); font-size: 12.5px; background: var(--grey-soft); color: var(--fg); padding: 2px 6px; border-radius: 4px; }
+ul, ol.steps { padding-left: 1.3em; margin: 10px 0; }
+li { margin: 4px 0; }
+ol.steps li::marker { color: var(--accent); font-weight: 700; }
+.ui { font-weight: 600; white-space: nowrap; }
+.btn { display: inline-block; font: 600 14px/1.2 var(--f-body); padding: 2px 8px; border-radius: 5px; background: var(--accent); color: #fff; white-space: nowrap; }
+:root:not([data-theme="light"]) .btn { color: #fff; }
+.code { font-family: var(--f-mono); font-size: 13.5px; background: var(--navy-soft); color: var(--navy); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+
+figure { margin: 18px 0 8px; max-width: 880px; }
+figure button { display: block; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); cursor: zoom-in; width: 100%; }
+figure img { display: block; width: 100%; height: auto; }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
+
+.note { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 16px; margin: 16px 0; font-size: 16px; max-width: 70ch; }
+.note b:first-child { color: var(--accent); }
+.note.warn { background: var(--warn-soft); border-color: transparent; }
+.note.warn b:first-child { color: var(--warn); }
+
+/* Chaîne métier */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 18px 0; padding: 0; list-style: none; max-width: 880px; }
+.flow li { margin: 0; display: flex; align-items: center; gap: 8px; }
+.flow .step { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 14.5px; line-height: 1.3; }
+.flow .step b { display: block; font-family: var(--f-display); font-size: 14.5px; }
+.flow .step small { color: var(--muted); font-size: 12.5px; }
+.flow li:not(:last-child)::after { content: "→"; color: var(--accent); font-weight: 700; }
+
+/* Pastilles de statut */
+.pill { display: inline-block; font-size: 13px; line-height: 1.2; padding: 2px 9px; border-radius: 999px; white-space: nowrap; margin: 2px 2px; background: var(--grey-soft); color: var(--fg); }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.info { background: var(--info-soft); color: var(--info); }
+.pill.bad { background: var(--accent-soft); color: var(--accent); }
+
+.tablewrap { overflow-x: auto; max-width: 880px; margin: 14px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font: 700 12.5px/1.3 var(--f-display); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+
+dl.gloss { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; max-width: 76ch; }
+dl.gloss dt { font-family: var(--f-mono); font-size: 14px; font-weight: 500; color: var(--navy); padding-top: 2px; }
+dl.gloss dd { margin: 0; }
+@media (max-width: 520px) { dl.gloss { grid-template-columns: minmax(0, 1fr); } dl.gloss dd { margin-bottom: 8px; } }
+
+footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+
+dialog { border: 0; padding: 0; background: transparent; max-width: min(1440px, 96vw); }
+dialog::backdrop { background: rgba(10,12,16,.82); }
+dialog img { display: block; max-width: 96vw; max-height: 90vh; width: auto; height: auto; border-radius: 8px; }
+dialog p { color: #e8e6e1; text-align: center; font-size: 14px; margin: 10px 0 0; }
+</style>
+
+<div class="shell">
+  <nav class="toc" aria-label="Sommaire">
+    <div class="brand">S2G · Lab BTP</div>
+    <ol id="toc">
+      <li><a href="#presentation">Présentation</a></li>
+      <li><a href="#connexion">Connexion et navigation</a></li>
+      <li><a href="#accueil">Tableau de bord</a></li>
+      <li class="grp">Commercial</li>
+      <li><a href="#clients">Clients et chantiers</a></li>
+      <li><a href="#dossiers">Dossiers</a></li>
+      <li><a href="#devis">Devis</a></li>
+      <li><a href="#bc">Bons de commande</a></li>
+      <li class="grp">Planification et terrain</li>
+      <li><a href="#om">Ordres de mission</a></li>
+      <li><a href="#planning">Plannings</a></li>
+      <li><a href="#taches">Tâches</a></li>
+      <li><a href="#carte">Carte et mesures terrain</a></li>
+      <li><a href="#ndf">Notes de frais</a></li>
+      <li class="grp">Laboratoire</li>
+      <li><a href="#reception">Réception des échantillons</a></li>
+      <li><a href="#rapports">Rapports</a></li>
+      <li class="grp">Livraison et facturation</li>
+      <li><a href="#bl">Bons de livraison</a></li>
+      <li><a href="#factures">Factures</a></li>
+      <li class="grp">Ressources et pilotage</li>
+      <li><a href="#materiel">Matériel</a></li>
+      <li><a href="#catalogue">Catalogue</a></li>
+      <li><a href="#stats">Statistiques</a></li>
+      <li><a href="#admin">Administration</a></li>
+      <li><a href="#portail">Portail client</a></li>
+      <li class="grp">Annexes</li>
+      <li><a href="#statuts">Tableau des statuts</a></li>
+      <li><a href="#glossaire">Glossaire</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="cover">
+      <div class="eyebrow">Guide utilisateur</div>
+      <h1>Plateforme S2G Lab BTP</h1>
+      <p class="lede">Ce guide présente chaque espace de la plateforme du laboratoire : du devis à la facture, en passant par le terrain, le laboratoire et les rapports. Chaque écran est illustré par une capture de l'application.</p>
+      <div class="meta"><span>Version de l'application : <b>1.11.85</b></span><span>Mis à jour le <b>1er novembre 2026</b></span><span>Adresse : <b>s2g.apps-dev.fr</b></span></div>
+    </header>
+
+    <!-- 1 -->
+    <section id="presentation" class="prose">
+      <h2><span class="num">1</span>Présentation</h2>
+      <p>La plateforme réunit dans un seul outil le travail commercial, la planification des interventions, les essais de laboratoire et la facturation. Chaque affaire suit le même chemin :</p>
+      <ol class="flow" aria-label="Chaîne métier">
+        <li><span class="step"><b>Devis</b><small>proposition au client</small></span></li>
+        <li><span class="step"><b>Bon de commande</b><small>devis accepté</small></span></li>
+        <li><span class="step"><b>Ordres de mission</b><small>terrain, labo, ingénieur</small></span></li>
+        <li><span class="step"><b>Tâches</b><small>interventions et essais</small></span></li>
+        <li><span class="step"><b>Rapports</b><small>essais et mission</small></span></li>
+        <li><span class="step"><b>Bon de livraison</b><small>quantités livrées</small></span></li>
+        <li><span class="step"><b>Facture</b><small>encaissement</small></span></li>
+      </ol>
+      <p>Tous ces documents sont rattachés à un <b>dossier</b> (l'affaire chantier), lui-même lié à un <b>client</b> et à un <b>chantier</b>. Depuis la fiche d'un dossier, on retrouve tous ses devis, bons de commande, essais et documents.</p>
+      <h3>Qui voit quoi</h3>
+      <p>Chaque utilisateur a un rôle (Administrateur laboratoire, Technicien laboratoire, Commercial, Ingénieur, Laborantin, Responsable, Réceptionnaire). Ce qui s'affiche dans le menu dépend surtout des <b>groupes d'accès</b> qui lui sont attribués : une rubrique sans aucun écran autorisé n'apparaît pas. Si vous ne trouvez pas un écran décrit ici, demandez à votre administrateur de vérifier vos groupes.</p>
+      <p>Certaines actions sensibles (confirmer un bon de commande, valider un bon de livraison, changer le statut d'un devis) sont réservées aux profils laboratoire (administrateur et technicien laboratoire).</p>
+      <p>Les clients disposent d'un espace séparé, le <a href="#portail">portail client</a>.</p>
+    </section>
+
+    <!-- 2 -->
+    <section id="connexion">
+      <div class="prose">
+        <h2><span class="num">2</span>Connexion et navigation</h2>
+        <h3>Se connecter</h3>
+        <ol class="steps">
+          <li>Ouvrez l'adresse de la plateforme dans votre navigateur.</li>
+          <li>Saisissez votre <span class="ui">Adresse e-mail</span> et votre <span class="ui">Mot de passe</span>. Le lien <span class="ui">Voir</span> affiche le mot de passe saisi.</li>
+          <li>Cliquez sur <span class="btn">Se connecter</span>.</li>
+        </ol>
+        <p>Mot de passe perdu : cliquez sur <span class="ui">Mot de passe oublié ?</span> et suivez le lien reçu par e-mail pour en choisir un nouveau.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/01-connexion.png" alt="Écran de connexion avec les champs e-mail et mot de passe" loading="lazy" width="800" height="462"></button><figcaption>L'écran de connexion.</figcaption></figure>
+      <div class="prose">
+        <h3>Se repérer dans l'application</h3>
+        <ul>
+          <li><b>Le menu horizontal</b> en haut regroupe les rubriques : Commercial, Planification, Terrain, Laboratoire, Essais, Ingénierie, Matériel et Statistiques. Chaque rubrique s'ouvre en liste déroulante.</li>
+          <li><b>La recherche</b> (<span class="ui">Ctrl+K</span>) retrouve rapidement un élément.</li>
+          <li><b>La roue dentée</b> donne accès au catalogue et à la configuration (agences, utilisateurs, groupes et droits, modèles PDF, mon compte).</li>
+          <li><b>Le logo</b> ramène au tableau de bord ; <span class="ui">← Retour</span> revient à la page précédente.</li>
+          <li><b>Le fil d'Ariane</b> sous le bandeau bleu (par exemple Accueil › Commercial › Factures) indique où vous êtes.</li>
+          <li><b>Le bas de page</b> affiche la version de l'application, utile si vous contactez le support.</li>
+          <li>Le bouton <span class="ui">Déconnexion</span> se trouve en haut à droite, à côté de votre nom.</li>
+        </ul>
+        <p>Les listes partagent les mêmes outils : un champ <span class="ui">Recherche</span>, un <span class="ui">Filtre statut</span> et le bouton <span class="ui">Colonnes affichées</span> pour choisir les colonnes visibles.</p>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section id="accueil">
+      <div class="prose">
+        <h2><span class="num">3</span>Tableau de bord</h2>
+        <p class="where">Accès : clic sur le logo · <span>/</span></p>
+        <p>La page d'accueil propose des <b>accès rapides</b> vers les écrans les plus utilisés (bons de commande, bons de livraison, devis, factures, dossiers, clients, laboratoire, graphiques d'essais, catalogue). Plus bas, les <b>indicateurs clés par métier</b> se consultent par onglet : Commerce, Compta et Labo. Cliquez sur une tuile pour afficher le détail.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/02-accueil.png" alt="Tableau de bord avec les accès rapides et les indicateurs par métier" loading="lazy" width="800" height="499"></button><figcaption>Le tableau de bord : accès rapides et indicateurs par métier.</figcaption></figure>
+    </section>
+
+    <!-- 4 -->
+    <section id="clients">
+      <div class="prose">
+        <h2><span class="num">4</span>Clients et chantiers</h2>
+        <p class="where">Menu Commercial › Clients · Chantiers</p>
+        <h3>Clients</h3>
+        <p>L'annuaire des clients se consulte par page. Recherchez par nom, e-mail, ICE, RC ou ville. Le bouton <span class="btn">Nouveau client</span> crée une fiche, <span class="ui">Contacts clients</span> liste les interlocuteurs.</p>
+        <p>La fiche client comporte plusieurs onglets : <span class="ui">Fiche</span>, <span class="ui">Commerce &amp; adresses</span>, <span class="ui">Documents</span>, <span class="ui">Agences</span> et <span class="ui">Champs personnalisés</span>. Certains onglets ne sont visibles qu'avec les droits correspondants.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/04-clients.png" alt="Liste des clients avec recherche et filtres" loading="lazy" width="800" height="499"></button><figcaption>La liste des clients.</figcaption></figure>
+      <div class="prose">
+        <h3>Chantiers</h3>
+        <p>Un chantier est le lieu d'intervention, rattaché à un client. La liste affiche son statut, sa date de création, son adresse et les frais de déplacement prévus au devis et facturés. Créez-en un avec <span class="btn">Nouveau chantier</span>. La fiche chantier comporte les onglets <span class="ui">Fiche chantier</span>, <span class="ui">Missions &amp; forages</span> et <span class="ui">Carte</span>.</p>
+        <p>Statuts d'un chantier : <span class="pill">Pas commencé</span><span class="pill info">En cours</span><span class="pill bad">Bloqué</span><span class="pill ok">Livré</span><span class="pill">Archivé</span></p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/05-chantiers.png" alt="Liste des chantiers" loading="lazy" width="800" height="499"></button><figcaption>La liste des chantiers.</figcaption></figure>
+    </section>
+
+    <!-- 5 -->
+    <section id="dossiers">
+      <div class="prose">
+        <h2><span class="num">5</span>Dossiers</h2>
+        <p class="where">Menu Commercial › Dossiers</p>
+        <p>Le dossier représente une affaire chantier. Il porte une référence du type <span class="code">DOS-2026-0067/HQ</span>, un client, un chantier et un statut. Filtrez par statut, par client ou par période de début. Créez un dossier avec <span class="btn">Nouveau dossier</span>.</p>
+        <p>La fiche dossier rassemble toute l'affaire dans six onglets :</p>
+        <ul>
+          <li><b>Infos</b> : données générales du dossier, bouton <span class="ui">Télécharger PDF</span> ;</li>
+          <li><b>Devis</b> : les devis du dossier ;</li>
+          <li><b>BC / BL</b> : bons de commande et bons de livraison ;</li>
+          <li><b>Essais</b> : les essais réalisés ;</li>
+          <li><b>Documents</b> : pièces jointes et documents produits ;</li>
+          <li><b>Champs personnalisés</b> : informations propres à votre organisation.</li>
+        </ul>
+        <p>Statuts d'un dossier : <span class="pill">Brouillon</span><span class="pill warn">En cours</span><span class="pill info">Planifié</span><span class="pill info">Terrain</span><span class="pill info">Expertise</span><span class="pill ok">Clôturé</span><span class="pill">Archivé</span></p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/06-dossiers.png" alt="Liste des dossiers chantier" loading="lazy" width="800" height="499"></button><figcaption>La liste des dossiers chantier.</figcaption></figure>
+    </section>
+
+    <!-- 6 -->
+    <section id="devis">
+      <div class="prose">
+        <h2><span class="num">6</span>Devis</h2>
+        <p class="where">Menu Commercial › Devis</p>
+        <p>La liste affiche pour chaque devis le client, la date, les montants HT et TTC, les frais de déplacement, le mode (forfait ou détaillé), le statut et les bons de commande qui en découlent.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/07-devis.png" alt="Liste des devis avec montants, statuts et bons de commande liés" loading="lazy" width="800" height="499"></button><figcaption>La liste des devis. La colonne BC montre les bons de commande déjà créés.</figcaption></figure>
+      <div class="prose">
+        <h3>Créer un devis</h3>
+        <p>Cliquez sur <span class="btn">Nouveau devis</span>. Un assistant vous guide en cinq étapes, avec <span class="ui">Suivant →</span> en bas à droite :</p>
+        <ol class="steps">
+          <li><b>Client &amp; Chantier</b> : choisissez le contexte du devis, à partir d'un client, d'un chantier ou d'un dossier existant.</li>
+          <li><b>Dates</b> du devis.</li>
+          <li><b>Infos</b> : informations complémentaires.</li>
+          <li><b>Lignes</b> : ajoutez les prestations depuis le catalogue S2G.</li>
+          <li><b>Tarif &amp; Validation</b> : vérifiez les montants, puis cliquez sur <span class="btn">Créer le devis</span>.</li>
+        </ol>
+        <p>Vous pouvez ensuite <span class="ui">Envoyer par email</span> le devis au client, ou <span class="ui">Continuer sans envoyer</span>. Le bouton <span class="ui">Annuler</span> quitte l'assistant sans rien créer.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/08-devis-nouveau.png" alt="Assistant de création de devis, étape Client et Chantier" loading="lazy" width="800" height="499"></button><figcaption>L'assistant de création, à l'étape 1 « Client &amp; Chantier ».</figcaption></figure>
+      <div class="prose">
+        <h3>Suivre un devis</h3>
+        <p>Statuts : <span class="pill">Brouillon</span><span class="pill info">Validé</span><span class="pill info">Envoyé</span><span class="pill warn">Relancé</span><span class="pill ok">Signé</span><span class="pill ok">Accepté</span><span class="pill bad">Refusé</span><span class="pill bad">Perdu</span><span class="pill ok">Facturé</span></p>
+        <p>Actions possibles selon vos droits : dupliquer, imprimer ou générer le PDF, envoyer par e-mail (devis en brouillon), changer le statut, annuler (le devis passe à « Perdu »).</p>
+        <div class="note"><b>À retenir.</b> Un bon de commande ne peut être créé qu'à partir d'un devis <b>Signé</b> ou <b>Accepté</b>, rattaché à un dossier.</div>
+      </div>
+    </section>
+
+    <!-- 7 -->
+    <section id="bc">
+      <div class="prose">
+        <h2><span class="num">7</span>Bons de commande</h2>
+        <p class="where">Menu Commercial › Bons de commande</p>
+        <p>Le bon de commande client (BC, numéro <span class="code">BCC-…</span>) concrétise l'accord du client. C'est lui qui déclenche les ordres de mission.</p>
+        <h3>Créer un bon de commande</h3>
+        <ol class="steps">
+          <li>Dans le panneau <span class="ui">Créer depuis un devis</span>, recherchez puis cochez le devis signé ou accepté. Le détail s'affiche à droite.</li>
+          <li>Cochez si besoin <span class="ui">BC client en attente</span> pour démarrer avant d'avoir reçu le bon de commande du client.</li>
+          <li>Cliquez sur <span class="btn">Créer le BC</span>.</li>
+        </ol>
+        <p>Plusieurs BC peuvent être créés pour un même devis.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/09-bons-commande.png" alt="Création d'un bon de commande depuis un devis" loading="lazy" width="800" height="499"></button><figcaption>Le panneau « Créer depuis un devis ».</figcaption></figure>
+      <div class="prose">
+        <h3>Sur la fiche du bon de commande</h3>
+        <ul>
+          <li><span class="ui">Confirmer le BC</span> le fait passer de Brouillon à Confirmé.</li>
+          <li><span class="ui">Générer tous les OM possibles</span> crée les ordres de mission. Enregistrez d'abord les quantités, sinon l'application affiche « Enregistrer les quantités avant de générer les OM ».</li>
+          <li>Un BC peut être supprimé tant qu'aucun bon de livraison n'en dépend.</li>
+        </ul>
+        <p>Statuts : <span class="pill">Brouillon</span><span class="pill info">Confirmé</span><span class="pill warn">En cours</span><span class="pill ok">Livré</span><span class="pill bad">Annulé</span></p>
+        <p>La fiche suit aussi l'avancement des ordres de mission : À planifier, Planification en cours, Planifié, À replanifier, Replanifié, En cours, Freeze, Attente validation, Clôturé.</p>
+      </div>
+    </section>
+
+    <!-- 8 -->
+    <section id="om">
+      <div class="prose">
+        <h2><span class="num">8</span>Ordres de mission</h2>
+        <p class="where">Menu Planification › Ordres de missions</p>
+        <p>Un ordre de mission (OM) est créé <b>par type et par bon de commande</b> : <span class="pill warn">Techniciens (terrain)</span><span class="pill ok">Laboratoire</span><span class="pill info">Ingénieurs</span>. Les compteurs en haut de page donnent le nombre d'OM de chaque type. Chaque ligne d'OM crée automatiquement sa tâche.</p>
+        <ul>
+          <li><span class="btn">⚡ Générer depuis BC</span> crée les OM d'un bon de commande.</li>
+          <li><span class="ui">Ouvrir</span> affiche la fiche de l'OM, où l'on peut ajouter une tâche et valider les lignes.</li>
+          <li><span class="ui">📅 Planning</span> ouvre la vue calendrier des OM.</li>
+        </ul>
+        <p>Statuts d'un OM : <span class="pill">Brouillon</span><span class="pill info">Planifié</span><span class="pill warn">En cours</span><span class="pill ok">Terminé</span><span class="pill bad">Annulé</span></p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/12-ordres-mission.png" alt="Liste des ordres de mission par type" loading="lazy" width="800" height="499"></button><figcaption>Les ordres de mission, avec les compteurs par type.</figcaption></figure>
+    </section>
+
+    <!-- 9 -->
+    <section id="planning">
+      <div class="prose">
+        <h2><span class="num">9</span>Plannings</h2>
+        <p class="where">Menu Planification</p>
+        <h3>Planning global</h3>
+        <p>Le planning global réunit dans un seul tableau les personnes, le matériel et les événements. Choisissez une <span class="ui">Semaine</span> ou une <span class="ui">Période</span>, puis filtrez par statut avec les pastilles (Planifié, En cours, En pause, Freeze, Replanifié, Attente validation, Validé, Annulé, Confirmé).</p>
+        <p>Il affiche aussi les absences et indisponibilités : congé, formation, maladie, maintenance, panne, étalonnage, vérification.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/13-planning-global.png" alt="Planning global sur une semaine" loading="lazy" width="800" height="499"></button><figcaption>Le planning global sur une semaine.</figcaption></figure>
+      <div class="prose">
+        <h3>Planning techniciens, laboratoire et ingénieur</h3>
+        <p>Ces trois plannings fonctionnent de la même façon :</p>
+        <ul>
+          <li>Le panneau <span class="ui">Bons de commande non affectés</span> liste les tâches encore sans technicien pour le BC choisi, classées par jalon.</li>
+          <li>Les vues <span class="ui">Jour</span>, <span class="ui">Semaine</span> et <span class="ui">Période</span> se filtrent par technicien, client ou chantier.</li>
+          <li><span class="btn">Générer le PDF</span> produit le planning imprimable.</li>
+          <li>L'<span class="ui">Aperçu semaine</span> montre jour par jour qui intervient où.</li>
+        </ul>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/14-planning-techniciens.png" alt="Planning techniciens avec bons de commande non affectés et aperçu semaine" loading="lazy" width="800" height="499"></button><figcaption>Le planning techniciens.</figcaption></figure>
+    </section>
+
+    <!-- 10 -->
+    <section id="taches">
+      <div class="prose">
+        <h2><span class="num">10</span>Tâches</h2>
+        <p class="where">Menu Planification › Tâches terrain · Tâches laboratoire · Ingénierie › Tâches ingénieur</p>
+        <p>Les listes de tâches terrain, laboratoire et ingénieur fonctionnent de la même façon. Les tâches sont regroupées <b>par dossier</b>, puis par <b>jalon</b> (par exemple « CB – Contrôle de béton »), puis par produit. Cliquez sur un groupe pour le déplier.</p>
+        <p>Les pastilles en haut filtrent par statut et indiquent le nombre de tâches. On peut aussi filtrer par client, par technicien et par dates.</p>
+        <p>Actions sur une tâche : <span class="ui">Valider la tâche</span>, <span class="ui">Valider le formulaire</span>, <span class="ui">Demander correction</span>, <span class="ui">Ajouter une tâche sur le reliquat</span>. Le formulaire d'essai saisi sur le web se termine par <span class="ui">Enregistrer</span> puis <span class="ui">Soumettre</span>.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/15-taches-terrain.png" alt="Liste des tâches terrain regroupées par dossier et par jalon" loading="lazy" width="800" height="499"></button><figcaption>Les tâches terrain regroupées par dossier puis par jalon.</figcaption></figure>
+      <div class="prose">
+        <p>Statuts d'une tâche : <span class="pill info">Planifié</span><span class="pill warn">En cours</span><span class="pill info">Freeze</span><span class="pill info">Replanifié</span><span class="pill warn">Attente validation</span><span class="pill ok">Validé</span><span class="pill bad">Annulé</span></p>
+        <div class="note"><b>Bon à savoir.</b> Quand un technicien clôture sur mobile une tâche terrain avec des numéros de PV, la réception au laboratoire se prépare automatiquement : les étiquettes apparaissent en attente dans l'écran <a href="#reception">Réception</a>.</div>
+      </div>
+    </section>
+
+    <!-- 11 -->
+    <section id="carte">
+      <div class="prose">
+        <h2><span class="num">11</span>Carte des chantiers et mesures terrain</h2>
+        <p class="where">Menu Terrain › Chantiers et carte GPS · Mesures terrain</p>
+        <p>La carte place les chantiers qui ont des coordonnées GPS. Filtrez par nom, adresse, client, référence de dossier, dates ou statut. Cochez <span class="ui">GPS uniquement</span> pour masquer les chantiers sans coordonnées. À droite, chaque carte propose <span class="btn">Ouvrir le dossier</span> et <span class="ui">Fiche chantier</span>.</p>
+        <p>Un chantier sans coordonnées porte la mention « Coordonnées GPS manquantes » : il reste visible dans la liste mais pas sur la carte. Complétez son adresse ou ses coordonnées dans la fiche chantier.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/16-chantiers-carte.png" alt="Carte des chantiers avec la liste à droite" loading="lazy" width="800" height="499"></button><figcaption>La carte des chantiers.</figcaption></figure>
+      <div class="prose">
+        <p>L'écran <b>Mesures terrain</b> sert à saisir les mesures relevées sur chantier (<span class="ui">Enregistrer les mesures</span>), puis à les faire valider (<span class="ui">Valider le formulaire</span> ou <span class="ui">Demander correction</span>).</p>
+      </div>
+    </section>
+
+    <!-- 12 -->
+    <section id="ndf">
+      <div class="prose">
+        <h2><span class="num">12</span>Notes de frais</h2>
+        <p class="where">Menu Terrain › Notes de frais</p>
+        <p>Une note de frais est rattachée à un ordre de mission, ou créée seule (« Hors OM »). Cliquez sur <span class="btn">+ Ajouter une note de frais</span>, puis ajoutez les lignes de dépense.</p>
+        <ul>
+          <li>Catégories : Essence, Hôtel, Voyage, Repas, Péage, Parking, Divers.</li>
+          <li>Moyens de paiement : Espèces, Carte bancaire, Virement, Chèque, Autre.</li>
+        </ul>
+        <p>Circuit : <span class="pill">Brouillon</span> → <span class="ui">Soumettre</span> → <span class="pill info">Soumis</span> → <span class="ui">✓ Valider</span> ou <span class="ui">✗ Rejeter</span> → <span class="pill ok">Validé</span> → <span class="ui">Marquer remboursé</span> → <span class="pill ok">Remboursé</span>. Une note rejetée prend le statut <span class="pill bad">Rejeté</span>.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/17-notes-de-frais.png" alt="Liste des notes de frais avec statut et montant" loading="lazy" width="800" height="499"></button><figcaption>La liste des notes de frais.</figcaption></figure>
+    </section>
+
+    <!-- 13 -->
+    <section id="reception">
+      <div class="prose">
+        <h2><span class="num">13</span>Réception des échantillons au laboratoire</h2>
+        <p class="where">Menu Laboratoire › Réception (FOLD)</p>
+        <p>Les tâches des techniciens alimentent automatiquement les étiquettes en attente. Les compteurs indiquent les produits en attente, les essais attendus, les essais reçus et les échantillons en transit.</p>
+        <ol class="steps">
+          <li>Repérez le produit dans la liste <span class="ui">Produits attendus</span>. Vous pouvez chercher par BC, chantier, dossier, produit ou technicien.</li>
+          <li>Cliquez sur <span class="btn">Réception</span>.</li>
+          <li>Renseignez l'état de l'échantillon (Bon état, Endommagé, Quantité insuffisante), la personne qui l'a remis, le lieu de stockage, une photo si besoin et le nombre d'étiquettes.</li>
+          <li>Validez. La réception génère un numéro FOLD, un numéro transco (code-barres) et une étiquette QR à imprimer (format A6 ou A5).</li>
+        </ol>
+        <p>Le bouton <span class="ui">Historique</span> retrace les réceptions déjà faites pour la ligne.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/18-reception-labo.png" alt="Écran de réception du laboratoire avec les compteurs et les produits attendus" loading="lazy" width="800" height="499"></button><figcaption>La réception au laboratoire.</figcaption></figure>
+      <div class="prose">
+        <p>Parcours d'un échantillon : <span class="pill">En transit</span><span class="pill warn">En attente d'impression</span><span class="pill info">Imprimé</span><span class="pill info">Stocké</span><span class="pill warn">En essai</span><span class="pill ok">Terminé</span>. Il peut aussi être <span class="pill bad">Rejeté</span>, <span class="pill bad">Perdu</span>, <span class="pill">Archivé</span> ou <span class="pill">Annulé</span>.</p>
+      </div>
+    </section>
+
+    <!-- 14 -->
+    <section id="rapports">
+      <div class="prose">
+        <h2><span class="num">14</span>Rapports</h2>
+        <h3>Rapports d'essais</h3>
+        <p class="where">Menu Laboratoire › Rapports d'essais</p>
+        <p>La liste des rapports (numéros <span class="code">RPT-…</span>) se filtre par statut. Créez un rapport avec <span class="btn">+ Nouveau rapport</span>. L'onglet <span class="ui">Formulaires d'essai</span> donne accès aux formulaires saisis. Cliquez sur <span class="ui">Voir</span> pour consulter un rapport.</p>
+        <p>Statuts : <span class="pill">Brouillon</span><span class="pill warn">En validation</span><span class="pill info">Validé</span><span class="pill ok">Signé</span><span class="pill ok">Émis</span></p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/19-rapports-essais.png" alt="Liste des rapports d'essais" loading="lazy" width="800" height="499"></button><figcaption>Les rapports d'essais.</figcaption></figure>
+      <div class="prose">
+        <h3>Rapports de mission</h3>
+        <p class="where">Menu Terrain, Laboratoire ou Ingénierie › Rapports de mission</p>
+        <p>Le rapport de mission (numéro <span class="code">RAP-…</span>) synthétise les interventions d'un bon de commande.</p>
+        <ol class="steps">
+          <li>Cliquez sur <span class="btn">+ Nouveau rapport</span> et sélectionnez le bon de commande.</li>
+          <li>Complétez le rapport : <span class="ui">Ajouter les mesures PDF</span>, <span class="ui">Ajouter une note</span>, <span class="ui">Uploader une version</span>.</li>
+          <li><span class="ui">Demander la validation</span>.</li>
+          <li>Un responsable habilité clique sur <span class="ui">Valider</span>, puis <span class="ui">Générer le PDF du rapport</span>.</li>
+        </ol>
+        <p>Statuts : <span class="pill">Brouillon</span><span class="pill warn">Préliminaire</span><span class="pill ok">Validé</span><span class="pill">Archivé</span>. Valider ou archiver demande un droit particulier, accordé aux administrateurs.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/20-rapports-mission.png" alt="Liste des rapports de mission avec compteurs par statut" loading="lazy" width="800" height="499"></button><figcaption>Les rapports de mission, avec un onglet par statut.</figcaption></figure>
+    </section>
+
+    <!-- 15 -->
+    <section id="bl">
+      <div class="prose">
+        <h2><span class="num">15</span>Bons de livraison</h2>
+        <p class="where">Menu Commercial › Bons de livraison</p>
+        <p>Le bon de livraison client (BL, numéro <span class="code">BLC-…</span>) constate les quantités réellement livrées.</p>
+        <ol class="steps">
+          <li>Dans <span class="ui">Créer depuis un bon de commande</span>, choisissez un BC <b>confirmé</b>, <b>en cours</b> ou <b>livré</b>.</li>
+          <li>Cliquez sur <span class="btn">Créer le BL</span>.</li>
+          <li>Sur la fiche du BL : <span class="ui">Enregistrer les quantités</span>, <span class="ui">Ajouter un rapport au BL</span> si nécessaire, puis <span class="ui">Valider le BL</span>.</li>
+        </ol>
+        <p>Statuts : <span class="pill">Brouillon</span> → <span class="pill ok">Livré</span> (après validation) → <span class="pill ok">Signé</span> (quand le client accuse réception depuis son portail).</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/10-bons-livraison.png" alt="Création d'un bon de livraison et liste des BL" loading="lazy" width="800" height="499"></button><figcaption>Les bons de livraison.</figcaption></figure>
+    </section>
+
+    <!-- 16 -->
+    <section id="factures">
+      <div class="prose">
+        <h2><span class="num">16</span>Factures</h2>
+        <p class="where">Menu Commercial › Factures</p>
+        <p>Une facture se crée à partir d'un ou de plusieurs bons de commande <b>du même client</b>, non encore facturés.</p>
+        <ol class="steps">
+          <li>Dans <span class="ui">Créer depuis un bon de commande</span>, recherchez puis cochez un ou plusieurs BC.</li>
+          <li>Cliquez sur <span class="btn">Créer la facture</span> : une facture brouillon est créée.</li>
+          <li>Dans l'éditeur, vérifiez la facture puis cliquez sur <span class="ui">Enregistrer</span>.</li>
+        </ol>
+        <p>La liste se filtre avec les onglets <span class="ui">Toutes</span>, <span class="ui">Impayées</span>, <span class="ui">En retard</span> et <span class="ui">À relancer</span>. Le bouton <span class="ui">Relancer</span> (ou <span class="ui">Envoyer une relance</span> dans l'éditeur) envoie un rappel au client. Le bouton <span class="ui">Configuration</span> définit, entre autres, les statuts de BC acceptés pour la facturation.</p>
+        <p>Statuts : <span class="pill">Brouillon</span><span class="pill info">Validée</span><span class="pill ok">Signée</span><span class="pill info">Envoyée</span><span class="pill warn">Relancée</span><span class="pill ok">Encaissée</span></p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/11-factures.png" alt="Création d'une facture à partir de bons de commande" loading="lazy" width="800" height="499"></button><figcaption>La création d'une facture à partir des bons de commande.</figcaption></figure>
+    </section>
+
+    <!-- 17 -->
+    <section id="materiel">
+      <div class="prose">
+        <h2><span class="num">17</span>Matériel</h2>
+        <p class="where">Menu Matériel › Équipements · Planning matériel · Stocks</p>
+        <ul>
+          <li><b>Équipements</b> : le parc (code, nom, statut, agence, date du prochain étalonnage). Boutons <span class="ui">Fiche</span>, <span class="ui">Modifier</span>, <span class="ui">Supprimer</span> et <span class="btn">Nouvel équipement</span>. Statuts : <span class="pill ok">Actif</span><span class="pill warn">Maintenance</span><span class="pill">Retiré</span>.</li>
+          <li><b>Planning matériel</b> : <span class="ui">Ajouter au planning</span> réserve un équipement pour un chantier. Le matériel passe « Sur chantier », puis « Restitué » quand son retour est validé, possible après la clôture de la tâche.</li>
+          <li><b>Stocks</b> : les consommables (<span class="ui">Nouveau consommable</span>), avec les filtres Actifs, Inactifs et Rupture.</li>
+        </ul>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/21-equipements.png" alt="Parc d'équipements avec statut et prochain étalonnage" loading="lazy" width="800" height="499"></button><figcaption>Le parc d'équipements.</figcaption></figure>
+    </section>
+
+    <!-- 18 -->
+    <section id="catalogue">
+      <div class="prose">
+        <h2><span class="num">18</span>Catalogue</h2>
+        <p class="where">Roue dentée › Catalogue › Articles &amp; essais · Menu Essais › Types d'essais et formulaires</p>
+        <p>Le catalogue regroupe les jalons, produits et prestations utilisés dans les devis : code, libellé, famille, unité, prix unitaire HT, TVA et statut. Trois vues sont proposées : <span class="ui">Tableau</span>, <span class="ui">Liste &amp; replis</span> et <span class="ui">Vue arbre</span>. Filtrez par type, qualification ou famille. Cochez <span class="ui">Inclure inactifs</span> pour voir les articles désactivés.</p>
+        <p>Le menu <b>Essais</b> donne accès aux <b>types d'essais et à leurs formulaires</b> (domaine Laboratoire, Terrain ou Ingénierie), ainsi qu'aux <b>graphiques d'essais</b> (par exemple les courbes granulométriques).</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/22-catalogue.png" alt="Catalogue des jalons et produits en vue tableau" loading="lazy" width="800" height="499"></button><figcaption>Le catalogue en vue tableau.</figcaption></figure>
+    </section>
+
+    <!-- 19 -->
+    <section id="stats">
+      <div class="prose">
+        <h2><span class="num">19</span>Statistiques</h2>
+        <p class="where">Menu Statistiques › Ventes · Comptabilité · KPI</p>
+        <p>La page <b>Indicateurs &amp; analyses</b> propose quatre onglets : <span class="ui">Comptabilité</span>, <span class="ui">Ventes</span>, <span class="ui">Délais de traitement</span> et <span class="ui">KPI</span>.</p>
+        <p>Le <b>tableau de bord KPI</b> résume l'activité : devis ouverts et leur montant TTC, dossiers, chantiers, bons de commande, bons de livraison, rapports du laboratoire, durée moyenne des essais. Il signale en alerte les essais de plus de 7 jours. Il donne aussi les délais entre les étapes d'un dossier (devis, BC, BL, facture, rapport) et un récapitulatif des devis ouverts par statut.</p>
+      </div>
+      <figure><button type="button" data-zoom><img src="captures/23-kpi.png" alt="Tableau de bord KPI" loading="lazy" width="800" height="499"></button><figcaption>Le tableau de bord KPI.</figcaption></figure>
+    </section>
+
+    <!-- 20 -->
+    <section id="admin" class="prose">
+      <h2><span class="num">20</span>Administration</h2>
+      <p class="where">Roue dentée › Configuration (réservé aux profils autorisés)</p>
+      <ul>
+        <li><b>Utilisateurs</b> : création et gestion des comptes.</li>
+        <li><b>Groupes &amp; droits</b> : définit les écrans et actions accessibles à chaque groupe (Commercial, Dossiers, Terrain, Laboratoire, Ingénierie, Catalogue et matériel, Statistiques, Rapports de mission, Configuration).</li>
+        <li><b>Agences</b> : les agences du laboratoire.</li>
+        <li><b>Listes de choix des essais</b> : les valeurs proposées dans les formulaires d'essai.</li>
+        <li><b>Modèles PDF</b> : la mise en page des devis, factures, rapports d'essais, bons de commande, bons de livraison, notes de frais et plannings terrain. On peut activer ou désactiver un modèle et choisir le modèle par défaut. Le dernier modèle d'un type ne peut pas être supprimé.</li>
+        <li><b>Modules</b> : champs personnalisés par objet, listes déroulantes, devises et taux de change.</li>
+        <li><b>Mon compte</b> : vos informations, la sécurité et la charte (logo).</li>
+      </ul>
+    </section>
+
+    <!-- 21 -->
+    <section id="portail" class="prose">
+      <h2><span class="num">21</span>Portail client</h2>
+      <p>Les clients et les contacts de chantier se connectent à un <b>Espace client</b> distinct, avec le même écran de connexion. Le bandeau rappelle le nom du client et du chantier. Le menu du portail comprend :</p>
+      <ul>
+        <li><b>Accueil</b> ;</li>
+        <li><b>Mes dossiers</b> : chaque dossier présente deux onglets, Infos et Documents ;</li>
+        <li><b>Interventions</b> (si le module est activé) : interventions planifiées ou en cours ;</li>
+        <li><b>Bons de livraison</b> : le client clique sur <span class="btn">Accuser réception</span> quand le BL est au statut Livré. Le BL passe alors à Signé ;</li>
+        <li><b>Rapports livrés</b> : les rapports mis à disposition du client.</li>
+      </ul>
+    </section>
+
+    <!-- Annexe statuts -->
+    <section id="statuts">
+      <div class="prose">
+        <h2><span class="num">A</span>Tableau des statuts</h2>
+        <p>Récapitulatif des statuts tels qu'ils s'affichent dans l'application.</p>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th scope="col">Document</th><th scope="col">Statuts possibles</th></tr></thead>
+          <tbody>
+            <tr><td>Devis</td><td>Brouillon · Validé · Envoyé · Relancé · Signé · Accepté · Refusé · Perdu · Facturé</td></tr>
+            <tr><td>Bon de commande</td><td>Brouillon · Confirmé · En cours · Livré · Annulé</td></tr>
+            <tr><td>Ordre de mission</td><td>Brouillon · Planifié · En cours · Terminé · Annulé</td></tr>
+            <tr><td>Ligne d'ordre de mission</td><td>À faire · Planifié · Replanifié · En cours · Freeze · Attente validation · Clôturé · Réalisé · Annulé</td></tr>
+            <tr><td>Tâche</td><td>Planifié · En cours · Freeze · Replanifié · Attente validation · Validé · Annulé</td></tr>
+            <tr><td>Formulaire d'essai</td><td>Non commencé · Brouillon · Soumis · Correction demandée · Validé</td></tr>
+            <tr><td>Échantillon (réception)</td><td>En transit · En attente d'impression · Imprimé · Stocké · En essai · Terminé · Rejeté · Perdu · Archivé · Annulé</td></tr>
+            <tr><td>Rapport d'essais</td><td>Brouillon · En validation · Validé · Signé · Émis</td></tr>
+            <tr><td>Rapport de mission</td><td>Brouillon · Préliminaire · Validé · Archivé</td></tr>
+            <tr><td>Bon de livraison</td><td>Brouillon · Livré · Signé</td></tr>
+            <tr><td>Facture</td><td>Brouillon · Validée · Signée · Envoyée · Relancée · Encaissée</td></tr>
+            <tr><td>Dossier</td><td>Brouillon · En cours · Planifié · Terrain · Expertise · Clôturé · Archivé</td></tr>
+            <tr><td>Chantier</td><td>Pas commencé · En cours · Bloqué · Livré · Archivé</td></tr>
+            <tr><td>Note de frais</td><td>Brouillon · Soumis · Validé · Remboursé · Rejeté</td></tr>
+            <tr><td>Équipement</td><td>Actif · Maintenance · Retiré</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Glossaire -->
+    <section id="glossaire">
+      <div class="prose">
+        <h2><span class="num">B</span>Glossaire</h2>
+      </div>
+      <dl class="gloss">
+        <dt>BC / BCC</dt><dd>Bon de commande client, créé depuis un devis signé ou accepté.</dd>
+        <dt>BL / BLC</dt><dd>Bon de livraison client : quantités réellement livrées.</dd>
+        <dt>OM</dt><dd>Ordre de mission : un par type (terrain, laboratoire, ingénieur) et par bon de commande.</dd>
+        <dt>Dossier</dt><dd>L'affaire chantier qui regroupe devis, BC, BL, essais et documents.</dd>
+        <dt>Jalon</dt><dd>Regroupement de prestations dans le catalogue et les tâches (par exemple « Contrôle de béton »).</dd>
+        <dt>FOLD</dt><dd>Numéro d'identification d'un échantillon attribué à sa réception au laboratoire.</dd>
+        <dt>Transco</dt><dd>Numéro de correspondance porté par le code-barres de l'étiquette.</dd>
+        <dt>PV</dt><dd>Procès-verbal de prélèvement, dont le numéro est saisi par le technicien.</dd>
+        <dt>Reliquat</dt><dd>Quantité restante d'une tâche, pour laquelle on peut ajouter une nouvelle tâche.</dd>
+        <dt>Freeze</dt><dd>Tâche ou ligne mise en attente.</dd>
+      </dl>
+    </section>
+
+    <footer>
+      Guide établi pour la version 1.11.85 de la plateforme, le 1er novembre 2026. Les captures proviennent de l'environnement de production ; certains écrans peuvent différer légèrement selon vos droits.<br>
+      Support : <span style="user-select:all">support@anexys.fr</span>. En cas de problème, indiquez l'écran concerné, le numéro du document (devis, BC, dossier…) et la version affichée en bas de page.
+    </footer>
+  </main>
+</div>
+
+<dialog id="zoom" aria-label="Capture agrandie">
+  <img alt="">
+  <p>Cliquez n'importe où ou appuyez sur Échap pour fermer.</p>
+</dialog>
+
+<script>
+(function () {
+  var dlg = document.getElementById('zoom');
+  var big = dlg.querySelector('img');
+  document.querySelectorAll('[data-zoom]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var img = b.querySelector('img');
+      big.src = img.src; big.alt = img.alt;
+      if (dlg.showModal) dlg.showModal();
+    });
+  });
+  dlg.addEventListener('click', function () { dlg.close(); });
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('#toc a'));
+  var map = {};
+  links.forEach(function (a) { map[a.getAttribute('href').slice(1)] = a; });
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting && map[e.target.id]) {
+          links.forEach(function (l) { l.classList.remove('on'); });
+          map[e.target.id].classList.add('on');
+        }
+      });
+    }, { rootMargin: '-20% 0px -70% 0px' });
+    document.querySelectorAll('main section[id]').forEach(function (s) { io.observe(s); });
+  }
+})();
+</script>

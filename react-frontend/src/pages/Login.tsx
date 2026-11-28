@@ -6,8 +6,6 @@ import { isPortalUser } from '../lib/portalAccess'
 import AppVersionFooter from '../components/AppVersionFooter'
 import { DEFAULT_APP_LOGO_ALT, DEFAULT_APP_LOGO_SRC } from '../lib/appBranding'
 
-const DEMO_HINT = 'Compte démo : admin@lab.local — mot de passe : password'
-
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -208,7 +206,7 @@ export default function Login() {
 
         </div>
       </main>
-      <AppVersionFooter variant="auth" demoHint={DEMO_HINT} />
+      <AppVersionFooter variant="auth" />
     </div>
   )
 }

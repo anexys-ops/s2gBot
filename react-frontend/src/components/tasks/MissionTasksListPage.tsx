@@ -115,7 +115,38 @@ function taskProduitLabel(task: MissionTask): string {
   return taskLabel(task)
 }
 
-function groupTasksByDossierJalonProduit(tasks: MissionTask[]): TaskDossierGroup[] {
+export type TaskSortMode = 'date_desc' | 'date_asc' | 'dossier'
+
+export const TASK_SORT_OPTIONS: { value: TaskSortMode; label: string }[] = [
+  { value: 'date_desc', label: 'Date de programmation (plus récente)' },
+  { value: 'date_asc', label: 'Date de programmation (plus ancienne)' },
+  { value: 'dossier', label: 'N° de dossier' },
+]
+
+/** Chantier d'une tâche : celui de l'OdM, à défaut celui du dossier. */
+function taskSite(task: MissionTask): { id: number; name: string } | null {
+  const om = task.ordreMissionLigne?.ordreMission
+  const site = om?.site ?? (om?.dossier ?? om?.bonCommande?.dossier)?.site
+  return site?.id ? { id: site.id, name: site.name } : null
+}
+
+/** Date de programmation la plus récente d'un ensemble de tâches ('' si aucune). */
+function latestDate(tasks: MissionTask[]): string {
+  return tasks.reduce((max, task) => {
+    const date = taskReferenceDate(task)
+    return date > max ? date : max
+  }, '')
+}
+
+/** Comparateur de dates : les groupes / tâches sans date passent toujours en dernier. */
+function compareDates(a: string, b: string, mode: TaskSortMode): number {
+  if (a === b) return 0
+  if (!a) return 1
+  if (!b) return -1
+  return mode === 'date_asc' ? a.localeCompare(b) : b.localeCompare(a)
+}
+
+export function groupTasksByDossierJalonProduit(tasks: MissionTask[], sortMode: TaskSortMode = 'date_desc'): TaskDossierGroup[] {
   const dossiers = new Map<string, TaskDossierGroup>()
   for (const task of tasks) {
     const om = task.ordreMissionLigne?.ordreMission
@@ -157,15 +188,33 @@ function groupTasksByDossierJalonProduit(tasks: MissionTask[]): TaskDossierGroup
     jalonGroup.count += 1
     group.count += 1
   }
+  const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, 'fr', { numeric: true })
+  const byReference = (a: TaskDossierGroup, b: TaskDossierGroup) => a.reference.localeCompare(b.reference, 'fr', { numeric: true })
+  const allTasks = (group: TaskDossierGroup | TaskJalonGroup): MissionTask[] =>
+    'jalons' in group ? group.jalons.flatMap(allTasks) : group.produits.flatMap((p) => p.tasks)
+
+  if (sortMode === 'dossier') {
+    return [...dossiers.values()].sort(byReference).map((group) => ({
+      ...group,
+      jalons: group.jalons.sort(byLabel).map((jalon) => ({ ...jalon, produits: jalon.produits.sort(byLabel) })),
+    }))
+  }
+
+  // Tri par date de programmation : dossiers, jalons, produits et tâches selon leur date la plus récente.
   return [...dossiers.values()]
-    .sort((a, b) => a.reference.localeCompare(b.reference, 'fr', { numeric: true }))
+    .sort((a, b) => compareDates(latestDate(allTasks(a)), latestDate(allTasks(b)), sortMode) || byReference(a, b))
     .map((group) => ({
       ...group,
       jalons: group.jalons
-        .sort((a, b) => a.label.localeCompare(b.label, 'fr', { numeric: true }))
+        .sort((a, b) => compareDates(latestDate(allTasks(a)), latestDate(allTasks(b)), sortMode) || byLabel(a, b))
         .map((jalon) => ({
           ...jalon,
-          produits: jalon.produits.sort((a, b) => a.label.localeCompare(b.label, 'fr', { numeric: true })),
+          produits: jalon.produits
+            .map((produit) => ({
+              ...produit,
+              tasks: [...produit.tasks].sort((a, b) => compareDates(taskReferenceDate(a), taskReferenceDate(b), sortMode) || b.id - a.id),
+            }))
+            .sort((a, b) => compareDates(latestDate(a.tasks), latestDate(b.tasks), sortMode) || byLabel(a, b)),
         })),
     }))
 }
@@ -637,6 +686,8 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
   const [statusFilter, setStatusFilter] = useState('')
   const [search, setSearch] = useState('')
   const [clientFilter, setClientFilter] = useState('')
+  const [siteFilter, setSiteFilter] = useState('')
+  const [sortMode, setSortMode] = useState<TaskSortMode>('date_desc')
   const [technicianFilter, setTechnicianFilter] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -691,6 +742,10 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
     const client = task.ordreMissionLigne?.ordreMission?.client
     return client ? [[client.id, client.name] as const] : []
   })).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr')), [tasks])
+  const sites = useMemo(() => [...new Map(tasks.flatMap((task) => {
+    const site = taskSite(task)
+    return site ? [[site.id, site.name] as const] : []
+  })).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr')), [tasks])
   const technicians = useMemo(() => [...new Map(tasks.flatMap((task) => {
     const technician = task.assignedUser
     return technician ? [[technician.id, technician.name] as const] : []
@@ -701,6 +756,7 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
     const om = task.ordreMissionLigne?.ordreMission
     const dossier = om?.dossier ?? om?.bonCommande?.dossier
     if (clientFilter && String(om?.client?.id ?? '') !== clientFilter) return false
+    if (siteFilter && String(taskSite(task)?.id ?? '') !== siteFilter) return false
     if (technicianFilter && String(task.assigned_user_id ?? '') !== technicianFilter) return false
     const date = taskReferenceDate(task)
     if (dateFrom && (!date || date < dateFrom)) return false
@@ -709,12 +765,12 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
     if (!query) return true
     const searchable = [
       task.unique_number, taskLabel(task), task.jalon_context?.code, task.jalon_context?.label,
-      task.assignedUser?.name, om?.numero, om?.client?.name, om?.site?.name,
+      task.assignedUser?.name, om?.numero, om?.client?.name, taskSite(task)?.name,
       dossier?.reference, dossier?.titre, date, date ? formatAppDate(date) : '',
     ].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr')
     return searchable.includes(query)
-  }), [tasks, statusFilter, clientFilter, technicianFilter, dateFrom, dateTo, search])
-  const grouped = useMemo(() => groupTasksByDossierJalonProduit(displayed), [displayed])
+  }), [tasks, statusFilter, clientFilter, siteFilter, technicianFilter, dateFrom, dateTo, search])
+  const grouped = useMemo(() => groupTasksByDossierJalonProduit(displayed, sortMode), [displayed, sortMode])
   const isLabo = context === 'labo'
   const columnCount = 7
 
@@ -766,12 +822,26 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tâche, dossier, client, chantier, jalon…" />
         </label>
         {!isLabo ? (
-          <label>Client
-            <select value={clientFilter} onChange={(event) => setClientFilter(event.target.value)}>
-              <option value="">Tous les clients</option>
-              {clients.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
-          </label>
+          <>
+            <div className="mission-task-list__filter-field">Client
+              <SearchableSelect
+                options={clients.map(([id, name]) => ({ id, label: name }))}
+                value={clientFilter}
+                onChange={(val) => setClientFilter(val ? String(val) : '')}
+                placeholder="Rechercher un client…"
+                emptyLabel="Tous les clients"
+              />
+            </div>
+            <div className="mission-task-list__filter-field">Chantier
+              <SearchableSelect
+                options={sites.map(([id, name]) => ({ id, label: name }))}
+                value={siteFilter}
+                onChange={(val) => setSiteFilter(val ? String(val) : '')}
+                placeholder="Rechercher un chantier…"
+                emptyLabel="Tous les chantiers"
+              />
+            </div>
+          </>
         ) : null}
         <label>Technicien
           <select value={technicianFilter} onChange={(event) => setTechnicianFilter(event.target.value)}>
@@ -781,8 +851,13 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
         </label>
         <label>Du <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></label>
         <label>Au <input type="date" min={dateFrom || undefined} value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></label>
+        <label>Trier par
+          <select value={sortMode} onChange={(event) => setSortMode(event.target.value as TaskSortMode)}>
+            {TASK_SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
-          setSearch(''); setClientFilter(''); setTechnicianFilter(''); setDateFrom(''); setDateTo(''); setStatusFilter('')
+          setSearch(''); setClientFilter(''); setSiteFilter(''); setTechnicianFilter(''); setDateFrom(''); setDateTo(''); setStatusFilter('')
         }}>Effacer les filtres</button>
       </section>
 

@@ -32,7 +32,7 @@ class SampleLabelPayloadBuilder
             'bonCommandeLigne.bonCommande:id,numero,quote_id',
             'bonCommandeLigne.bonCommande.quote:id,number,meta',
             'bonCommandeLigne.bonCommande.lignes:id,bon_commande_id,libelle,prix_unitaire_ht',
-            'task:id,ordre_mission_ligne_id',
+            'task:id,ordre_mission_ligne_id,pv_numbers',
             'task.ordreMissionLigne:id,libelle',
         ]);
 
@@ -65,6 +65,8 @@ class SampleLabelPayloadBuilder
             'jalon' => $jalon['label'] ?? null,
             'jalon_prix_ht' => $jalon['prix_ht'] ?? null,
             'tache' => $taskLabel,
+            // N° de PV de la mission terrain : imprimé en tête d'étiquette (bandeau détachable).
+            'pv_numbers' => array_values(array_map('strval', $sample->task?->pv_numbers ?? [])),
             'condition_state' => $sample->condition_state,
             'storage_location' => $sample->storage_location,
             'weight_g' => $sample->weight_g,
@@ -80,6 +82,7 @@ class SampleLabelPayloadBuilder
             'jalon' => $jalon['label'] ?? null,
             'tache' => $taskLabel,
             'dossier' => $sample->dossier?->reference,
+            'pv' => implode(', ', array_map('strval', $sample->task?->pv_numbers ?? [])),
             'prix_jalon_ht' => $jalon['prix_ht'] ?? null,
             'date' => $receivedAt,
             'technicien' => $technicien,

@@ -2059,6 +2059,8 @@ export type SampleLabelPayload = {
   devis?: string | null
   sample_type?: string | null
   nature_echantillon?: string | null
+  /** N° de PV de la mission terrain (bandeau détachable de l’étiquette). */
+  pv_numbers?: string[] | null
   jalon?: string | null
   jalon_prix_ht?: number | null
   tache?: string | null

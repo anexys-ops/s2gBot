@@ -122,14 +122,17 @@ function computeIsDirty(om: OrdreMission, omDraft: OmDraft, ligneDrafts: Record<
   return false
 }
 
+/** Saisie en masse (quantité, technicien, date, statut) appliquée à un jalon ou à tout l'OdM. */
 function JalonBulkControls({
-  group,
+  label,
+  count,
   users,
   pending,
   onApply,
   onPreview,
 }: {
-  group: OrdreMissionLigneGroup
+  label: string
+  count: number
   users: User[]
   pending: boolean
   onApply: (patch: BulkLignePatch) => void
@@ -147,7 +150,7 @@ function JalonBulkControls({
   }
 
   return (
-    <div className="om-jalon-bulk" aria-label={`Saisie en masse pour ${group.jalon?.label ?? 'le jalon'}`}>
+    <div className="om-jalon-bulk" aria-label={`Saisie en masse pour ${label}`}>
       <label>
         <span>Qté</span>
         <input
@@ -157,24 +160,24 @@ function JalonBulkControls({
           value={quantite}
           onChange={(event) => setQuantite(event.target.value)}
           disabled={pending}
-          aria-label={`Quantité en masse pour ${group.jalon?.label ?? 'le jalon'}`}
+          aria-label={`Quantité en masse pour ${label}`}
         />
       </label>
-      <label>
+      <div className="om-jalon-bulk__field om-jalon-bulk__field--select">
         <span>Technicien</span>
-        <select
+        <SearchableSelect
+          options={users.map((item) => ({ id: item.id, label: item.name }))}
           value={assignedUserId}
-          onChange={(event) => {
-            const nextValue = event.target.value ? Number(event.target.value) : ''
+          onChange={(val) => {
+            const nextValue = val ? Number(val) : ''
             setAssignedUserId(nextValue)
             preview(nextValue, plannedDate)
           }}
           disabled={pending}
-        >
-          <option value="">Ne pas modifier</option>
-          {users.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </label>
+          placeholder="Rechercher un technicien…"
+          emptyLabel="Ne pas modifier"
+        />
+      </div>
       <label>
         <span>Date</span>
         <input
@@ -210,7 +213,7 @@ function JalonBulkControls({
           onApply(patch)
         }}
       >
-        {pending ? 'Validation…' : `Valider (${group.lignes.length})`}
+        {pending ? 'Validation…' : `Valider (${count})`}
       </button>
     </div>
   )
@@ -463,6 +466,19 @@ export default function OrdreMissionFichePage() {
   const saveLigneMut = useMutation({
     mutationFn: ({ ligne }: { ligne: OrdreMissionLigne }) =>
       ordresMissionApi.updateLigne(omId, ligne.id, ligneUpdateBody(ligne)),
+    onSuccess: () => {
+      refreshLinkedDocuments()
+      void qc.invalidateQueries({ queryKey: ['om-availability'] })
+    },
+  })
+
+  /** Planification de tout l'OdM en une opération : appliquée à toutes les tâches de tous les jalons. */
+  const saveAllMut = useMutation({
+    mutationFn: (patch: BulkLignePatch) =>
+      ordresMissionApi.updateLignes(
+        omId,
+        (om?.lignes ?? []).map((ligne) => ({ id: ligne.id, ...patch })),
+      ),
     onSuccess: () => {
       refreshLinkedDocuments()
       void qc.invalidateQueries({ queryKey: ['om-availability'] })
@@ -755,6 +771,23 @@ export default function OrdreMissionFichePage() {
           }}
         >
           <span style={{ fontWeight: 600 }}>Tâches ({om.lignes?.length ?? 0})</span>
+          {isLab && (om.lignes?.length ?? 0) > 1 ? (
+            <div className="om-bulk-all" style={{ flexBasis: '100%', order: 3 }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>Planifier tout l’ordre de mission</span>
+              <JalonBulkControls
+                label="tout l’ordre de mission"
+                count={om.lignes?.length ?? 0}
+                users={users}
+                pending={saveAllMut.isPending}
+                onApply={(patch) => saveAllMut.mutate(patch)}
+                onPreview={(userId, plannedDate) => {
+                  const firstLine = om.lignes?.[0]
+                  if (firstLine) setBulkAvailability({ ligneId: firstLine.id, userId, plannedDate })
+                }}
+              />
+              {saveAllMut.isError ? <p className="error" style={{ margin: 0 }}>{(saveAllMut.error as Error).message}</p> : null}
+            </div>
+          ) : null}
           {isLab ? (
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddLigne((v) => !v)}>
               {showAddLigne ? 'Fermer' : '+ Ajouter une tâche'}
@@ -828,7 +861,8 @@ export default function OrdreMissionFichePage() {
                           {isLab ? (
                             <JalonBulkControls
                               key={`${group.key}-${group.jalon.quantite ?? ''}`}
-                              group={group}
+                              label={group.jalon?.label ?? 'le jalon'}
+                              count={group.lignes.length}
                               users={users}
                               pending={saveGroupMut.isPending && saveGroupMut.variables?.group.key === group.key}
                               onApply={(patch) => saveGroupMut.mutate({ group, patch })}

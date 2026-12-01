@@ -186,6 +186,11 @@ class MissionTaskSampleAssignmentTest extends TestCase
         $this->assertNotEmpty($sample->transco_number);
         $this->assertSame([$sampleId], $laboTask->fresh()->samples()->pluck('samples.id')->all());
 
+        // Étiquette (retour client V5) : n° de PV de la mission terrain dans le bandeau et le QR.
+        $label = $this->actingAs($lab, 'sanctum')->getJson("/api/v1/samples/{$sampleId}/label")->assertOk();
+        $this->assertSame(['1233ID'], $label->json('payload.pv_numbers'));
+        $this->assertSame('1233ID', json_decode((string) $label->json('qr_json'), true)['pv'] ?? null);
+
         $jalons = $this->actingAs($lab, 'sanctum')->getJson('/api/v1/lab/reception/jalons-recus')->assertOk();
         $this->assertSame(['1233ID'], $jalons->json('data.0.pv_numbers'));
 

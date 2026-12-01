@@ -46,9 +46,13 @@ const STICKER_STYLES = `
 @page { size: 50mm 30mm; margin: 0; }
 * { box-sizing: border-box; }
 body { font-family: 'DM Sans', Arial, sans-serif; margin: 0; padding: 0; color: #000; background: #fff; }
-.sticker-label { width: 50mm; height: 30mm; padding: 1.5mm 2mm; border: 0.3mm solid #1a5276; border-radius: 2.5mm; overflow: hidden; display: flex; flex-direction: column; gap: 0.8mm; page-break-after: always; }
+.sticker-label { width: 50mm; height: 30mm; padding: 1mm 2mm 1.2mm; border: 0.3mm solid #1a5276; border-radius: 2.5mm; overflow: hidden; display: flex; flex-direction: column; gap: 0.6mm; page-break-after: always; }
+.sticker-label__pv { display: flex; align-items: center; gap: 1mm; font-size: 6pt; color: #1a5276; }
+.sticker-label__pv::before, .sticker-label__pv::after { content: ''; flex: 1; border-top: 0.25mm dashed #1a5276; }
+.sticker-label__pv strong { background: #1a5276; color: #fff; border-radius: 1.5mm; padding: 0.2mm 1.5mm; font-size: 6.5pt; white-space: nowrap; max-width: 34mm; overflow: hidden; text-overflow: ellipsis; }
+.sticker-label__pv-cut { order: 3; font-size: 7pt; line-height: 1; }
 .sticker-label__top { display: flex; align-items: center; gap: 2mm; }
-.sticker-label__qr img, .sticker-label__qr canvas { display: block; width: 13mm !important; height: 13mm !important; }
+.sticker-label__qr img, .sticker-label__qr canvas { display: block; width: 11.5mm !important; height: 11.5mm !important; }
 .sticker-label__ref { font-size: 6.5pt; line-height: 1.15; }
 .sticker-label__ref strong { display: block; font-size: 7.5pt; font-family: ui-monospace, monospace; word-break: break-all; }
 .sticker-label__rows { margin: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 1mm; row-gap: 0.3mm; font-size: 6pt; line-height: 1.15; }
@@ -90,6 +94,12 @@ type LabelBodyProps = {
   barcodeRef: RefObject<SVGSVGElement>
 }
 
+/** N° de PV de la mission terrain, imprimés dans le bandeau détachable de l'étiquette (retour client V5). */
+export function stickerPvLabel(payload: SampleLabelData['payload']): string | null {
+  const pv = (payload.pv_numbers ?? []).filter(Boolean)
+  return pv.length ? `PV ${pv.join(', ')}` : null
+}
+
 /** Réf. échantillon (retour client V4) : « Réf transco - nombre d'échantillons », à défaut le FOLD. */
 export function stickerSampleRef(payload: SampleLabelData['payload']): string {
   if (!payload.transco) return payload.fold ?? '—'
@@ -100,6 +110,12 @@ export function stickerSampleRef(payload: SampleLabelData['payload']): string {
 function StickerLabelBody({ payload, qrRef }: Pick<LabelBodyProps, 'payload' | 'qrRef'>) {
   return (
     <div className="sticker-label">
+      {stickerPvLabel(payload) ? (
+        <div className="sticker-label__pv">
+          <strong>{stickerPvLabel(payload)}</strong>
+          <span className="sticker-label__pv-cut" aria-hidden="true">✂</span>
+        </div>
+      ) : null}
       <div className="sticker-label__top">
         <div className="sticker-label__qr">
           <canvas ref={qrRef} aria-label="QR code échantillon" />
@@ -112,7 +128,7 @@ function StickerLabelBody({ payload, qrRef }: Pick<LabelBodyProps, 'payload' | '
       </div>
       <dl className="sticker-label__rows">
         <dt>Réf labo :</dt>
-        <dd>{payload.fold ?? '—'}</dd>
+        <dd>{payload.transco ?? payload.fold ?? '—'}</dd>
         <dt>Date de réception :</dt>
         <dd>{formatDate(payload.received_at)}</dd>
         <dt>Nature de matériaux :</dt>

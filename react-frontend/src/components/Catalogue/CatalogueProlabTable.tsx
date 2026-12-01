@@ -48,7 +48,7 @@ export default function CatalogueProlabTable({ articles, isLoading, visibleColum
   }
 
   return (
-    <div className="card catalogue-prolab-table" style={{ padding: 0, overflow: 'hidden' }}>
+    <div className="card card--flush catalogue-prolab-table">
       <div className="table-wrap">
         <table className="data-table data-table--compact">
           <thead>

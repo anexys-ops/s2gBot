@@ -261,7 +261,7 @@ export default function LaboReceptionPage() {
       <h2 style={{ fontSize: '1.05rem', marginBottom: '0.5rem' }}>Produits attendus</h2>
       {loadingAttendus && <p>Chargement…</p>}
       {!loadingAttendus && (
-        <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: '2rem' }}>
+        <div className="card card--flush" style={{ marginBottom: '2rem' }}>
           <div className="table-wrap">
             <table className="data-table data-table--compact">
               <thead>
@@ -464,7 +464,7 @@ export default function LaboReceptionPage() {
       {/* ── Tableau des échantillons de l'onglet sélectionné ── */}
       {loadingTabSamples && <p>Chargement…</p>}
       {!loadingTabSamples && (
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="card card--flush">
           <div className="table-wrap">
             <table className="data-table data-table--compact">
               <thead>

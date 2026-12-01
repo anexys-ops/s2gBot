@@ -88,7 +88,7 @@ export default function NonConformityDetailPage() {
   return (
     <div className="design-card">
       <div style={{ marginBottom: 12 }}>
-        <Link to="/back-office/non-conformites">← Liste NC</Link>
+        <Link to="/back-office/non-conformites">← Retour à la liste</Link>
       </div>
       <h2 className="design-card__title" style={{ marginBottom: 8 }}>
         {nc.reference}
@@ -164,7 +164,7 @@ export default function NonConformityDetailPage() {
           />
           <button
             type="button"
-            className="btn btn--primary"
+            className="btn btn-primary"
             disabled={!actionTitle.trim() || addAction.isPending}
             onClick={() => addAction.mutate()}
           >

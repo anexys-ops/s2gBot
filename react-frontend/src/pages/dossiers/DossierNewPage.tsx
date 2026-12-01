@@ -182,7 +182,7 @@ export default function DossierNewPage() {
       >
         <p className="error">{(loadError as Error)?.message ?? 'Accès refusé ou dossier supprimé.'}</p>
         <Link to="/dossiers" className="btn btn-secondary btn-sm">
-          ← Liste
+          ← Retour à la liste
         </Link>
       </ModuleEntityShell>
     )
@@ -212,7 +212,7 @@ export default function DossierNewPage() {
       }
       actions={
         <Link to={cancelTo} className="btn btn-secondary btn-sm">
-          {isEdit ? '← Fiche' : '← Liste'}
+          {isEdit ? '← Retour à la fiche' : '← Retour à la liste'}
         </Link>
       }
     >

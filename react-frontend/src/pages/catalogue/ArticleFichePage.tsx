@@ -142,7 +142,7 @@ export default function ArticleFichePage() {
       >
         <p className="error">{(error as Error)?.message}</p>
         <Link to="/catalogue" className="link-inline">
-          ← Retour catalogue
+          ← Retour au catalogue
         </Link>
       </ModuleEntityShell>
     )
@@ -172,7 +172,7 @@ export default function ArticleFichePage() {
       actions={
         <div className="crud-actions">
           <Link to="/catalogue" className="btn btn-secondary btn-sm">
-            ← Liste
+            ← Retour à la liste
           </Link>
           {isAdmin && (
             <button

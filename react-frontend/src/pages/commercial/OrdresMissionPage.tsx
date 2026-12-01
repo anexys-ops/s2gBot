@@ -452,7 +452,7 @@ export default function OrdresMissionPage() {
 
       {isLoading && <p>Chargement…</p>}
       {!isLoading && (
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="card card--flush">
           <div className="table-wrap">
             <table className="data-table data-table--compact">
               <thead>

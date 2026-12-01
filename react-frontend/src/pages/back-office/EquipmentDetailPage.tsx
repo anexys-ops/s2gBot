@@ -341,7 +341,7 @@ export default function EquipmentDetailPage() {
       tabs={MATERIEL_MODULE_TABS}
       actions={
         <Link to="/materiel/equipements" className="btn btn-secondary btn-sm">
-          ← Liste
+          ← Retour à la liste
         </Link>
       }
     >

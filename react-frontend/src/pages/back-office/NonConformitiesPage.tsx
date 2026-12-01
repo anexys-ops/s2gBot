@@ -120,7 +120,7 @@ export default function NonConformitiesPage() {
             ))}
           </select>
         </label>
-        <button type="button" className="btn btn--primary" onClick={() => setCreateOpen(true)}>
+        <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
           Nouvelle non-conformité
         </button>
       </div>
@@ -206,7 +206,7 @@ export default function NonConformitiesPage() {
             <p className="design-card__error">{(createMutation.error as Error).message}</p>
           )}
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            <button type="submit" className="btn btn--primary" disabled={createMutation.isPending}>
+            <button type="submit" className="btn btn-primary" disabled={createMutation.isPending}>
               Enregistrer
             </button>
             <button type="button" className="btn" onClick={() => setCreateOpen(false)}>

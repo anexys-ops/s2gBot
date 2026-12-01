@@ -68,7 +68,7 @@ export default function OrdreMissionPlanningPage() {
       title="Planning ordres de mission"
       subtitle={monthLabel}
       actions={
-        <Link to="/ordres-mission" className="btn btn-secondary btn-sm">← Liste</Link>
+        <Link to="/ordres-mission" className="btn btn-secondary btn-sm">← Retour à la liste</Link>
       }
     >
       {/* Nav mois + filtre type */}
@@ -94,7 +94,7 @@ export default function OrdreMissionPlanningPage() {
       </div>
 
       {/* Calendrier */}
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="card card--flush">
         {/* En-têtes jours */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', borderBottom: '1px solid var(--color-border)' }}>
           {['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map((d) => (
@@ -164,7 +164,7 @@ export default function OrdreMissionPlanningPage() {
       {ordres.length > 0 && (
         <div style={{ marginTop: '1rem' }}>
           <h3 style={{ fontSize: '0.95rem', marginBottom: '0.5rem' }}>Détail du mois ({ordres.length} OM)</h3>
-          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="card card--flush">
             <div className="table-wrap">
               <table className="data-table data-table--compact">
                 <thead>

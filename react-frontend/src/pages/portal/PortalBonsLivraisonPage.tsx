@@ -58,7 +58,7 @@ export default function PortalBonsLivraisonPage() {
       )}
 
       {!isLoading && sorted.length > 0 && (
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="card card--flush">
           <div className="table-wrap">
             <table className="data-table data-table--compact">
               <thead>

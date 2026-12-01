@@ -70,7 +70,7 @@ export default function ClientLayout() {
       >
         <p className="error">{(error as Error)?.message ?? 'Impossible de charger ce client.'}</p>
         <Link to="/clients" className="btn btn-secondary page-action-back">
-          ← Liste clients
+          ← Retour à la liste
         </Link>
       </ModuleEntityShell>
     )
@@ -112,7 +112,7 @@ export default function ClientLayout() {
       actions={
         <>
           <Link to="/clients" className="btn btn-secondary btn-sm page-action-back">
-            ← Liste clients
+            ← Retour à la liste
           </Link>
           {isLab && (
             <Link to={`/clients/contacts?client=${clientId}`} className="btn btn-secondary btn-sm">

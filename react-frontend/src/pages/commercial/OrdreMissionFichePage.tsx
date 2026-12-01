@@ -213,7 +213,7 @@ function JalonBulkControls({
           onApply(patch)
         }}
       >
-        {pending ? 'Validation…' : `Valider (${count})`}
+        {pending ? 'Validation…' : `Valider (${count} tâche${count > 1 ? 's' : ''})`}
       </button>
     </div>
   )
@@ -237,20 +237,22 @@ function OmJalonsReceptionnes({ om }: { om: OrdreMission }) {
   const recus = r.groupes.filter((g) => g.recu)
   const chantier = om.site?.name ?? om.dossier?.site?.name ?? '—'
   return (
-    <section className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: '1rem' }} aria-label="Jalons réceptionnés">
-      <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--color-border)', display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ fontWeight: 600 }}>Jalons réceptionnés</span>
-        <StatusBadge variant={recus.length === 0 ? 'neutral' : recus.length >= r.jalons ? 'success' : 'warning'} size="sm">
-          {recus.length}/{r.jalons} jalon{r.jalons > 1 ? 's' : ''}
-        </StatusBadge>
+    <section className="card card--flush" aria-label="Jalons réceptionnés">
+      <div className="card-section__header">
+        <div className="card-section__heading">
+          <h2 className="card-section__title">Jalons réceptionnés</h2>
+          <StatusBadge variant={recus.length === 0 ? 'neutral' : recus.length >= r.jalons ? 'success' : 'warning'} size="sm">
+            {recus.length}/{r.jalons} jalon{r.jalons > 1 ? 's' : ''}
+          </StatusBadge>
+        </div>
         {r.groupes.some((g) => !g.recu) ? (
-          <span className="text-muted" style={{ fontSize: '0.82rem' }}>
+          <span className="card-section__meta">
             En attente : {r.groupes.filter((g) => !g.recu).map((g) => g.libelle).join(', ')}
           </span>
         ) : null}
       </div>
       {recus.length === 0 ? (
-        <p className="text-muted" style={{ padding: '0.75rem 1rem', margin: 0 }}>Aucun jalon réceptionné pour le moment.</p>
+        <p className="card-section__empty">Aucun jalon réceptionné pour le moment.</p>
       ) : (
         <div className="table-wrap">
           <table className="data-table data-table--compact">
@@ -533,7 +535,7 @@ export default function OrdreMissionFichePage() {
         title="Ordre de mission introuvable"
       >
         <p className="error">Ordre de mission introuvable.</p>
-        <Link to="/ordres-mission" className="link-inline">← Retour liste</Link>
+        <Link to="/ordres-mission" className="link-inline">← Retour à la liste</Link>
       </ModuleEntityShell>
     )
   }
@@ -588,7 +590,7 @@ export default function OrdreMissionFichePage() {
       actions={
         <div className="crud-actions">
           <Link to={listBackTo} className="btn btn-secondary btn-sm">
-            ← Liste
+            ← Retour à la liste
           </Link>
           <label className="om-fiche__statut-select">
             <span className="om-fiche__statut-select-label">Statut</span>
@@ -617,7 +619,7 @@ export default function OrdreMissionFichePage() {
             disabled={!isDirty || saveMut.isPending}
             onClick={resetDrafts}
           >
-            Annuler
+            Annuler les modifications
           </button>
         </div>
       }
@@ -757,43 +759,38 @@ export default function OrdreMissionFichePage() {
 
       <OmJalonsReceptionnes om={om} />
 
-      {/* Lignes */}
-      <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: '1rem' }}>
-        <div
-          style={{
-            padding: '0.75rem 1rem',
-            borderBottom: '1px solid var(--color-border)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.5rem',
-          }}
-        >
-          <span style={{ fontWeight: 600 }}>Tâches ({om.lignes?.length ?? 0})</span>
-          {isLab && (om.lignes?.length ?? 0) > 1 ? (
-            <div className="om-bulk-all" style={{ flexBasis: '100%', order: 3 }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>Planifier tout l’ordre de mission</span>
-              <JalonBulkControls
-                label="tout l’ordre de mission"
-                count={om.lignes?.length ?? 0}
-                users={users}
-                pending={saveAllMut.isPending}
-                onApply={(patch) => saveAllMut.mutate(patch)}
-                onPreview={(userId, plannedDate) => {
-                  const firstLine = om.lignes?.[0]
-                  if (firstLine) setBulkAvailability({ ligneId: firstLine.id, userId, plannedDate })
-                }}
-              />
-              {saveAllMut.isError ? <p className="error" style={{ margin: 0 }}>{(saveAllMut.error as Error).message}</p> : null}
+      {/* Tâches */}
+      <section className="card card--flush" aria-label="Tâches de l’ordre de mission">
+        <div className="card-section__header">
+          <div className="card-section__heading">
+            <h2 className="card-section__title">Tâches</h2>
+            <span className="card-section__meta">{om.lignes?.length ?? 0} tâche{(om.lignes?.length ?? 0) > 1 ? 's' : ''}</span>
+          </div>
+          {isLab ? (
+            <div className="card-section__actions">
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddLigne((v) => !v)}>
+                {showAddLigne ? 'Fermer l’ajout' : '+ Ajouter une tâche'}
+              </button>
             </div>
           ) : null}
-          {isLab ? (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddLigne((v) => !v)}>
-              {showAddLigne ? 'Fermer' : '+ Ajouter une tâche'}
-            </button>
-          ) : null}
         </div>
+        {isLab && (om.lignes?.length ?? 0) > 1 ? (
+          <div className="card-section__panel">
+            <span className="card-section__panel-title">Planifier tout l’ordre de mission</span>
+            <JalonBulkControls
+              label="tout l’ordre de mission"
+              count={om.lignes?.length ?? 0}
+              users={users}
+              pending={saveAllMut.isPending}
+              onApply={(patch) => saveAllMut.mutate(patch)}
+              onPreview={(userId, plannedDate) => {
+                const firstLine = om.lignes?.[0]
+                if (firstLine) setBulkAvailability({ ligneId: firstLine.id, userId, plannedDate })
+              }}
+            />
+            {saveAllMut.isError ? <p className="error" style={{ margin: '0.4rem 0 0' }}>{(saveAllMut.error as Error).message}</p> : null}
+          </div>
+        ) : null}
         {addTasksJalon && isLab ? (
           <OmJalonTasksAddModal
             om={om}
@@ -807,7 +804,7 @@ export default function OrdreMissionFichePage() {
           />
         ) : null}
         {showAddLigne && isLab ? (
-          <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface)' }}>
+          <div className="card-section__panel">
             <OmLigneAddPanel
               om={om}
               onClose={() => setShowAddLigne(false)}
@@ -1074,8 +1071,8 @@ export default function OrdreMissionFichePage() {
             </tbody>
           </table>
         </div>
-        {(om.lignes ?? []).length === 0 && <p style={{ padding: '1rem' }} className="text-muted">Aucune ligne.</p>}
-      </div>
+        {(om.lignes ?? []).length === 0 && <p className="card-section__empty">Aucune tâche.</p>}
+      </section>
 
       {saveLigneMut.isError ? (
         <p className="error" style={{ margin: '-0.35rem 0 1rem' }}>

@@ -419,7 +419,7 @@ function ReportDetail({
       }
       actions={
         <div className="ndf-toolbar-actions ndf-no-print">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>← Liste</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>← Retour à la liste</button>
           <button
             type="button"
             className="btn btn-primary btn-sm"

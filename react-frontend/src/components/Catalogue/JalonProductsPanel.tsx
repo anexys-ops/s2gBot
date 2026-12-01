@@ -17,7 +17,7 @@ export default function JalonProductsPanel({ products }: Props) {
   }
 
   return (
-    <section className="card" style={{ padding: 0, overflow: 'hidden' }}>
+    <section className="card card--flush">
       <div style={{ padding: '1rem 1rem 0.5rem' }}>
         <h3 className="h6" style={{ margin: 0 }}>Produits du jalon</h3>
         <p className="text-muted" style={{ margin: '0.25rem 0 0', fontSize: '0.875rem' }}>

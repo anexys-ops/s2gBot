@@ -536,7 +536,7 @@ export default function S2gCataloguePickerModal({ onClose, onPick }: Props) {
       {productsReady ? (
         <div className="s2g-picker__toolbar">
           <button type="button" className="btn btn-secondary btn-sm" onClick={backFromProducts}>
-            {tab === 'catalogue' ? '← Catalogue' : '← Jalons'}
+            {tab === 'catalogue' ? '← Retour au catalogue' : '← Retour aux jalons'}
           </button>
           <div className="s2g-picker__toolbar-right">
             <button
@@ -700,7 +700,7 @@ export default function S2gCataloguePickerModal({ onClose, onPick }: Props) {
         <>
           <div className="s2g-picker__toolbar s2g-picker__toolbar--in-scroll">
             <button type="button" className="btn btn-secondary btn-sm" onClick={goQualification}>
-              ← Qualifications
+              ← Retour aux qualifications
             </button>
             <span className="s2g-picker__context-tag">
               <span className={`catalogue-prolab-tag ${tagChipTone(0)}`}>{qualification.display_label}</span>

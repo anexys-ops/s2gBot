@@ -106,7 +106,7 @@ export default function DossierFichePage() {
       actions={
         <button
           type="button"
-          className="btn btn--outline btn--sm"
+          className="btn btn-secondary btn-sm"
           disabled={pdfLoading}
           onClick={async () => {
             setPdfLoading(true)

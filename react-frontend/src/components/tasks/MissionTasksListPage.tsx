@@ -524,7 +524,7 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
                 onBlur={() => { if (pvDraft.trim()) addPvNumbers() }}
                 placeholder="Saisir un numéro de PV"
               />
-              <button type="button" className="btn btn--secondary" disabled={!pvDraft.trim()} onMouseDown={(event) => event.preventDefault()} onClick={addPvNumbers}>Ajouter</button>
+              <button type="button" className="btn btn-secondary" disabled={!pvDraft.trim()} onMouseDown={(event) => event.preventDefault()} onClick={addPvNumbers}>Ajouter</button>
             </span>
           ) : null}
           <span className="text-muted">{pvCount} numéro{pvCount !== 1 ? 's' : ''} de PV saisi{pvCount !== 1 ? 's' : ''}</span>
@@ -640,21 +640,21 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
             <textarea value={validateObservations} onChange={(event) => setValidateObservations(event.target.value)} rows={2} />
           </label>
           <div className="crud-actions">
-            <button type="button" className="btn btn--primary" disabled={validateTask.isPending} onClick={() => validateTask.mutate()}>
+            <button type="button" className="btn btn-primary" disabled={validateTask.isPending} onClick={() => validateTask.mutate()}>
               {validateTask.isPending ? 'Validation…' : 'Confirmer la validation'}
             </button>
-            <button type="button" className="btn btn--secondary" onClick={() => setShowValidatePanel(false)}>Annuler</button>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowValidatePanel(false)}>Annuler</button>
           </div>
         </div>
       ) : null}
       {message ? <p className="success">{message}</p> : null}
       {error ? <p className="error">{(error as Error).message}</p> : null}
       <div className="mission-task-modal__actions">
-        {(task.remaining_quantity ?? 0) > 0 && task.reception_generated_at ? <button type="button" className="btn btn--secondary" disabled={duplicate.isPending} onClick={() => duplicate.mutate()}>Ajouter une tâche sur le reliquat</button> : null}
+        {(task.remaining_quantity ?? 0) > 0 && task.reception_generated_at ? <button type="button" className="btn btn-secondary" disabled={duplicate.isPending} onClick={() => duplicate.mutate()}>Ajouter une tâche sur le reliquat</button> : null}
         {task.statut !== 'validated' && !showValidatePanel ? (
-          <button type="button" className="btn btn--secondary" onClick={() => setShowValidatePanel(true)}>Valider la tâche</button>
+          <button type="button" className="btn btn-secondary" onClick={() => setShowValidatePanel(true)}>Valider la tâche</button>
         ) : null}
-        <button type="button" className="btn btn--primary" disabled={save.isPending} onClick={() => save.mutate()}>
+        <button type="button" className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? 'Enregistrement…' : 'Enregistrer'}
         </button>
       </div>

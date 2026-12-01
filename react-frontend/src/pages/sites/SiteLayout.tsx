@@ -67,7 +67,7 @@ export default function SiteLayout() {
       >
         <p className="error">{(error as Error)?.message ?? 'Impossible de charger ce chantier.'}</p>
         <Link to="/sites" className="btn btn-secondary page-action-back">
-          ← Liste chantiers
+          ← Retour à la liste
         </Link>
       </ModuleEntityShell>
     )
@@ -103,7 +103,7 @@ export default function SiteLayout() {
       actions={
         <>
           <Link to="/sites" className="btn btn-secondary btn-sm page-action-back">
-            ← Liste chantiers
+            ← Retour à la liste
           </Link>
           {canManage && (
             <button type="button" className="btn btn-primary btn-sm" onClick={onNew}>

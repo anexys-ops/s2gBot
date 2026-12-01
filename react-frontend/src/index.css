@@ -1330,6 +1330,58 @@ button.link-inline.invoice-number-btn {
   margin: 0;
   font-size: 1.05rem;
 }
+/* Carte à contenu pleine largeur (tableau) : en-tête de section commun — titre, compteur, actions. */
+.card.card--flush {
+  padding: 0;
+  overflow: hidden;
+}
+.card-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.card-section__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.card-section__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.card-section__meta {
+  font-size: 0.82rem;
+  color: var(--color-text-muted, #6b7280);
+}
+.card-section__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.card-section__panel {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-muted, #f8fafc);
+}
+.card-section__panel-title {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.card-section__empty {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  color: var(--color-text-muted, #6b7280);
+}
 .btn {
   display: inline-block;
   padding: 0.5rem 1rem;
@@ -11867,17 +11919,6 @@ a.catalogue-tree__link-article:hover {
   width: 13rem;
 }
 
-.om-bulk-all {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 0.5rem;
-  background: var(--color-surface, #f8fafc);
-  border: 1px dashed var(--color-border);
-}
 
 .om-availability {
   margin-bottom: 1rem;
@@ -12635,4 +12676,9 @@ a.catalogue-tree__link-article:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 16rem;
+}
+
+.card-section__panel .om-jalon-bulk {
+  justify-content: flex-start;
+  flex-wrap: wrap;
 }

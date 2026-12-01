@@ -231,7 +231,7 @@ export default function ClientContactsPage() {
     actions: (
       <>
         <Link to="/clients" className="btn btn-secondary btn-sm page-action-back">
-          ← Liste clients
+          ← Retour à la liste
         </Link>
         {clientFilterId ? (
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => listControls.setClientId('')}>

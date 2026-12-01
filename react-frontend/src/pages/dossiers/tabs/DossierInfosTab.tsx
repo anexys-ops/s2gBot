@@ -107,7 +107,7 @@ export default function DossierInfosTab() {
       </div>
 
       {dossier.contacts && dossier.contacts.length > 0 && (
-        <div className="card dossier-infos-panel" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="card card--flush dossier-infos-panel">
           <div style={{ padding: '1rem 1.5rem 0.5rem' }}>
             <h2 className="ds-form-section__title" style={{ margin: 0 }}>
               Contacts chantier

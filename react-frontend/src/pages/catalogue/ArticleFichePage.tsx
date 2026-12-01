@@ -180,7 +180,7 @@ export default function ArticleFichePage() {
               className="btn btn-primary btn-sm"
               onClick={() => navigate('/catalogue', { state: { openCreate: true } })}
             >
-              Nouveau
+              Nouvel article
             </button>
           )}
           {isLab && !isEditing && (

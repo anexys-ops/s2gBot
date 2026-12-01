@@ -140,8 +140,8 @@ function TemplateTypeTable({
   onDelete: (row: DocumentPdfTemplateRow) => void
 }) {
   return (
-    <div className="card" style={{ marginBottom: '1rem' }}>
-      <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.05rem' }}>{title}</h2>
+    <div className="card">
+      <h2 className="card__title">{title}</h2>
       <table>
         <thead>
           <tr>

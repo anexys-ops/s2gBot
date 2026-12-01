@@ -1022,7 +1022,7 @@ export default function QuoteEditorPage() {
   if (isCreate) {
     return (
       <div className="container quote-editor-page">
-        <PageBackNav back={{ to: '/devis', label: 'Liste des devis' }} />
+        <PageBackNav back={{ to: '/devis', label: 'Retour à la liste' }} />
         <h1>{pageTitle}</h1>
         <p className="text-muted" style={{ maxWidth: '48rem' }}>
           {typeof pageSubtitle === 'string' ? pageSubtitle : null}

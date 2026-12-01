@@ -120,7 +120,7 @@ export default function DocumentPdfTemplateDetail() {
     <div>
       <PageBackNav back={{ to: '/back-office/modeles-documents-pdf', label: 'Modèles PDF' }} />
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>
+        <h2 className="card__title">
           {documentPdfTypeLabel(template.document_type)} — {template.name}
         </h2>
         <p className="text-muted" style={{ fontSize: '0.9rem' }}>

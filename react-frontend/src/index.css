@@ -1330,6 +1330,15 @@ button.link-inline.invoice-number-btn {
   margin: 0;
   font-size: 1.05rem;
 }
+/* Titre de section d'une carte standard (formulaire, bloc d'infos). */
+.card__title {
+  margin: 0 0 0.9rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.card__title:not(:first-child) {
+  margin-top: 1.25rem;
+}
 /* Carte à contenu pleine largeur (tableau) : en-tête de section commun — titre, compteur, actions. */
 .card.card--flush {
   padding: 0;

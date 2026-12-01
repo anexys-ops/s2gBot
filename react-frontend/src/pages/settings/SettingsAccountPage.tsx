@@ -25,7 +25,7 @@ export default function SettingsAccountPage() {
 
   return (
     <div className="card" style={{ maxWidth: 520 }}>
-      <h2 style={{ marginTop: 0 }}>Profil</h2>
+      <h2 className="card__title">Profil</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault()

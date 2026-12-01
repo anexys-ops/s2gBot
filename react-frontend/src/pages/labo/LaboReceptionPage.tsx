@@ -258,7 +258,7 @@ export default function LaboReceptionPage() {
         )}
       </div>
 
-      <h2 style={{ fontSize: '1.05rem', marginBottom: '0.5rem' }}>Produits attendus</h2>
+      <h2 className="card__title">Produits attendus</h2>
       {loadingAttendus && <p>Chargement…</p>}
       {!loadingAttendus && (
         <div className="card card--flush" style={{ marginBottom: '2rem' }}>
@@ -382,7 +382,7 @@ export default function LaboReceptionPage() {
       {/* ── Stat cards par statut ── */}
       {sampleStats && (
         <div style={{ marginTop: '1.5rem', marginBottom: '0.5rem' }}>
-          <h2 style={{ fontSize: '1.05rem', marginBottom: '0.75rem' }}>Vue d'ensemble des échantillons FOLD</h2>
+          <h2 className="card__title">Vue d'ensemble des échantillons FOLD</h2>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
             {STATUS_TABS.map(({ key, label, color, bg }) => {
               const count = (sampleStats as Record<string, number>)[key] ?? 0

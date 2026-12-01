@@ -143,7 +143,7 @@ export default function CatalogueListePage() {
         isAdmin ? (
           <div className="crud-actions">
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCreateModal(true)}>
-              Nouveau
+              Nouvel article
             </button>
           </div>
         ) : null

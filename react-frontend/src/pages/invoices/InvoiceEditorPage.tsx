@@ -249,9 +249,9 @@ export default function InvoiceEditorPage() {
         ) : null
       }
     >
-      <PageBackNav back={{ to: '/factures', label: 'Retour aux factures' }} />
+      <PageBackNav back={{ to: '/factures', label: 'Retour à la liste' }} />
 
-      <div className="invoice-editor__header card" style={{ marginBottom: '1rem' }}>
+      <div className="invoice-editor__header card">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
           <StatusBadge variant={st.variant} size="md">
             {st.label}
@@ -293,8 +293,8 @@ export default function InvoiceEditorPage() {
           saveMut.mutate()
         }}
       >
-        <div className="card" style={{ marginBottom: '1rem', padding: '1rem' }}>
-          <h2 className="h2" style={{ fontSize: '1.05rem', marginBottom: '0.75rem' }}>
+        <div className="card">
+          <h2 className="card__title">
             Informations
           </h2>
           <CentreGroupField
@@ -405,7 +405,7 @@ export default function InvoiceEditorPage() {
           </label>
         </div>
 
-        <div className="card" style={{ marginBottom: '1rem', padding: '1rem' }}>
+        <div className="card">
           <InvoiceLinesEditor
             lines={lines}
             defaultTva={form.tva_rate}
@@ -420,8 +420,8 @@ export default function InvoiceEditorPage() {
         </div>
 
         {isDraft && isAdmin ? (
-          <div className="card" style={{ marginBottom: '1rem', padding: '1rem' }}>
-            <h2 className="h2" style={{ fontSize: '1.05rem', marginBottom: '0.75rem' }}>
+          <div className="card">
+            <h2 className="card__title">
               Frais & remises
             </h2>
             <div className="form-grid-2">
@@ -471,8 +471,8 @@ export default function InvoiceEditorPage() {
           </div>
         ) : null}
 
-        <div className="card" style={{ marginBottom: '1rem', padding: '1rem' }}>
-          <h2 className="h2" style={{ fontSize: '1.05rem', marginBottom: '0.75rem' }}>
+        <div className="card">
+          <h2 className="card__title">
             Relances
           </h2>
           <div className="form-grid-2">

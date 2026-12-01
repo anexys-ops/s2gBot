@@ -83,7 +83,7 @@ export default function OrderNew() {
 
   return (
     <div>
-      <PageBackNav back={{ to: '/orders', label: 'Liste des commandes' }} />
+      <PageBackNav back={{ to: '/orders', label: 'Retour à la liste' }} />
       <h1>Nouvelle commande</h1>
       <form onSubmit={handleSubmit} className="card">
         <div className="form-group">

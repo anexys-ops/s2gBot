@@ -35,7 +35,7 @@ export default function SettingsBrandingPage() {
 
   return (
     <div className="card" style={{ maxWidth: '52rem' }}>
-      <h2 style={{ marginTop: 0 }}>Charte &amp; logo</h2>
+      <h2 className="card__title">Charte &amp; logo</h2>
       <p style={{ color: 'var(--color-muted)', lineHeight: 1.5 }}>
         Le logo configuré ici apparaît dans l’en-tête de l’application et dans les PDF devis, factures et rapports
         d’essais. Sans fichier personnalisé, le logo S2G par défaut est utilisé. Formats acceptés : JPEG, PNG, SVG, Webp

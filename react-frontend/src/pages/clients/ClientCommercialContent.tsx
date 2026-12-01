@@ -187,8 +187,8 @@ export default function ClientCommercialContent({ clientId: id }: Props) {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <h2 style={{ marginTop: 0 }}>Adresses (facturation, livraison, chantier…)</h2>
+      <div className="card">
+        <h2 className="card__title">Adresses (facturation, livraison, chantier…)</h2>
         <ul>
           {(client.addresses ?? []).map((a) => (
             <li key={a.id}>
@@ -265,8 +265,8 @@ export default function ClientCommercialContent({ clientId: id }: Props) {
         )}
       </div>
 
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <h2 style={{ marginTop: 0 }}>Pièces jointes (aperçu)</h2>
+      <div className="card">
+        <h2 className="card__title">Pièces jointes (aperçu)</h2>
         <p style={{ marginTop: 0, fontSize: '0.9rem', color: '#64748b' }}>
           Gestion complète des fichiers dans l’onglet <strong>Documents</strong>.
         </p>
@@ -293,8 +293,8 @@ export default function ClientCommercialContent({ clientId: id }: Props) {
         )}
       </div>
 
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <h2 style={{ marginTop: 0 }}>Devis</h2>
+      <div className="card">
+        <h2 className="card__title">Devis</h2>
         <table className="data-table data-table--compact">
           <thead>
             <tr>
@@ -323,8 +323,8 @@ export default function ClientCommercialContent({ clientId: id }: Props) {
         </table>
       </div>
 
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <h2 style={{ marginTop: 0 }}>Factures</h2>
+      <div className="card">
+        <h2 className="card__title">Factures</h2>
         <table className="data-table data-table--compact">
           <thead>
             <tr>
@@ -353,8 +353,8 @@ export default function ClientCommercialContent({ clientId: id }: Props) {
         </table>
       </div>
 
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <h2 style={{ marginTop: 0 }}>Liens entre documents (cycle de vie)</h2>
+      <div className="card">
+        <h2 className="card__title">Liens entre documents (cycle de vie)</h2>
         <ul>
           {docLinks.map((l) => (
             <li key={l.id}>

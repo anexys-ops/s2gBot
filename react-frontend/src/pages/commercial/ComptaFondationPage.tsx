@@ -118,7 +118,7 @@ export default function ComptaFondationPage() {
         {isLab ? 'Création réservée au rôle lab.' : 'Lecture selon vos droits.'}
       </p>
 
-      <h2 className="h2" style={{ fontSize: '1.1rem' }}>
+      <h2 className="card__title">
         Règlements
       </h2>
       {lr && <p className="text-muted">Chargement…</p>}
@@ -154,7 +154,7 @@ export default function ComptaFondationPage() {
         </div>
       )}
 
-      <h2 className="h2" style={{ fontSize: '1.1rem' }}>
+      <h2 className="card__title">
         Situations de travaux
       </h2>
       {ls && <p className="text-muted">Chargement…</p>}
@@ -190,7 +190,7 @@ export default function ComptaFondationPage() {
         </div>
       )}
 
-      <h2 className="h2" style={{ fontSize: '1.1rem' }}>
+      <h2 className="card__title">
         Avoirs (credits)
       </h2>
       {la && <p className="text-muted">Chargement…</p>}

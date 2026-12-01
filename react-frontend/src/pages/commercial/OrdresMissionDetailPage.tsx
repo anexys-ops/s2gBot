@@ -148,7 +148,7 @@ export default function OrdresMissionDetailPage() {
       )}
 
       {/* Tableau des affectations */}
-      <h2 className="h2" style={{ fontSize: '1.05rem', marginBottom: '0.75rem' }}>
+      <h2 className="card__title">
         Tâches {selectedTechId ? `— ${techniciens.find((t) => t.id === selectedTechId)?.name ?? ''}` : ''}
       </h2>
 
@@ -188,7 +188,7 @@ export default function OrdresMissionDetailPage() {
       {/* Planning linéaire (visible à l'impression) */}
       {!!filtered.length && (
         <div style={{ marginTop: '1.5rem' }}>
-          <h2 className="h2" style={{ fontSize: '1.05rem', marginBottom: '0.75rem' }}>Planning</h2>
+          <h2 className="card__title">Planning</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             {filtered.map((aff) => {
               const debut = new Date(String(aff.date_debut).slice(0, 10))

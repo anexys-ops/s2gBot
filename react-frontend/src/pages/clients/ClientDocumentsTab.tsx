@@ -36,7 +36,7 @@ export default function ClientDocumentsTab() {
 
   return (
     <div className="card">
-      <h2 style={{ marginTop: 0 }}>Documents & pièces jointes</h2>
+      <h2 className="card__title">Documents & pièces jointes</h2>
       <p style={{ marginTop: 0, fontSize: '0.9rem', color: '#64748b' }}>
         Fichiers rattachés au tiers (contrats, Kbis, plans…). Même logique que les pièces jointes Dolibarr sur une fiche
         société.

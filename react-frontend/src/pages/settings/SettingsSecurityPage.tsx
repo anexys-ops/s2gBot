@@ -47,7 +47,7 @@ export default function SettingsSecurityPage() {
   return (
     <div className="settings-security-grid">
       <div className="card" style={{ maxWidth: 520 }}>
-        <h2 style={{ marginTop: 0 }}>Mot de passe</h2>
+        <h2 className="card__title">Mot de passe</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -93,7 +93,7 @@ export default function SettingsSecurityPage() {
       </div>
 
       <div className="card" style={{ minWidth: 0 }}>
-        <h2 style={{ marginTop: 0 }}>Clés API (Sanctum)</h2>
+        <h2 className="card__title">Clés API (Sanctum)</h2>
         <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.5 }}>
           Utilisez un jeton nommé pour les intégrations (scripts, mobile, n8n…). En-tête{' '}
           <code>Authorization: Bearer &lt;token&gt;</code>. Le jeton nommé <strong>spa</strong> sert à la session web et ne

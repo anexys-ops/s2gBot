@@ -115,7 +115,7 @@ Le seeder **DemoMarocExamplesSeeder** ajoute ensuite (une fois) le client **Atla
 
 - **Site** : [apps-dev.fr](https://apps-dev.fr)
 - **E-mail** : [support@anexys.fr](mailto:support@anexys.fr)
-- **WhatsApp** : [+33 6 89 51 59 28](https://wa.me/33689515928)
+- **WhatsApp** : [+212 668 731 948](https://wa.me/212668731948)
 
 ## Rôles
 

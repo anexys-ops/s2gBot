@@ -335,7 +335,7 @@ export default function OrderDetail() {
   return (
     <div>
       <PageBackNav
-        back={{ to: '/orders', label: 'Liste des commandes' }}
+        back={{ to: '/orders', label: 'Retour à la liste' }}
         extras={[
           { to: '/terrain', label: 'Terrain' },
           { to: '/labo', label: 'Laboratoire' },
@@ -349,8 +349,8 @@ export default function OrderDetail() {
       <p>Date : {formatAppDate(order.order_date)}</p>
 
       {isLab && (
-        <div className="card" style={{ marginBottom: '1rem' }}>
-          <h2 style={{ marginTop: 0 }}>Modifier la commande</h2>
+        <div className="card">
+          <h2 className="card__title">Modifier la commande</h2>
           <div className="form-group">
             <label>Date</label>
             <input
@@ -421,8 +421,8 @@ export default function OrderDetail() {
       </div>
 
       {isLab && (
-        <div className="card" style={{ marginBottom: '1rem' }}>
-          <h2 style={{ marginTop: 0 }}>Générer un rapport PDF</h2>
+        <div className="card">
+          <h2 className="card__title">Générer un rapport PDF</h2>
           <p style={{ fontSize: '0.9rem', color: 'var(--muted, #64748b)' }}>
             Choisissez un modèle PDF et un formulaire métier (données terrain). La même structure s&apos;applique à tous les services via les définitions côté API.
           </p>

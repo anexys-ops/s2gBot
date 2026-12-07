@@ -12691,3 +12691,47 @@ a.catalogue-tree__link-article:hover {
   justify-content: flex-start;
   flex-wrap: wrap;
 }
+
+/* Accueil : bandeau heure + date grégorienne et hégirienne. */
+.dashboard-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+}
+.dashboard-clock__time {
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-clock__dates {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--color-border);
+}
+.dashboard-clock__gregorian {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.dashboard-clock__hijri {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  color: var(--color-text-muted, #6b7280);
+}
+.dashboard-clock__hijri-ar {
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .dashboard-clock__dates {
+    padding-left: 0;
+    border-left: none;
+  }
+}

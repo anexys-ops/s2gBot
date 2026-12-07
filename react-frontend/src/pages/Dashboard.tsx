@@ -7,6 +7,7 @@ import { statsApi, type DashboardStatsPayload } from '../api/client'
 import { INVOICE_STATUS_LABELS, QUOTE_STATUS_LABELS } from '../lib/commercialStatusLabels'
 import { formatMoney } from '../lib/appLocale'
 import { KPI_PRESENTATION, type KpiId } from '../lib/dashboardKpiPresentation'
+import { dashboardClockParts } from '../lib/dashboardClock'
 import {
   presentationInvoiceStatus,
   presentationOrderStatus,
@@ -544,14 +545,7 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard-home dashboard-home--v2">
-      <header className="dashboard-card dashboard-card--hero dashboard-hero">
-        <p className="hub-kicker">Lab BTP</p>
-        <h1>Bienvenue, {user?.name}</h1>
-        <p className="dashboard-tagline">
-          Indicateurs par métier (commerce, compta, labo) : cliquez une tuile pour afficher le détail, les répartitions et
-          les liens utiles.
-        </p>
-      </header>
+      <DashboardClock />
 
       {dashLoading && (
         <div className="dashboard-card dashboard-card--muted" aria-busy="true">
@@ -858,5 +852,35 @@ export default function Dashboard() {
         </div>
       </div>
     </div>
+  )
+}
+
+/** Bandeau d'accueil : heure (Maroc) et date du jour, grégorienne et hégirienne. */
+function DashboardClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 15_000)
+    return () => window.clearInterval(id)
+  }, [])
+  const c = dashboardClockParts(now)
+  return (
+    <header className="dashboard-card dashboard-card--hero dashboard-clock" aria-label="Date et heure">
+      <time className="dashboard-clock__time" dateTime={now.toISOString()}>
+        {c.time}
+      </time>
+      <div className="dashboard-clock__dates">
+        <p className="dashboard-clock__gregorian">{c.gregorian}</p>
+        {c.hijri ? (
+          <p className="dashboard-clock__hijri">
+            {c.hijri}
+            {c.hijriArabic ? (
+              <span className="dashboard-clock__hijri-ar" lang="ar" dir="rtl">
+                {c.hijriArabic}
+              </span>
+            ) : null}
+          </p>
+        ) : null}
+      </div>
+    </header>
   )
 }

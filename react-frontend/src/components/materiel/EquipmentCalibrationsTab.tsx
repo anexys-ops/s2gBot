@@ -2,17 +2,9 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { equipmentsApi, type CalibrationRow } from '../../api/client'
 import { formatAppDate } from '../../lib/appLocale'
+import StatusBadge, { calibrationResultBadgeProps } from '../ds/StatusBadge'
 
-const RESULT_LABELS: Record<CalibrationRow['result'], string> = {
-  ok: 'Conforme',
-  ok_with_reserve: 'Conforme avec réserve',
-  failed: 'Non conforme',
-}
-const RESULT_COLORS: Record<CalibrationRow['result'], string> = {
-  ok: '#166534',
-  ok_with_reserve: '#b45309',
-  failed: '#b91c1c',
-}
+const RESULTS: CalibrationRow['result'][] = ['ok', 'ok_with_reserve', 'failed']
 
 type Draft = {
   id: number | null
@@ -151,7 +143,7 @@ export default function EquipmentCalibrationsTab({ equipmentId, isAdmin }: { equ
           </label>
           <label>Résultat
             <select value={draft.result} onChange={(e) => setDraft({ ...draft, result: e.target.value as CalibrationRow['result'] })}>
-              {Object.entries(RESULT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              {RESULTS.map((value) => <option key={value} value={value}>{calibrationResultBadgeProps(value).label}</option>)}
             </select>
           </label>
           <label>Prestataire
@@ -171,13 +163,14 @@ export default function EquipmentCalibrationsTab({ equipmentId, isAdmin }: { equ
           </div>
         </form>
       ) : null}
-      {error ? <p className="error" style={{ padding: '0 1rem' }}>{error}</p> : null}
+      {error ? <p className="error card-section__body">{error}</p> : null}
 
-      {calibrations.isLoading ? <p className="text-muted" style={{ padding: '1rem' }}>Chargement…</p> : null}
+      {calibrations.isLoading ? <p className="text-muted card-section__body">Chargement…</p> : null}
       {!calibrations.isLoading && rows.length === 0 ? (
-        <p className="text-muted" style={{ padding: '1rem' }}>Aucun étalonnage enregistré pour cet équipement.</p>
+        <p className="text-muted card-section__body">Aucun étalonnage enregistré pour cet équipement.</p>
       ) : null}
       {rows.length > 0 ? (
+        <div className="table-wrap">
         <table className="data-table">
           <thead>
             <tr>
@@ -194,7 +187,11 @@ export default function EquipmentCalibrationsTab({ equipmentId, isAdmin }: { equ
             {rows.map((c) => (
               <tr key={c.id}>
                 <td>{formatAppDate(c.calibration_date)}</td>
-                <td style={{ color: RESULT_COLORS[c.result], fontWeight: 600 }}>{RESULT_LABELS[c.result] ?? c.result}</td>
+                <td>
+                  <StatusBadge variant={calibrationResultBadgeProps(c.result).variant} size="sm">
+                    {calibrationResultBadgeProps(c.result).label}
+                  </StatusBadge>
+                </td>
                 <td>{c.next_due_date ? formatAppDate(c.next_due_date) : '—'}</td>
                 <td>{c.provider || '—'}</td>
                 <td>{c.certificate_path || '—'}</td>
@@ -235,6 +232,7 @@ export default function EquipmentCalibrationsTab({ equipmentId, isAdmin }: { equ
             ))}
           </tbody>
         </table>
+        </div>
       ) : null}
     </section>
   )

@@ -14,14 +14,13 @@ import EquipmentEditModal from '../../components/materiel/EquipmentEditModal'
 import { useListControls } from '../../hooks/useListControls'
 import { MATERIEL_MODULE_TABS } from '../materiel/materielModuleTabs'
 
-const STATUS_OPTIONS = [
-  { value: 'active', label: 'Actif' },
-  { value: 'maintenance', label: 'Maintenance' },
-  { value: 'retired', label: 'Retiré' },
-] as const
+const STATUS_OPTIONS = (['active', 'maintenance', 'retired'] as const).map((value) => ({
+  value,
+  label: equipementStatutBadgeProps(value).label,
+}))
 
 function statusLabel(value: string): string {
-  return STATUS_OPTIONS.find((o) => o.value === value)?.label ?? value
+  return equipementStatutBadgeProps(value).label
 }
 
 function nextDueLabel(eq: EquipmentRow): string {

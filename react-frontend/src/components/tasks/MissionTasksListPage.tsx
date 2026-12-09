@@ -8,6 +8,7 @@ import ModuleEntityShell from '../module/ModuleEntityShell'
 import Modal from '../Modal'
 import SearchableSelect from '../ds/SearchableSelect'
 import { TASK_FILTERS, getTaskStatutMeta } from '../../lib/missionTaskStatuts'
+import StatusBadge from '../ds/StatusBadge'
 import { dateInputFromApi, formatAppDate } from '../../lib/appLocale'
 import { formatTechnicienOption } from '../../lib/userRolePresentation'
 import { sampleCountFromTaskForms, sampleNaturesFromTaskForms } from '../../lib/taskSampleCount'
@@ -1105,9 +1106,7 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
                                   </td>
                                   <td>{task.assignedUser?.name ?? <span className="text-muted">Non assigné</span>}</td>
                                   <td>
-                                    <span className="mission-task-list__status" style={{ color: statut.color, background: statut.bg }}>
-                                      {statut.label}
-                                    </span>
+                                    <StatusBadge variant={statut.variant} size="sm">{statut.label}</StatusBadge>
                                   </td>
                                   <td>{plannedDate ? formatAppDate(plannedDate) : <span className="text-muted">—</span>}</td>
                                   <td><DelayCell task={task} /></td>

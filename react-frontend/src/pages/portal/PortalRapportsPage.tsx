@@ -1,16 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { labReportsApi, type LabReport } from '../../api/client'
+import { labReportsApi } from '../../api/client'
 import { formatAppDate } from '../../lib/appLocale'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
+import StatusBadge, { labReportStatutBadgeProps } from '../../components/ds/StatusBadge'
 
-const STATUS_LABELS: Record<LabReport['status'], string> = {
-  brouillon: 'Brouillon',
-  en_validation: 'En validation',
-  valide: 'Validé',
-  signe: 'Signé',
-  emis: 'Émis / livré',
-}
 
 export default function PortalRapportsPage() {
   const { data: paginator, isLoading, isError } = useQuery({
@@ -59,7 +53,7 @@ export default function PortalRapportsPage() {
                   <td><code>{r.number}</code></td>
                   <td>{r.title}</td>
                   <td>{r.dossier?.reference ?? (r.dossier_id ? `#${r.dossier_id}` : '—')}</td>
-                  <td>{STATUS_LABELS[r.status] ?? r.status}</td>
+                  <td><StatusBadge variant={labReportStatutBadgeProps(r.status).variant} size="sm">{labReportStatutBadgeProps(r.status).label}</StatusBadge></td>
                   <td>{r.emitted_at ? formatAppDate(r.emitted_at) : r.signed_at ? formatAppDate(r.signed_at) : '—'}</td>
                   <td>
                     <Link to={`/portal/rapports/${r.id}`} className="btn btn-secondary btn-sm">

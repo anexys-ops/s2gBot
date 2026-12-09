@@ -7,7 +7,7 @@ import Modal from '../../components/Modal'
 import { QuotePdfButton } from '../../components/crm/QuoteListTableActions'
 import DocumentPdfPickerModal from '../../components/pdf/DocumentPdfPickerModal'
 import Toast, { toastErrorMessage, type ToastVariant } from '../../components/Toast'
-import StatusBadge, { bonLivraisonStatutBadgeProps } from '../../components/ds/StatusBadge'
+import StatusBadge, { rapportBcStatutBadgeProps, bonLivraisonStatutBadgeProps } from '../../components/ds/StatusBadge'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import { useAuth } from '../../contexts/AuthContext'
 import { canConfirmCommercialDocs } from '../../lib/rolePermissions'
@@ -776,7 +776,7 @@ export default function BonLivraisonFichePage() {
                     .filter((r) => !(bl.rapport_bcs ?? []).some((linked) => linked.id === r.id))
                     .map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.numero}{r.titre ? ` — ${r.titre}` : ''} ({r.statut})
+                        {r.numero}{r.titre ? ` — ${r.titre}` : ''} ({rapportBcStatutBadgeProps(r.statut).label})
                       </option>
                     ))}
                 </select>

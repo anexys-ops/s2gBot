@@ -3,15 +3,8 @@ import { Link } from 'react-router-dom'
 import { ordresMissionApi, type OrdreMission } from '../../api/client'
 import { formatAppDate } from '../../lib/appLocale'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
+import StatusBadge, { ordreMissionStatutBadgeProps } from '../../components/ds/StatusBadge'
 
-const STATUT_LABELS: Record<string, string> = {
-  planifie: 'Planifiée',
-  en_cours: 'En cours',
-}
-
-function statutLabel(statut: string): string {
-  return STATUT_LABELS[statut] ?? statut
-}
 
 export default function PortalInterventionsPage() {
   const { data: rows = [], isLoading, isError } = useQuery({
@@ -66,7 +59,7 @@ export default function PortalInterventionsPage() {
                     )}
                   </td>
                   <td>{om.site?.name ?? '—'}</td>
-                  <td>{statutLabel(om.statut)}</td>
+                  <td><StatusBadge variant={ordreMissionStatutBadgeProps(om.statut).variant} size="sm">{ordreMissionStatutBadgeProps(om.statut).label}</StatusBadge></td>
                   <td>{om.date_prevue ? formatAppDate(om.date_prevue) : '—'}</td>
                   <td>{om.type ?? '—'}</td>
                 </tr>

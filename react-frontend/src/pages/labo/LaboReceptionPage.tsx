@@ -15,8 +15,9 @@ import {
   type SampleStatusStats,
 } from '../../api/client'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
+import { STATUS_VARIANT_COLORS } from '../../lib/statusVariantColors'
 import Modal from '../../components/Modal'
-import StatusBadge, { sampleStatutBadgeProps } from '../../components/ds/StatusBadge'
+import StatusBadge, { SAMPLE_STATUT_KEYS, sampleStatutBadgeProps } from '../../components/ds/StatusBadge'
 import SampleReceptionModal, { type ReceptionMode } from '../../components/labo/SampleReceptionModal'
 import SampleEditModal from '../../components/labo/SampleEditModal'
 import SampleLabelPrint, { type LabelFormat } from '../../components/labo/SampleLabelPrint'
@@ -24,18 +25,11 @@ import { parseSampleQrContent } from '../../lib/sampleQr'
 
 type AttenduFilter = 'all' | 'pending' | 'complete'
 
-const STATUS_TABS: { key: string; label: string; color: string; bg: string }[] = [
-  { key: 'en_transit', label: 'En transit', color: '#d97706', bg: '#fef3c7' },
-  { key: 'receptionne', label: 'En attente d’impression', color: '#3b82f6', bg: '#dbeafe' },
-  { key: 'imprime', label: 'Imprimé', color: '#0891b2', bg: '#cffafe' },
-  { key: 'stocke', label: 'Stocké', color: '#059669', bg: '#d1fae5' },
-  { key: 'en_essai', label: 'En essai', color: '#7c3aed', bg: '#ede9fe' },
-  { key: 'termine', label: 'Terminé', color: '#10b981', bg: '#d1fae5' },
-  { key: 'rejete', label: 'Rejeté', color: '#dc2626', bg: '#fee2e2' },
-  { key: 'perdu', label: 'Perdu', color: '#ea580c', bg: '#ffedd5' },
-  { key: 'archive', label: 'Archivé', color: '#6366f1', bg: '#e0e7ff' },
-  { key: 'annule', label: 'Annulé', color: '#6b7280', bg: '#f3f4f6' },
-]
+/** Onglets de statut : libellés et couleurs issus de sampleStatutBadgeProps (mêmes que les badges). */
+const STATUS_TABS: { key: string; label: string; color: string; bg: string }[] = SAMPLE_STATUT_KEYS.map((key) => {
+  const st = sampleStatutBadgeProps(key)
+  return { key, label: st.label, ...STATUS_VARIANT_COLORS[st.variant ?? 'neutral'] }
+})
 
 function statusTabInfo(key: string) {
   return STATUS_TABS.find((t) => t.key === key) ?? { key, label: key, color: '#6b7280', bg: '#f3f4f6' }

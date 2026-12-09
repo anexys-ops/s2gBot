@@ -14,7 +14,7 @@ export default function WizardStep2Dates({ form, setForm }: Props) {
       <p className="qw-section-title">Dates</p>
       <p className="qw-section-sub">Renseignez les dates du devis.</p>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+      <div className="grid-2-responsive">
         <div className="form-group">
           <label>
             Date du devis <span style={{ color: '#ef4444' }}>*</span>

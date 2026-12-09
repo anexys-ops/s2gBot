@@ -1,18 +1,13 @@
 import type { PlanningEvent } from '../../api/client'
+import { getTaskStatutLabel } from '../../lib/missionTaskStatuts'
 
 export type PlanningStatus = 'todo' | 'in_progress' | 'paused' | 'frozen' | 'rescheduled' | 'done' | 'validated' | 'rejected' | 'confirmed'
 
-export const statusLabels: Record<PlanningStatus, string> = {
-  todo: 'Planifié',
-  in_progress: 'En cours',
-  paused: 'En pause',
-  frozen: 'Freeze',
-  rescheduled: 'Replanifié',
-  done: 'Attente validation',
-  validated: 'Validé',
-  rejected: 'Annulé',
-  confirmed: 'Confirmé',
-}
+/** Libellés issus de la source unique des statuts de tâche (missionTaskStatuts). */
+export const statusLabels = Object.fromEntries(
+  (['todo', 'in_progress', 'paused', 'frozen', 'rescheduled', 'done', 'validated', 'rejected', 'confirmed'] as PlanningStatus[])
+    .map((k) => [k, getTaskStatutLabel(k)]),
+) as Record<PlanningStatus, string>
 
 export function ymdLocal(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`

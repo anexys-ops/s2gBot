@@ -46,13 +46,29 @@
 /* Suivi et édition du rapport (écran uniquement) */
 .lab-report-workflow { padding: 1rem 1.25rem; display: grid; gap: 0.9rem; }
 .lab-report-workflow__steps { display: flex; gap: 0.35rem; list-style: none; padding: 0; margin: 0; flex-wrap: wrap; }
-.lab-report-workflow__step { padding: 0.3rem 0.8rem; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: 0.82rem; font-weight: 600; }
-.lab-report-workflow__step.is-done { background: #dcfce7; color: #166534; }
-.lab-report-workflow__step.is-current { background: #1e3a5f; color: #fff; }
+.lab-report-workflow__step {
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.lab-report-workflow__step.is-done { background: var(--color-secondary-soft); border-color: var(--color-success); color: var(--color-success); }
+.lab-report-workflow__step.is-current { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
 .lab-report-workflow__actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .lab-report-workflow__form, .lab-report-workflow__sections { display: grid; gap: 0.6rem; }
 .lab-report-workflow__form label, .lab-report-workflow__section label { display: grid; gap: 0.25rem; font-size: 0.85rem; font-weight: 600; }
-.lab-report-workflow__section { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; display: grid; gap: 0.6rem; }
-.lab-report-workflow__section-head { display: flex; justify-content: space-between; align-items: center; }
+.lab-report-workflow__form input, .lab-report-workflow__form textarea,
+.lab-report-workflow__section input, .lab-report-workflow__section select, .lab-report-workflow__section textarea { width: 100%; box-sizing: border-box; }
+.lab-report-workflow__section { border: 1px solid var(--color-border); border-radius: 8px; padding: 0.75rem; display: grid; gap: 0.6rem; background: var(--color-surface); }
+.lab-report-workflow__section-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.lab-report-workflow__sections-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .lab-report-workflow__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.6rem; }
-.lab-report-workflow em { font-weight: 400; color: #475569; }
+.lab-report-workflow em { font-weight: 400; color: var(--color-text-muted); }
+@media (max-width: 640px) {
+  .lab-report-workflow { padding: 0.75rem; }
+  .lab-report-workflow__grid { grid-template-columns: 1fr; }
+  .lab-report-workflow__actions .btn { flex: 1 1 auto; }
+}

@@ -4,22 +4,34 @@
  * dans toutes les vues (labo, terrain, planning, rapports, OdM…).
  */
 
+import { STATUS_VARIANT_COLORS, type StatusVariant } from './statusVariantColors'
+
 export interface TaskStatutMeta {
   label: string
+  variant: StatusVariant
   color: string
   bg: string
 }
 
-export const TASK_STATUT_META: Record<string, TaskStatutMeta> = {
-  todo:        { label: 'Planifié',   color: '#3b82f6', bg: '#dbeafe' },
-  in_progress: { label: 'En cours',  color: '#d97706', bg: '#fef3c7' },
-  paused:      { label: 'En cours',  color: '#d97706', bg: '#fef3c7' },
-  frozen:      { label: 'Freeze',    color: '#0891b2', bg: '#cffafe' },
-  rescheduled: { label: 'Replanifié', color: '#2563eb', bg: '#dbeafe' },
-  done:        { label: 'Attente validation', color: '#7c3aed', bg: '#ede9fe' },
-  validated:   { label: 'Validé',    color: '#10b981', bg: '#d1fae5' },
-  rejected:    { label: 'Annulé',    color: '#6b7280', bg: '#f3f4f6' },
+const TASK_STATUTS_DEF: Record<string, { label: string; variant: StatusVariant }> = {
+  todo:        { label: 'Planifié', variant: 'info' },
+  in_progress: { label: 'En cours', variant: 'primary' },
+  paused:      { label: 'En cours', variant: 'primary' },
+  frozen:      { label: 'Freeze', variant: 'neutral' },
+  rescheduled: { label: 'Replanifié', variant: 'info' },
+  done:        { label: 'Attente validation', variant: 'warning' },
+  validated:   { label: 'Validé', variant: 'success' },
+  rejected:    { label: 'Annulé', variant: 'danger' },
+  confirmed:   { label: 'Confirmé', variant: 'info' },
 }
+
+/** Couleurs dérivées de la variante : identiques aux badges StatusBadge. */
+export const TASK_STATUT_META: Record<string, TaskStatutMeta> = Object.fromEntries(
+  Object.entries(TASK_STATUTS_DEF).map(([k, d]) => [
+    k,
+    { ...d, color: STATUS_VARIANT_COLORS[d.variant].color, bg: STATUS_VARIANT_COLORS[d.variant].bg },
+  ]),
+)
 
 export const TASK_FILTERS = [
   { key: 'in_progress', label: 'En cours', statuts: ['in_progress', 'paused'] },
@@ -31,10 +43,10 @@ export const TASK_FILTERS = [
   { key: 'done', label: 'Attente validation', statuts: ['done'] },
 ] as const
 
-export const TASK_STATUTS = Object.keys(TASK_STATUT_META) as Array<keyof typeof TASK_STATUT_META>
+export const TASK_STATUTS = Object.keys(TASK_STATUT_META).filter((k) => k !== 'confirmed')
 
 export function getTaskStatutMeta(statut: string): TaskStatutMeta {
-  return TASK_STATUT_META[statut] ?? { label: statut, color: '#6b7280', bg: '#f3f4f6' }
+  return TASK_STATUT_META[statut] ?? { label: statut, variant: 'neutral', ...STATUS_VARIANT_COLORS.neutral }
 }
 
 export function getTaskStatutLabel(statut: string): string {

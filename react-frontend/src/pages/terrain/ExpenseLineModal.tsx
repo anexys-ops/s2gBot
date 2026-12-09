@@ -119,7 +119,7 @@ export default function ExpenseLineModal({ reportId, initial, onClose, onSaved }
   return (
     <Modal title={isEdit ? 'Modifier la ligne' : 'Ajouter une ligne'} onClose={onClose}>
       <div className="ndf-line-form" style={{ border: 'none', padding: 0, background: 'transparent' }}>
-        <div className="quote-form-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+        <div className="quote-form-grid grid-2-responsive">
           <label>
             Date *
             <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
@@ -217,7 +217,7 @@ export default function ExpenseLineModal({ reportId, initial, onClose, onSaved }
         )}
 
         {showKmFields && (
-          <div className="quote-form-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginTop: '0.75rem' }}>
+          <div className="quote-form-grid grid-2-responsive" style={{ marginTop: '0.75rem' }}>
             <label>Départ<input value={form.lieu_depart} onChange={(e) => setForm({ ...form, lieu_depart: e.target.value })} /></label>
             <label>Arrivée<input value={form.lieu_arrivee} onChange={(e) => setForm({ ...form, lieu_arrivee: e.target.value })} /></label>
             <label>

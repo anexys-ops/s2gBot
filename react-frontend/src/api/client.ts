@@ -4501,11 +4501,16 @@ export type LabReport = {
 }
 
 export const labReportsApi = {
-  list: (params?: { status?: string; bc_id?: number }) => {
-    const q = params
-      ? new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString()
-      : ''
-    return api<LaravelPaginator<LabReport>>(`/lab-reports${q ? `?${q}` : ''}`)
+  list: (params?: { status?: string; bc_id?: number; search?: string; page?: number; per_page?: number } & ListQueryParams) => {
+    const q = new URLSearchParams()
+    if (params?.status) q.set('status', params.status)
+    if (params?.bc_id) q.set('bc_id', String(params.bc_id))
+    if (params?.search?.trim()) q.set('search', params.search.trim())
+    if (params?.page) q.set('page', String(params.page))
+    if (params?.per_page) q.set('per_page', String(params.per_page))
+    appendListParams(q, params)
+    const s = q.toString()
+    return api<LaravelPaginator<LabReport>>(`/lab-reports${s ? `?${s}` : ''}`)
   },
   get: (id: number) => api<LabReport>(`/lab-reports/${id}`),
   create: (body: Partial<LabReport> & { title: string }) =>
@@ -4674,11 +4679,13 @@ export type MobileMeasureSubmissionRow = {
 }
 
 export const mobileMeasureSubmissionsApi = {
-  list: (params: { kind?: string; from?: string; to?: string; page?: number; per_page?: number } = {}) => {
+  list: (params: { kind?: string; search?: string; page?: number; per_page?: number } & ListQueryParams = {}) => {
     const q = new URLSearchParams()
-    Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== '' && v !== null) q.set(k, String(v))
-    })
+    if (params.kind) q.set('kind', params.kind)
+    if (params.search?.trim()) q.set('search', params.search.trim())
+    if (params.page) q.set('page', String(params.page))
+    if (params.per_page) q.set('per_page', String(params.per_page))
+    appendListParams(q, params)
     const s = q.toString()
     return api<{ data: MobileMeasureSubmissionRow[]; current_page: number; last_page: number; total: number }>(
       `/mobile-measure-submissions${s ? `?${s}` : ''}`,

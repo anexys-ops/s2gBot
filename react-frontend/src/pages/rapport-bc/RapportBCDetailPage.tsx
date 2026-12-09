@@ -288,7 +288,7 @@ export default function RapportBCDetailPage() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+      <div className="grid-2-responsive" style={{ gap: 20 }}>
         {/* Tâches associées */}
         <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>

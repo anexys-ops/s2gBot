@@ -12989,7 +12989,55 @@ a.catalogue-tree__link-article:hover {
   font-weight: 600;
 }
 
-/* Fiche équipement — saisie d'étalonnage */
-.equipment-calibration-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.6rem 1rem; padding: 0.75rem 1rem 1rem; border-bottom: 1px solid #e2e8f0; }
+/* Corps de section de carte (texte, message vide, erreur) */
+.card-section__body { margin: 0; padding: 0.75rem 1rem; }
+
+/* Fiche équipement — saisie d'étalonnage ; aussi utilisé par la fenêtre de mouvements de stock */
+.equipment-calibration-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.6rem 1rem;
+  padding: 0.75rem 1rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+.equipment-calibration-form--bare { padding: 0; border-bottom: none; background: none; margin-bottom: 1rem; }
 .equipment-calibration-form label { display: grid; gap: 0.25rem; font-size: 0.85rem; font-weight: 600; }
 .equipment-calibration-form__wide { grid-column: 1 / -1; }
+
+/* Quantités de mouvement de stock */
+.stock-qty { font-weight: 700; white-space: nowrap; }
+.stock-qty--in { color: var(--color-success); }
+.stock-qty--out { color: var(--color-danger); }
+
+/* Mesures mobiles */
+.mobile-measures-list { display: grid; gap: 0.75rem; }
+.mobile-measures-list__by { text-align: right; }
+
+@media (max-width: 640px) {
+  .equipment-calibration-form { grid-template-columns: 1fr; }
+  .mobile-measures-list__by { text-align: left; }
+}
+
+/* Grilles responsives communes (remplacent les grilles à colonnes fixes en style inline) */
+.grid-2-responsive { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.grid-sidebar-responsive { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 1rem; }
+@media (max-width: 900px) {
+  .grid-sidebar-responsive { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .grid-2-responsive { grid-template-columns: 1fr; }
+}
+
+/* Petits écrans : un tableau sans .table-wrap défile horizontalement au lieu de déborder */
+@media (max-width: 760px) {
+  :not(.table-wrap) > table.data-table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+@media (max-width: 420px) {
+  .mission-task-list__search-filters { grid-template-columns: 1fr; }
+}

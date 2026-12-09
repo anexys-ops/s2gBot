@@ -1,16 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { commercialOfferingsApi, type CommercialOffering, type StockMovementRow } from '../../api/client'
+import { commercialOfferingsApi, type CommercialOffering } from '../../api/client'
 import Modal from '../Modal'
 import { formatAppDate } from '../../lib/appLocale'
-
-const KIND_LABELS: Record<StockMovementRow['kind'], string> = {
-  sortie_bl: 'Sortie (BL validé)',
-  entree: 'Entrée',
-  sortie: 'Sortie manuelle',
-  ajustement: 'Inventaire',
-}
+import StatusBadge, { stockMovementKindBadgeProps } from '../ds/StatusBadge'
 
 const fmt = (v: string | number) => {
   const n = Number(v)
@@ -64,8 +58,7 @@ export default function StockMovementsModal({
 
       {isAdmin && offering.track_stock ? (
         <form
-          className="equipment-calibration-form"
-          style={{ padding: 0, borderBottom: 'none', marginBottom: '1rem' }}
+          className="equipment-calibration-form equipment-calibration-form--bare"
           onSubmit={(e) => {
             e.preventDefault()
             if (qtyValid) add.mutate()
@@ -96,6 +89,7 @@ export default function StockMovementsModal({
       {movements.isLoading ? <p className="text-muted">Chargement…</p> : null}
       {movements.data && movements.data.length === 0 ? <p className="text-muted">Aucun mouvement enregistré.</p> : null}
       {movements.data && movements.data.length > 0 ? (
+        <div className="table-wrap">
         <table className="data-table">
           <thead>
             <tr><th>Date</th><th>Mouvement</th><th>Quantité</th><th>Stock après</th><th>Origine</th><th>Par</th></tr>
@@ -107,8 +101,12 @@ export default function StockMovementsModal({
               return (
                 <tr key={m.id}>
                   <td>{formatAppDate(m.created_at)}</td>
-                  <td>{KIND_LABELS[m.kind] ?? m.kind}</td>
-                  <td style={{ color: q < 0 ? '#b91c1c' : '#166534', fontWeight: 600 }}>{q > 0 ? '+' : ''}{fmt(q)}</td>
+                  <td>
+                    <StatusBadge variant={stockMovementKindBadgeProps(m.kind).variant} size="sm">
+                      {stockMovementKindBadgeProps(m.kind).label}
+                    </StatusBadge>
+                  </td>
+                  <td className={q < 0 ? 'stock-qty stock-qty--out' : 'stock-qty stock-qty--in'}>{q > 0 ? '+' : ''}{fmt(q)}</td>
                   <td>{fmt(m.stock_after)}</td>
                   <td>
                     {bl ? <Link to={`/bons-livraison/${bl.id}`} className="link-inline">{bl.numero}</Link> : m.notes || '—'}
@@ -119,6 +117,7 @@ export default function StockMovementsModal({
             })}
           </tbody>
         </table>
+        </div>
       ) : null}
     </Modal>
   )

@@ -21,14 +21,8 @@ import { formatAppDate } from '../../lib/appLocale'
 
 type TabId = 'overview' | 'suivi' | 'etalonnages' | 'extrafields'
 
-const STATUS_LABELS: Record<string, string> = {
-  active: 'Actif',
-  maintenance: 'Maintenance',
-  retired: 'Retiré',
-}
-
 function statusLabel(value: string): string {
-  return STATUS_LABELS[value] ?? value
+  return equipementStatutBadgeProps(value).label
 }
 
 function formatDate(value: string | null | undefined): string {

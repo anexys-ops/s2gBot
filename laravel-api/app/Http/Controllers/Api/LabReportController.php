@@ -40,8 +40,29 @@ class LabReportController extends Controller
             $query->where('dossier_id', $dossierId);
         }
 
-        $reports = $query->orderByDesc('created_at')
-            ->paginate((int) $request->query('per_page', 50));
+        // Filtres et tri communs des listes (recherche, période de création, sens).
+        if ($search = trim((string) $request->query('search', ''))) {
+            $like = '%'.$search.'%';
+            $query->where(fn ($q) => $q->where('number', 'like', $like)->orWhere('title', 'like', $like)
+                ->orWhereHas('bc', fn ($b) => $b->where('numero', 'like', $like))
+                ->orWhereHas('client', fn ($c) => $c->where('name', 'like', $like)));
+        }
+        if ($from = $request->query('created_from')) {
+            $query->whereDate('created_at', '>=', $from);
+        }
+        if ($to = $request->query('created_to')) {
+            $query->whereDate('created_at', '<=', $to);
+        }
+        $direction = $request->query('direction') === 'asc' ? 'asc' : 'desc';
+        $sort = match ($request->query('sort')) {
+            'numero' => 'number',
+            'statut' => 'status',
+            default => 'created_at',
+        };
+        $query->with(['bc:id,numero', 'client:id,name']);
+
+        $reports = $query->orderBy($sort, $direction)->orderBy('id', $direction)
+            ->paginate(min(100, max(1, (int) $request->query('per_page', 25))));
 
         return response()->json($reports);
     }

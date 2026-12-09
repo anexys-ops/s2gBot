@@ -90,7 +90,7 @@ export default function GlobalSearch() {
         <div style={{
           position: 'absolute', top: '2.4rem', right: 0, zIndex: 9999,
           background: 'var(--color-surface, #fff)', border: '1px solid var(--color-border, #e5e7eb)',
-          borderRadius: '0.75rem', boxShadow: '0 8px 32px rgba(0,0,0,0.15)', width: 400,
+          borderRadius: '0.75rem', boxShadow: '0 8px 32px rgba(0,0,0,0.15)', width: 'min(400px, calc(100vw - 1.5rem))',
           display: 'flex', flexDirection: 'column', overflow: 'hidden',
         }}>
           <div style={{ padding: '0.65rem 0.9rem', borderBottom: '1px solid var(--color-border, #e5e7eb)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

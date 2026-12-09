@@ -64,7 +64,7 @@ export default function FichesTechniquesPage() {
       )}
 
       {definitions.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: '1rem' }}>
+        <div className="grid-sidebar-responsive">
           <aside className="card" style={{ padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
             {definitions.map((d) => {
               const isActive = d.slug === (active?.slug ?? '')

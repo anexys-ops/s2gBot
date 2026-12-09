@@ -6,20 +6,17 @@ import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { samplesReceptionApi, type ReceptionSample } from '../../api/client'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
+import { SAMPLE_STATUT_KEYS, sampleStatutBadgeProps } from '../../components/ds/StatusBadge'
+import { STATUS_VARIANT_COLORS } from '../../lib/statusVariantColors'
 import { parseSampleQrContent } from '../../lib/sampleQr'
 
-const STATUS_INFO: Record<string, { label: string; color: string; bg: string }> = {
-  en_transit:  { label: 'En transit',  color: '#d97706', bg: '#fef3c7' },
-  receptionne: { label: 'Réceptionné', color: '#3b82f6', bg: '#dbeafe' },
-  imprime:     { label: 'Imprimé',     color: '#0891b2', bg: '#cffafe' },
-  stocke:      { label: 'Stocké',      color: '#059669', bg: '#d1fae5' },
-  en_essai:    { label: 'En essai',    color: '#7c3aed', bg: '#ede9fe' },
-  termine:     { label: 'Terminé',     color: '#10b981', bg: '#d1fae5' },
-  rejete:      { label: 'Rejeté',      color: '#dc2626', bg: '#fee2e2' },
-  perdu:       { label: 'Perdu',       color: '#ea580c', bg: '#ffedd5' },
-  archive:     { label: 'Archivé',     color: '#6366f1', bg: '#e0e7ff' },
-  annule:      { label: 'Annulé',      color: '#6b7280', bg: '#f3f4f6' },
-}
+/** Libellés et couleurs issus de sampleStatutBadgeProps (mêmes que les badges). */
+const STATUS_INFO: Record<string, { label: string; color: string; bg: string }> = Object.fromEntries(
+  SAMPLE_STATUT_KEYS.map((key) => {
+    const st = sampleStatutBadgeProps(key)
+    return [key, { label: st.label, ...STATUS_VARIANT_COLORS[st.variant ?? 'neutral'] }]
+  }),
+)
 
 function statusInfo(status: string) {
   return STATUS_INFO[status] ?? { label: status, color: '#6b7280', bg: '#f3f4f6' }

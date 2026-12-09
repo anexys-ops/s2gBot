@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from 'react'
 import type { SiteStatusKey } from '../../lib/siteStatusPresentation'
 import { SITE_STATUS_LABELS, presentationSiteStatus } from '../../lib/siteStatusPresentation'
-import { getTaskStatutLabel } from '../../lib/missionTaskStatuts'
+import { getTaskStatutMeta } from '../../lib/missionTaskStatuts'
 
 export type StatusBadgeVariant = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'primary'
 
@@ -175,36 +175,39 @@ export function essayFormStatutBadgeProps(
   return { variant: m.variant, children: m.label, label: m.label }
 }
 
+const EQUIPEMENT_LABELS: Record<string, string> = {
+  active: 'Actif',
+  in_service: 'En service',
+  maintenance: 'Maintenance',
+  calibration: 'En étalonnage',
+  out_of_service: 'Hors service',
+  retired: 'Retiré',
+  ok: 'Conforme',
+  ok_with_reserve: 'Conforme avec réserve',
+  failed: 'Non conforme',
+}
+
 export function equipementStatutBadgeProps(status: string): { label: string; variant: StatusBadgeVariant } {
   const k = status.toLowerCase()
+  const label = EQUIPEMENT_LABELS[k] ?? status
   if (k === 'active' || k === 'ok' || k === 'in_service' || k.includes('actif')) {
-    return { label: status, variant: 'success' }
+    return { label, variant: 'success' }
   }
   if (k.includes('maintenance') || k.includes('calibrat') || k === 'ok_with_reserve') {
-    return { label: status, variant: 'warning' }
+    return { label, variant: 'warning' }
   }
-  if (k === 'retired' || k === 'failed' || k.includes('hors')) {
-    return { label: status, variant: 'danger' }
+  if (k === 'retired' || k === 'failed' || k.includes('hors') || k === 'out_of_service') {
+    return { label, variant: 'danger' }
   }
-  return { label: status, variant: 'neutral' }
+  return { label, variant: 'neutral' }
 }
 
 /** Statut de tâche (MissionTask) : todo | in_progress | paused | frozen | rescheduled | done | validated | rejected */
 export function taskStatutBadgeProps(
   statut: string,
 ): Pick<StatusBadgeProps, 'variant' | 'children'> & { label: string } {
-  const variants: Record<string, StatusBadgeVariant> = {
-    todo: 'info',
-    in_progress: 'warning',
-    paused: 'warning',
-    frozen: 'neutral',
-    rescheduled: 'info',
-    done: 'warning',
-    validated: 'success',
-    rejected: 'danger',
-  }
-  const label = getTaskStatutLabel(statut)
-  return { variant: variants[statut] ?? 'neutral', children: label, label }
+  const m = getTaskStatutMeta(statut)
+  return { variant: m.variant, children: m.label, label: m.label }
 }
 
 /** Rapport de mission (rapport_bc) : brouillon | preliminaire | valide | archive */
@@ -229,7 +232,7 @@ export function labReportStatutBadgeProps(
     brouillon: { label: 'Brouillon', variant: 'neutral' },
     en_validation: { label: 'En validation', variant: 'warning' },
     valide: { label: 'Validé', variant: 'info' },
-    signe: { label: 'Signé', variant: 'info' },
+    signe: { label: 'Signé', variant: 'primary' },
     emis: { label: 'Émis', variant: 'success' },
   }
   const m = map[statut] ?? { label: statut, variant: 'neutral' as const }
@@ -256,20 +259,21 @@ export function sampleStatutBadgeProps(
   statut: string,
   labelOverride?: string,
 ): Pick<StatusBadgeProps, 'variant' | 'children'> & { label: string } {
-  const map: Record<string, StatusBadgeVariant> = {
-    en_transit: 'warning',
-    receptionne: 'info',
-    imprime: 'info',
-    stocke: 'success',
-    en_essai: 'primary',
-    termine: 'success',
-    rejete: 'danger',
-    perdu: 'danger',
-    archive: 'neutral',
-    annule: 'danger',
+  const map: Record<string, { label: string; variant: StatusBadgeVariant }> = {
+    en_transit: { label: 'En transit', variant: 'warning' },
+    receptionne: { label: 'En attente d’impression', variant: 'info' },
+    imprime: { label: 'Imprimé', variant: 'info' },
+    stocke: { label: 'Stocké', variant: 'success' },
+    en_essai: { label: 'En essai', variant: 'primary' },
+    termine: { label: 'Terminé', variant: 'success' },
+    rejete: { label: 'Rejeté', variant: 'danger' },
+    perdu: { label: 'Perdu', variant: 'danger' },
+    archive: { label: 'Archivé', variant: 'neutral' },
+    annule: { label: 'Annulé', variant: 'neutral' },
   }
-  const label = labelOverride ?? statut
-  return { variant: map[statut] ?? 'neutral', children: label, label }
+  const m = map[statut] ?? { label: statut, variant: 'neutral' as const }
+  const label = labelOverride ?? m.label
+  return { variant: m.variant, children: label, label }
 }
 
 /** Libellés dérivés des fonctions ci-dessus : source unique pour filtres, listes déroulantes et modales. */
@@ -284,4 +288,37 @@ export const ORDRE_MISSION_STATUT_LABELS = labelsOf(ordreMissionStatutBadgeProps
 export const QUOTE_STATUT_LABELS = labelsOf(quoteStatutBadgeProps, ['draft', 'validated', 'signed', 'sent', 'relanced', 'lost', 'invoiced', 'accepted', 'rejected'])
 export const INVOICE_STATUT_LABELS = labelsOf(invoiceStatutBadgeProps, ['draft', 'validated', 'signed', 'sent', 'relanced', 'paid'])
 export const DOSSIER_STATUT_LABELS = labelsOf(dossierStatutBadgeProps, ['brouillon', 'en_cours', 'planifie', 'terrain', 'expertise', 'cloture', 'archive'])
+export const SAMPLE_STATUT_KEYS = ['en_transit', 'receptionne', 'imprime', 'stocke', 'en_essai', 'termine', 'rejete', 'perdu', 'archive', 'annule'] as const
+export const SAMPLE_STATUT_LABELS = labelsOf(sampleStatutBadgeProps, SAMPLE_STATUT_KEYS)
+export const EXPENSE_REPORT_STATUT_LABELS = labelsOf(expenseReportStatutBadgeProps, ['brouillon', 'soumis', 'valide', 'rembourse', 'rejete'])
+export const LAB_REPORT_STATUT_LABELS = labelsOf(labReportStatutBadgeProps, ['brouillon', 'en_validation', 'valide', 'signe', 'emis'])
+export const RAPPORT_BC_STATUT_LABELS = labelsOf(rapportBcStatutBadgeProps, ['brouillon', 'preliminaire', 'valide', 'archive'])
 export const ESSAY_FORM_STATUT_LABELS = labelsOf(essayFormStatutBadgeProps, ['not_started', 'draft', 'submitted', 'correction_requested', 'validated'])
+
+/** Résultat d'un étalonnage / d'une vérification d'équipement : ok | ok_with_reserve | failed */
+export function calibrationResultBadgeProps(
+  result: string,
+): Pick<StatusBadgeProps, 'variant' | 'children'> & { label: string } {
+  const map: Record<string, { label: string; variant: StatusBadgeVariant }> = {
+    ok: { label: 'Conforme', variant: 'success' },
+    ok_with_reserve: { label: 'Conforme avec réserve', variant: 'warning' },
+    failed: { label: 'Non conforme', variant: 'danger' },
+  }
+  const m = map[result] ?? { label: result, variant: 'neutral' as const }
+  return { variant: m.variant, children: m.label, label: m.label }
+}
+
+/** Mouvement de stock : sortie_bl | entree | sortie | ajustement */
+export function stockMovementKindBadgeProps(
+  kind: string,
+): Pick<StatusBadgeProps, 'variant' | 'children'> & { label: string } {
+  const map: Record<string, { label: string; variant: StatusBadgeVariant }> = {
+    sortie_bl: { label: 'Sortie (BL validé)', variant: 'warning' },
+    entree: { label: 'Entrée', variant: 'success' },
+    sortie: { label: 'Sortie manuelle', variant: 'danger' },
+    ajustement: { label: 'Inventaire', variant: 'info' },
+  }
+  const m = map[kind] ?? { label: kind, variant: 'neutral' as const }
+  return { variant: m.variant, children: m.label, label: m.label }
+}
+

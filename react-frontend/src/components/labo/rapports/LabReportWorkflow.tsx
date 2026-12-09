@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { labReportStatutBadgeProps } from '../../ds/StatusBadge'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -15,13 +16,8 @@ import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 type Status = LabReport['status']
 
 /** Étapes du rapport d'essais et droits (alignés sur LabReport::TRANSITIONS et LabReportController::transition). */
-const STEPS: Array<{ status: Status; label: string }> = [
-  { status: 'brouillon', label: 'Brouillon' },
-  { status: 'en_validation', label: 'En validation' },
-  { status: 'valide', label: 'Validé' },
-  { status: 'signe', label: 'Signé' },
-  { status: 'emis', label: 'Émis' },
-]
+const STEPS: Array<{ status: Status; label: string }> = (['brouillon', 'en_validation', 'valide', 'signe', 'emis'] as Status[])
+  .map((status) => ({ status, label: labReportStatutBadgeProps(status).label }))
 
 const NEXT_ACTIONS: Record<Status, Array<{ to: Status; label: string; managerOnly: boolean; primary?: boolean }>> = {
   brouillon: [{ to: 'en_validation', label: 'Soumettre à validation', managerOnly: false, primary: true }],
@@ -68,7 +64,7 @@ export default function LabReportWorkflow({ report }: { report: LabReport }) {
   const actions = NEXT_ACTIONS[report.status].filter((a) => isManager || !a.managerOnly)
 
   return (
-    <div className="card no-print lab-report-workflow" style={{ marginBottom: '1rem' }}>
+    <section className="card no-print lab-report-workflow" aria-label="Suivi du rapport">
       <ol className="lab-report-workflow__steps" aria-label="Étapes du rapport">
         {STEPS.map((step, i) => (
           <li
@@ -115,7 +111,7 @@ export default function LabReportWorkflow({ report }: { report: LabReport }) {
           <SectionsEditor report={report} onChanged={refresh} onError={onError} />
         </>
       ) : null}
-    </div>
+    </section>
   )
 }
 
@@ -164,7 +160,7 @@ function SectionsEditor({ report, onChanged, onError }: { report: LabReport; onC
   })
   return (
     <div className="lab-report-workflow__sections">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="lab-report-workflow__sections-head">
         <h3 className="ds-form-section__title">Essais du rapport ({sections.length})</h3>
         <button type="button" className="btn btn-secondary btn-sm" disabled={add.isPending} onClick={() => add.mutate()}>
           + Ajouter un essai

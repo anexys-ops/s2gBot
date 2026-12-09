@@ -19,7 +19,24 @@ class MobileMeasureSubmissionController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $q = MobileMeasureSubmission::query()->with('user:id,name')->orderByDesc('submitted_at')->orderByDesc('id');
+        // Tri par date de saisie (même présentation que les autres listes : plus récentes d'abord par défaut).
+        $direction = $request->query('direction') === 'asc' ? 'asc' : 'desc';
+        $q = MobileMeasureSubmission::query()->with('user:id,name')
+            ->orderBy('submitted_at', $direction)->orderBy('id', $direction);
+
+        if ($search = trim((string) $request->query('search', ''))) {
+            $like = '%'.$search.'%';
+            $orderIds = Order::query()->where('reference', 'like', $like)
+                ->orWhereHas('client', fn ($c) => $c->where('name', 'like', $like))
+                ->orWhereHas('site', fn ($c) => $c->where('name', 'like', $like))->pluck('id');
+            $siteIds = Site::query()->where('name', 'like', $like)
+                ->orWhereHas('client', fn ($c) => $c->where('name', 'like', $like))->pluck('id');
+            $q->where(function ($w) use ($orderIds, $siteIds, $like) {
+                $w->where(fn ($o) => $o->where('dossier_kind', 'order')->whereIn('dossier_id', $orderIds))
+                    ->orWhere(fn ($o) => $o->where('dossier_kind', 'site')->whereIn('dossier_id', $siteIds))
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like));
+            });
+        }
 
         if ($kind = $request->query('kind')) {
             $q->where('dossier_kind', $kind);
@@ -30,10 +47,10 @@ class MobileMeasureSubmissionController extends Controller
         if ($userId = $request->query('user_id')) {
             $q->where('user_id', (int) $userId);
         }
-        if ($from = $request->query('from')) {
+        if ($from = $request->query('created_from', $request->query('from'))) {
             $q->whereDate('submitted_at', '>=', $from);
         }
-        if ($to = $request->query('to')) {
+        if ($to = $request->query('created_to', $request->query('to'))) {
             $q->whereDate('submitted_at', '<=', $to);
         }
 

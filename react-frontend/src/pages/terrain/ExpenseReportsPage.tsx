@@ -28,14 +28,16 @@ import { useListControls } from '../../hooks/useListControls'
 import { usePersistedColumnVisibility } from '../../hooks/usePersistedColumnVisibility'
 import { formatMoney, MONEY_UNIT_LABEL } from '../../lib/appLocale'
 import './expense-reports.css'
+import StatusBadge, { expenseReportStatutBadgeProps } from '../../components/ds/StatusBadge'
+import { STATUS_VARIANT_COLORS } from '../../lib/statusVariantColors'
 
-const STATUT_COLORS: Record<ExpenseReportStatut, string> = {
-  brouillon: '#6b7280',
-  soumis:    '#3b82f6',
-  valide:    '#10b981',
-  rembourse: '#8b5cf6',
-  rejete:    '#ef4444',
-}
+/** Couleur de la liste de statut : celle du badge (expenseReportStatutBadgeProps). */
+const STATUT_COLORS = Object.fromEntries(
+  (['brouillon', 'soumis', 'valide', 'rembourse', 'rejete'] as ExpenseReportStatut[]).map((k) => [
+    k,
+    STATUS_VARIANT_COLORS[expenseReportStatutBadgeProps(k).variant ?? 'neutral'].color,
+  ]),
+) as Record<ExpenseReportStatut, string>
 
 function paymentLabel(method?: ExpensePaymentMethod | null): string {
   if (!method) return '—'
@@ -469,7 +471,7 @@ function ReportDetail({
       <div className="ndf-page">
         <div className="ndf-print-header">
           <h1 style={{ margin: 0 }}>Note de frais {report.unique_number}</h1>
-          <p style={{ margin: '0.25rem 0 0' }}>Statut : {EXPENSE_STATUT_LABELS[report.statut]}</p>
+          <p style={{ margin: '0.25rem 0 0' }}>Statut : <StatusBadge variant={expenseReportStatutBadgeProps(report.statut).variant} size="sm">{EXPENSE_STATUT_LABELS[report.statut]}</StatusBadge></p>
         </div>
 
         <ReportContextRow report={report} />

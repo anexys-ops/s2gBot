@@ -5,7 +5,11 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { mobileMeasureSubmissionsApi, type MobileMeasureSubmissionRow } from '../../api/client'
+import ListTableToolbar, { PaginationBar } from '../../components/ListTableToolbar'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
+import StatusBadge from '../../components/ds/StatusBadge'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import { useListControls } from '../../hooks/useListControls'
 import { formatAppDate } from '../../lib/appLocale'
 
 function formatValue(row: MobileMeasureSubmissionRow['values'][number]): string {
@@ -16,14 +20,16 @@ function formatValue(row: MobileMeasureSubmissionRow['values'][number]): string 
 }
 
 export default function MobileMeasuresPage() {
+  const [search, setSearch] = useState('')
   const [kind, setKind] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
+  const debouncedSearch = useDebouncedValue(search, 300)
+  const listControls = useListControls('mobile-measures', () => setPage(1))
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['mobile-measure-submissions', kind, from, to, page],
-    queryFn: () => mobileMeasureSubmissionsApi.list({ kind, from, to, page, per_page: 25 }),
+    queryKey: ['mobile-measure-submissions', debouncedSearch, kind, listControls.params, page],
+    queryFn: () =>
+      mobileMeasureSubmissionsApi.list({ search: debouncedSearch, kind, page, per_page: 25, ...listControls.params }),
     placeholderData: keepPreviousData,
   })
   const rows = data?.data ?? []
@@ -33,69 +39,74 @@ export default function MobileMeasuresPage() {
       breadcrumbs={[{ label: 'Accueil', to: '/' }, { label: 'Terrain' }, { label: 'Mesures mobiles' }]}
       moduleBarLabel="Terrain — Mesures mobiles"
       title="Mesures saisies sur mobile"
-      subtitle={data ? `${data.total} saisie${data.total > 1 ? 's' : ''}` : undefined}
+      subtitle={data ? `${data.total} saisie${data.total > 1 ? 's' : ''} — formulaires de mesure envoyés depuis l’application` : undefined}
     >
-      <div className="card" style={{ padding: '0.75rem 1rem', display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'end', marginBottom: '1rem' }}>
-        <label style={{ display: 'grid', gap: 4 }}>Dossier
-          <select value={kind} onChange={(e) => { setKind(e.target.value); setPage(1) }}>
-            <option value="">Commandes et chantiers</option>
-            <option value="order">Commandes</option>
-            <option value="site">Chantiers</option>
-          </select>
-        </label>
-        <label style={{ display: 'grid', gap: 4 }}>Du
-          <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1) }} />
-        </label>
-        <label style={{ display: 'grid', gap: 4 }}>Au
-          <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1) }} />
-        </label>
-      </div>
+      <ListTableToolbar
+        searchValue={search}
+        onSearchChange={(v) => { setSearch(v); setPage(1) }}
+        searchPlaceholder="Commande, chantier, client ou technicien…"
+        listControls={listControls}
+        sortOptions={[{ key: 'created_at', label: 'Date de saisie' }]}
+        periodFilter
+        extra={
+          <label className="list-table-toolbar__field">
+            <span className="filter-label">Dossier</span>
+            <select value={kind} onChange={(e) => { setKind(e.target.value); setPage(1) }}>
+              <option value="">Commandes et chantiers</option>
+              <option value="order">Commandes</option>
+              <option value="site">Chantiers</option>
+            </select>
+          </label>
+        }
+      />
 
       {isLoading ? <p className="text-muted">Chargement…</p> : null}
       {error ? <p className="error">{(error as Error).message}</p> : null}
       {!isLoading && rows.length === 0 ? (
-        <div className="card" style={{ padding: '1.5rem' }}>
-          <p className="text-muted">Aucune mesure saisie sur l’application mobile pour ces critères.</p>
-        </div>
+        <section className="card">
+          <p className="text-muted" style={{ margin: 0 }}>Aucune mesure saisie sur l’application mobile pour ces critères.</p>
+        </section>
       ) : null}
 
-      <div style={{ display: 'grid', gap: '0.75rem' }}>
+      <div className="mobile-measures-list">
         {rows.map((s) => (
-          <article key={s.id} className="card" style={{ padding: '0.9rem 1rem' }}>
-            <header style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
-              <div>
-                <strong>{s.form_name}</strong>
-                <div className="text-muted" style={{ fontSize: '0.85rem' }}>
-                  {s.dossier_kind === 'order' ? 'Commande' : 'Chantier'} : {s.dossier_label}
-                </div>
+          <section key={s.id} className="card card--flush" aria-label={`${s.form_name} — ${s.dossier_label}`}>
+            <div className="card-section__header">
+              <div className="card-section__heading">
+                <h2 className="card-section__title">{s.form_name}</h2>
+                <span className="card-section__meta">
+                  <StatusBadge variant={s.dossier_kind === 'order' ? 'info' : 'primary'} size="sm">
+                    {s.dossier_kind === 'order' ? 'Commande' : 'Chantier'}
+                  </StatusBadge>{' '}
+                  {s.dossier_label}
+                </span>
               </div>
-              <div className="text-muted" style={{ fontSize: '0.85rem', textAlign: 'right' }}>
+              <div className="card-section__meta mobile-measures-list__by">
                 {s.submitted_at ? formatAppDate(s.submitted_at) : '—'}
-                {s.user ? <> · {s.user.name}</> : null}
-                {s.photos_count > 0 ? <div>{s.photos_count} photo{s.photos_count > 1 ? 's' : ''} sur ce dossier</div> : null}
+                {s.user ? ` · ${s.user.name}` : ''}
+                {s.photos_count > 0 ? ` · ${s.photos_count} photo${s.photos_count > 1 ? 's' : ''}` : ''}
               </div>
-            </header>
-            <table className="data-table">
-              <tbody>
-                {s.values.map((v) => (
-                  <tr key={v.key}>
-                    <th style={{ width: '40%', textAlign: 'left' }}>{v.label}</th>
-                    <td>{formatValue(v)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </article>
+            </div>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr><th>Mesure</th><th>Valeur</th></tr>
+                </thead>
+                <tbody>
+                  {s.values.map((v) => (
+                    <tr key={v.key}>
+                      <td>{v.label}</td>
+                      <td><strong>{formatValue(v)}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         ))}
       </div>
 
-      {data && data.last_page > 1 ? (
-        <div className="crud-actions" style={{ marginTop: '1rem', justifyContent: 'center' }}>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>← Précédent</button>
-          <span className="text-muted">Page {data.current_page} / {data.last_page}</span>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={page >= data.last_page} onClick={() => setPage((p) => p + 1)}>Suivant →</button>
-        </div>
-      ) : null}
+      <PaginationBar page={data?.current_page ?? page} lastPage={data?.last_page ?? 1} onPage={setPage} />
     </ModuleEntityShell>
   )
 }

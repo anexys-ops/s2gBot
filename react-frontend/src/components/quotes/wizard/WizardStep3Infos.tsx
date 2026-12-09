@@ -25,7 +25,7 @@ export default function WizardStep3Infos({
       <p className="qw-section-title">Informations</p>
       <p className="qw-section-sub">Contact, adresses et modèle PDF.</p>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+      <div className="grid-2-responsive">
         <div className="form-group">
           <label>Contact</label>
           <select

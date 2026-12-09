@@ -6,14 +6,17 @@ import { formatAppDate } from '../../lib/appLocale'
 import { useAuth } from '../../contexts/AuthContext'
 import Modal from '../../components/Modal'
 import StatusBadge, { rapportBcStatutBadgeProps } from '../../components/ds/StatusBadge'
+import { STATUS_VARIANT_COLORS } from '../../lib/statusVariantColors'
 
+/** Onglets et cartes : libellés et couleurs issus de rapportBcStatutBadgeProps (mêmes que les badges). */
 const TABS = [
   { key: '', label: 'Tous' },
-  { key: 'preliminaire', label: 'En attente de validation' },
-  { key: 'brouillon', label: 'Brouillons' },
-  { key: 'valide', label: 'Validés' },
-  { key: 'archive', label: 'Archivés' },
+  ...(['preliminaire', 'brouillon', 'valide', 'archive'] as const).map((key) => ({ key, label: rapportBcStatutBadgeProps(key).label })),
 ]
+
+function statCardColors(key: string) {
+  return key === '' ? STATUS_VARIANT_COLORS.info : STATUS_VARIANT_COLORS[rapportBcStatutBadgeProps(key).variant ?? 'neutral']
+}
 
 function StatutBadge({ statut }: { statut: string }) {
   const st = rapportBcStatutBadgeProps(statut)
@@ -184,12 +187,12 @@ export default function RapportBCListPage() {
       {/* Cartes de stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 20 }}>
         {[
-          { key: '', label: 'Total', count: stats.total, color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
-          { key: 'preliminaire', label: 'En attente', count: stats.preliminaire, color: '#b45309', bg: '#fef3c7', border: '#fcd34d' },
-          { key: 'brouillon', label: 'Brouillons', count: stats.brouillon, color: '#6b7280', bg: '#f9fafb', border: '#e5e7eb' },
-          { key: 'valide', label: 'Validés', count: stats.valide, color: '#065f46', bg: '#ecfdf5', border: '#6ee7b7' },
-          { key: 'archive', label: 'Archivés', count: stats.archive, color: '#7c3aed', bg: '#f5f3ff', border: '#c4b5fd' },
-        ].map((s) => (
+          { key: '', label: 'Total', count: stats.total },
+          { key: 'preliminaire', label: rapportBcStatutBadgeProps('preliminaire').label, count: stats.preliminaire },
+          { key: 'brouillon', label: rapportBcStatutBadgeProps('brouillon').label, count: stats.brouillon },
+          { key: 'valide', label: rapportBcStatutBadgeProps('valide').label, count: stats.valide },
+          { key: 'archive', label: rapportBcStatutBadgeProps('archive').label, count: stats.archive },
+        ].map((c) => ({ ...c, ...statCardColors(c.key) })).map((s) => (
           <button
             key={s.key}
             onClick={() => setTab(s.key)}
@@ -222,8 +225,8 @@ export default function RapportBCListPage() {
               style={{
                 padding: '8px 14px', background: 'none', border: 'none', cursor: 'pointer',
                 fontWeight: isActive ? 700 : 500, fontSize: '0.85rem',
-                color: isActive ? '#2563eb' : '#6b7280',
-                borderBottom: isActive ? '2px solid #2563eb' : '2px solid transparent',
+                color: isActive ? 'var(--color-primary)' : 'var(--color-text-muted)',
+                borderBottom: isActive ? '2px solid var(--color-primary)' : '2px solid transparent',
                 marginBottom: -2, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6,
               }}
             >
@@ -231,8 +234,8 @@ export default function RapportBCListPage() {
               {count > 0 && (
                 <span style={{
                   fontSize: '0.68rem', fontWeight: 700, padding: '1px 6px', borderRadius: 10,
-                  background: tab.key === 'preliminaire' ? '#fef3c7' : '#f3f4f6',
-                  color: tab.key === 'preliminaire' ? '#b45309' : '#6b7280',
+                  background: statCardColors(tab.key).bg,
+                  color: statCardColors(tab.key).color,
                 }}>
                   {count}
                 </span>

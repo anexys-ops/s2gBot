@@ -81,7 +81,7 @@ export default function NonConformitiesPage() {
       {stats && (
         <div
           className="design-card__toolbar"
-          style={{ marginBottom: 16, gap: 16, flexWrap: 'wrap' }}
+          style={{ display: 'flex', marginBottom: 16, gap: '0.5rem 1.25rem', flexWrap: 'wrap' }}
         >
           <span>
             <strong>NC ouvertes</strong> : {stats.open}

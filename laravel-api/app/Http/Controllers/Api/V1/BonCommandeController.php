@@ -204,6 +204,9 @@ class BonCommandeController extends Controller
         if ($bonCommande->bonsLivraison()->exists()) {
             return response()->json(['message' => 'Impossible de supprimer un BC qui possède déjà un BL.'], 422);
         }
+        if ($bonCommande->invoices()->exists()) {
+            return response()->json(['message' => 'Impossible de supprimer un BC déjà facturé.'], 422);
+        }
 
         $bonCommande->delete();
 

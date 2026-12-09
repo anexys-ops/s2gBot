@@ -74,7 +74,7 @@
                 <td>{{ $lineLabel }}</td>
                 @endif
                 @if($showQuantity)
-                <td>{{ $line->quantity }}</td>
+                <td>{{ rtrim(rtrim(number_format((float) $line->quantity, 3, ',', ' '), '0'), ',') }}</td>
                 @endif
                 @if($showPuPtCols)
                 <td>{{ number_format($line->unit_price, 2, ',', ' ') }} {{ $currencyLabel }}</td>

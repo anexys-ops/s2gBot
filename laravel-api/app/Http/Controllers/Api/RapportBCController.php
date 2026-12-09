@@ -30,7 +30,7 @@ class RapportBCController extends Controller
     private function canWrite(Request $request): bool
     {
         $user = $request->user();
-        return $user && ($user->isLabAdmin() || $user->isLabManager());
+        return $user && ($user->isLabAdmin() || $user->isResponsable());
     }
 
     private function canPublish(Request $request): bool

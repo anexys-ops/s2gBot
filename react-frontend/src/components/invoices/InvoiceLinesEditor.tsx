@@ -92,10 +92,10 @@ export default function InvoiceLinesEditor({ lines, defaultTva, editable, onChan
                     {editable ? (
                       <input
                         type="number"
-                        min={1}
-                        step={1}
+                        min={0.001}
+                        step="any"
                         value={line.quantity}
-                        onChange={(e) => updateLine(index, { quantity: Number(e.target.value) || 1 })}
+                        onChange={(e) => updateLine(index, { quantity: Number(e.target.value.replace(',', '.')) || 0 })}
                         style={{ width: 72 }}
                       />
                     ) : (
@@ -187,7 +187,7 @@ export function invoiceLinesFromApi(
   return (lines ?? []).map((l, i) => ({
     row_key: `loaded-${i}`,
     description: l.description,
-    quantity: l.quantity,
+    quantity: Number(l.quantity),
     unit_price: Number(l.unit_price),
     tva_rate: l.tva_rate != null ? Number(l.tva_rate) : defaultTva,
     discount_percent: l.discount_percent != null ? Number(l.discount_percent) : 0,
@@ -199,7 +199,8 @@ export function invoiceLinesToApi(lines: InvoiceLineDraft[]) {
     .filter((l) => l.description.trim())
     .map((l) => ({
       description: l.description.trim(),
-      quantity: Math.max(1, Math.round(l.quantity)),
+      // Quantités décimales acceptées (ex. 2,5 m³), arrondies au millième.
+      quantity: Math.max(0.001, Math.round(l.quantity * 1000) / 1000),
       unit_price: l.unit_price,
       tva_rate: l.tva_rate,
       discount_percent: l.discount_percent,

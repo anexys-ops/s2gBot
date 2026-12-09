@@ -23,7 +23,7 @@ class InvoiceLine extends Model
     protected function casts(): array
     {
         return [
-            'quantity' => 'integer',
+            'quantity' => 'decimal:3',
             'unit_price' => 'decimal:2',
             'tva_rate' => 'decimal:2',
             'discount_percent' => 'decimal:2',

@@ -54,7 +54,7 @@ class LabReportController extends Controller
 
         $validated = $request->validate([
             'title'         => 'required|string|max:255',
-            'bc_id'         => 'nullable|exists:bon_commandes,id',
+            'bc_id'         => 'nullable|exists:bons_commande,id',
             'dossier_id'    => 'nullable|exists:dossiers,id',
             'client_id'     => 'nullable|exists:clients,id',
             'site_id'       => 'nullable|exists:sites,id',
@@ -129,7 +129,7 @@ class LabReportController extends Controller
 
         $validated = $request->validate([
             'title'          => 'sometimes|string|max:255',
-            'bc_id'          => 'nullable|exists:bon_commandes,id',
+            'bc_id'          => 'nullable|exists:bons_commande,id',
             'dossier_id'     => 'nullable|exists:dossiers,id',
             'client_id'      => 'nullable|exists:clients,id',
             'site_id'        => 'nullable|exists:sites,id',

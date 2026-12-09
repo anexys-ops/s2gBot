@@ -231,7 +231,7 @@ class InvoiceService
                 InvoiceLine::create([
                     'invoice_id' => $invoice->id,
                     'description' => $ligne->libelle.' ('.$bc->numero.')',
-                    'quantity' => max(1, (int) round($qty)),
+                    'quantity' => round(max(0.001, (float) $qty), 3),
                     'unit_price' => $unitPrice,
                     'tva_rate' => $tvaRate,
                     'discount_percent' => 0,

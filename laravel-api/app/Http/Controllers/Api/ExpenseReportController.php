@@ -14,6 +14,7 @@ use App\Models\MailLog;
 use App\Services\ExpenseReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -125,7 +126,10 @@ class ExpenseReportController extends Controller
             'advance_amount' => 'nullable|numeric|min:0',
         ]);
 
-        if (isset($data['statut']) && $data['statut'] === ExpenseReport::STATUT_VALIDE) {
+        if (isset($data['statut']) && $data['statut'] !== $expenseReport->statut) {
+            $this->assertStatusTransition($request, $expenseReport, $data['statut']);
+        }
+        if (isset($data['statut']) && $data['statut'] === ExpenseReport::STATUT_VALIDE && $expenseReport->statut !== ExpenseReport::STATUT_VALIDE) {
             $data['validated_by'] = Auth::id();
             $data['validated_at'] = now();
         }
@@ -135,6 +139,33 @@ class ExpenseReportController extends Controller
         $expenseReport->append('total');
 
         return response()->json($expenseReport);
+    }
+
+    /**
+     * Cycle de vie d'une note de frais : brouillon → soumis → validé → remboursé (ou rejeté → brouillon).
+     * Validation, rejet et remboursement sont réservés à l'administrateur et au responsable.
+     */
+    private function assertStatusTransition(Request $request, ExpenseReport $report, string $to): void
+    {
+        $allowed = [
+            ExpenseReport::STATUT_BROUILLON => [ExpenseReport::STATUT_SOUMIS],
+            ExpenseReport::STATUT_SOUMIS => [ExpenseReport::STATUT_VALIDE, ExpenseReport::STATUT_REJETE, ExpenseReport::STATUT_BROUILLON],
+            ExpenseReport::STATUT_REJETE => [ExpenseReport::STATUT_BROUILLON, ExpenseReport::STATUT_SOUMIS],
+            ExpenseReport::STATUT_VALIDE => [ExpenseReport::STATUT_REMBOURSE, ExpenseReport::STATUT_SOUMIS],
+            ExpenseReport::STATUT_REMBOURSE => [],
+        ];
+        if (! in_array($to, $allowed[$report->statut] ?? [], true)) {
+            throw ValidationException::withMessages([
+                'statut' => "Passage impossible du statut « {$report->statut} » à « {$to} ».",
+            ]);
+        }
+        $needsValidator = in_array($to, [ExpenseReport::STATUT_VALIDE, ExpenseReport::STATUT_REJETE, ExpenseReport::STATUT_REMBOURSE], true)
+            || $report->statut === ExpenseReport::STATUT_VALIDE;
+        abort_if(
+            $needsValidator && ! $request->user()?->canValidateStatus(),
+            403,
+            'Seuls l\'administrateur et le responsable peuvent valider, rejeter ou rembourser une note de frais.',
+        );
     }
 
     // ── Supprimer (soft) ─────────────────────────────────────────────────────

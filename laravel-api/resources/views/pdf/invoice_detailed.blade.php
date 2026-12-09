@@ -77,7 +77,7 @@
             @foreach($invoice->invoiceLines as $line)
             <tr>
                 <td>{{ $line->description }}</td>
-                <td class="text-right">{{ $line->quantity }}</td>
+                <td class="text-right">{{ rtrim(rtrim(number_format((float) $line->quantity, 3, ',', ' '), '0'), ',') }}</td>
                 @if($showPuPtCols)
                 <td class="text-right">{{ number_format($line->unit_price, 2, ',', ' ') }} {{ $currencyLabel }}</td>
                 <td class="text-right">{{ number_format($line->discount_percent, 2, ',', ' ') }}</td>

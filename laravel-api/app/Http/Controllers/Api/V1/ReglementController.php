@@ -7,6 +7,7 @@ use App\Models\DocumentSequence;
 use App\Models\Reglement;
 use App\Services\DocumentSequenceService;
 use App\Models\Invoice;
+use App\Models\InvoiceCredit;
 use App\Support\AgencyAccess;
 use App\Support\ClientFilialeResolver;
 use Illuminate\Http\JsonResponse;
@@ -64,7 +65,26 @@ class ReglementController extends Controller
             'created_by' => $request->user()->id,
         ]));
 
+        $this->markInvoicePaidIfSettled($row);
+
         return response()->json($row->load(['client', 'invoice']), 201);
+    }
+
+    /** Facture soldée par ses règlements (avoirs déduits) : elle passe à « Encaissée ». */
+    private function markInvoicePaidIfSettled(Reglement $reglement): void
+    {
+        if (! $reglement->invoice_id) {
+            return;
+        }
+        $invoice = Invoice::query()->find($reglement->invoice_id);
+        if (! $invoice || in_array($invoice->status, [Invoice::STATUS_PAID, Invoice::STATUS_DRAFT], true)) {
+            return;
+        }
+        $paid = (float) Reglement::query()->where('invoice_id', $invoice->id)->sum('amount_ttc');
+        $credits = (float) InvoiceCredit::query()->where('source_invoice_id', $invoice->id)->sum('amount_ttc');
+        if ($paid + $credits + 0.005 >= (float) $invoice->amount_ttc) {
+            $invoice->update(['status' => Invoice::STATUS_PAID]);
+        }
     }
 
     public function show(Request $request, Reglement $reglement): JsonResponse

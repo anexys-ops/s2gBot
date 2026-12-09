@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '../../contexts/AuthContext'
 import {
   expenseReportsApi,
   EXPENSE_PAYMENT_METHOD_LABELS,
@@ -149,6 +150,21 @@ function ReportContextCell({ report }: { report: ExpenseReport }) {
   )
 }
 
+/** Transitions autorisées par l'API ; validation, rejet et remboursement réservés au responsable / admin. */
+const NEXT_STATUTS: Record<ExpenseReportStatut, ExpenseReportStatut[]> = {
+  brouillon: ['soumis'],
+  soumis: ['valide', 'rejete', 'brouillon'],
+  rejete: ['brouillon', 'soumis'],
+  valide: ['rembourse', 'soumis'],
+  rembourse: [],
+}
+const VALIDATOR_STATUTS: ExpenseReportStatut[] = ['valide', 'rejete', 'rembourse']
+
+function useCanValidateExpenses(): boolean {
+  const { user } = useAuth()
+  return user?.role === 'lab_admin' || user?.role === 'responsable'
+}
+
 function StatutSelect({
   value,
   onChange,
@@ -158,6 +174,11 @@ function StatutSelect({
   onChange: (v: ExpenseReportStatut) => void
   disabled?: boolean
 }) {
+  const canValidate = useCanValidateExpenses()
+  const allowed = new Set<ExpenseReportStatut>([
+    value,
+    ...(NEXT_STATUTS[value] ?? []).filter((s) => canValidate || (!VALIDATOR_STATUTS.includes(s) && value !== 'valide')),
+  ])
   return (
     <select
       className="ndf-statut-select"
@@ -166,7 +187,7 @@ function StatutSelect({
       onChange={(e) => onChange(e.target.value as ExpenseReportStatut)}
       style={{ color: '#fff', background: STATUT_COLORS[value], borderColor: STATUT_COLORS[value] }}
     >
-      {EXPENSE_STATUT_OPTIONS.map((o) => (
+      {EXPENSE_STATUT_OPTIONS.filter((o) => allowed.has(o.value as ExpenseReportStatut)).map((o) => (
         <option key={o.value} value={o.value} style={{ color: '#111', background: '#fff' }}>
           {o.label}
         </option>
@@ -337,6 +358,7 @@ function ReportDetail({
   onCreateNew: () => void
   createNewPending?: boolean
 }) {
+  const canValidateReport = useCanValidateExpenses()
   const [lineModal, setLineModal] = useState<'new' | ExpenseLine | null>(null)
   const [notesDraft, setNotesDraft] = useState<string | null>(null)
   const [privateNotesDraft, setPrivateNotesDraft] = useState<string | null>(null)
@@ -517,13 +539,13 @@ function ReportDetail({
               Soumettre
             </button>
           )}
-          {report.statut === 'soumis' && (
+          {report.statut === 'soumis' && canValidateReport && (
             <>
               <button type="button" className="btn btn-primary btn-sm" disabled={updateMut.isPending} onClick={() => updateMut.mutate({ statut: 'valide' })}>✓ Valider</button>
               <button type="button" className="btn btn-secondary btn-sm btn-danger-outline" disabled={updateMut.isPending} onClick={() => updateMut.mutate({ statut: 'rejete' })}>✗ Rejeter</button>
             </>
           )}
-          {report.statut === 'valide' && (
+          {report.statut === 'valide' && canValidateReport && (
             <button type="button" className="btn btn-primary btn-sm" disabled={updateMut.isPending} onClick={() => updateMut.mutate({ statut: 'rembourse' })}>Marquer remboursé</button>
           )}
         </div>
@@ -672,6 +694,7 @@ export default function ExpenseReportsPage() {
     mutationFn: ({ id: rid, statut }: { id: number; statut: ExpenseReportStatut }) =>
       expenseReportsApi.update(rid, { statut }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['expense-reports'] }),
+    onError: (error) => window.alert((error as Error).message),
   })
 
   const deleteMut = useMutation({

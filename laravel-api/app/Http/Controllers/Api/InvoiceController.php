@@ -297,7 +297,7 @@ class InvoiceController extends Controller
             'amount_ht' => 'nullable|numeric|min:0',
             'lines' => 'nullable|array|min:1',
             'lines.*.description' => 'required_with:lines|string|max:500',
-            'lines.*.quantity' => 'required_with:lines|integer|min:1',
+            'lines.*.quantity' => 'required_with:lines|numeric|min:0.001|max:99999999',
             'lines.*.unit_price' => 'required_with:lines|numeric|min:0',
             'lines.*.tva_rate' => 'nullable|numeric|min:0|max:100',
             'lines.*.discount_percent' => 'nullable|numeric|min:0|max:100',
@@ -370,7 +370,7 @@ class InvoiceController extends Controller
                 InvoiceLine::create([
                     'invoice_id' => $invoice->id,
                     'description' => $line['description'],
-                    'quantity' => (int) $line['quantity'],
+                    'quantity' => round((float) $line['quantity'], 3),
                     'unit_price' => $line['unit_price'],
                     'tva_rate' => $tva,
                     'discount_percent' => $disc,
@@ -469,7 +469,7 @@ class InvoiceController extends Controller
             'status' => ['sometimes', $statusRule],
             'lines' => 'sometimes|array|min:1',
             'lines.*.description' => 'required_with:lines|string|max:500',
-            'lines.*.quantity' => 'required_with:lines|integer|min:1',
+            'lines.*.quantity' => 'required_with:lines|numeric|min:0.001|max:99999999',
             'lines.*.unit_price' => 'required_with:lines|numeric|min:0',
             'lines.*.tva_rate' => 'nullable|numeric|min:0|max:100',
             'lines.*.discount_percent' => 'nullable|numeric|min:0|max:100',
@@ -501,7 +501,7 @@ class InvoiceController extends Controller
                 InvoiceLine::create([
                     'invoice_id' => $invoice->id,
                     'description' => $line['description'],
-                    'quantity' => (int) $line['quantity'],
+                    'quantity' => round((float) $line['quantity'], 3),
                     'unit_price' => $line['unit_price'],
                     'tva_rate' => $tva,
                     'discount_percent' => $disc,
@@ -675,7 +675,8 @@ class InvoiceController extends Controller
         }
 
         $mailer = (string) config('mail.default', 'log');
-        if ($to !== '' && ! in_array($mailer, ['log', 'array'], true)) {
+        $mailConfigured = ! in_array($mailer, ['log', 'array'], true);
+        if ($to !== '' && $mailConfigured) {
             try {
                 Mail::raw($body, function ($message) use ($to, $subject) {
                     $message->to($to)->subject($subject);
@@ -722,7 +723,11 @@ class InvoiceController extends Controller
         ]);
 
         return response()->json([
-            'message' => $to === '' ? 'Relance enregistrée (client sans email).' : 'Relance envoyée.',
+            'message' => match (true) {
+                $to === '' => 'Relance enregistrée (client sans email) : aucun email envoyé.',
+                ! $mailConfigured => 'Relance enregistrée : aucun email envoyé, le serveur d\'email n\'est pas configuré.',
+                default => 'Relance envoyée par email.',
+            },
             'invoice' => $invoice->fresh()->load(['client', 'clientContact', 'invoiceLines', 'pdfTemplate']),
         ]);
     }

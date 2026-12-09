@@ -1,0 +1,977 @@
+[
+ {
+  "code": "AG",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Accr.dsg",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "Acier",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Acier.plig",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Acier.tr",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Adhes",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "Adjvt",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Aff",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "AgAC",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgCF",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgCR",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgGrB",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgGrBV",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgLPG",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgLPS",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgMD",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgMS",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgR",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgR-V",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgSB",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgSBV",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgTV",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "AgTV-V",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Agg",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Air.Mt",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Air.PC",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Allu. minerg",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Allu.colmg poro",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Allu.ep",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Ang",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Assm Soud.dim",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Barrage.spéc",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Bet.spéc",
+  "groupe": "Essais speciaux labo/Essais speciaux in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Bit",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "Bois/Allu-1",
+  "groupe": "Essais speciaux labo/Essais speciaux in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Bois/Allu-2",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Bois/Allu-3",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Bois/Allu-4",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Bois/Allu-5",
+  "groupe": "Essais speciaux labo/Essais speciaux in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Bois/Allu-6",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Bois/Allu-7",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Bord",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Boul",
+  "groupe": "Essais speciaux labo/Essais speciaux in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Briq",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Buse.L",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Buse.U",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Bét.rc",
+  "groupe": "Contrôle de béton",
+  "code_groupe": "CB"
+ },
+ {
+  "code": "Bét.tr",
+  "groupe": "Contrôle de béton",
+  "code_groupe": "CB"
+ },
+ {
+  "code": "CAB",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "CB",
+  "groupe": "Contrôle de béton",
+  "code_groupe": "CB"
+ },
+ {
+  "code": "CB-RB",
+  "groupe": "Contrôle de béton",
+  "code_groupe": "CB"
+ },
+ {
+  "code": "CBR",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "CC",
+  "groupe": "Contrôle de compactage",
+  "code_groupe": "CC"
+ },
+ {
+  "code": "CC-RB",
+  "groupe": "Contrôle de compactage",
+  "code_groupe": "CC"
+ },
+ {
+  "code": "CC-V",
+  "groupe": "Contrôle de compactage",
+  "code_groupe": "CC"
+ },
+ {
+  "code": "CND",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "CNDA",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Carr",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Carr.UPEC",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Chape",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Cmt.chimic",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Cmt.rc",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Cmt/Mort.D.dsg",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Cmt/Mort.dsg",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Coul.Inj",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Dall.charg",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Deval",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Ductil",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "Duriez",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "Dynm",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Dà25°",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "E Plaq",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "E PlaqV",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "E.Chargmt",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "E.Cvn",
+  "groupe": "Contrôle de béton",
+  "code_groupe": "CB"
+ },
+ {
+  "code": "E.Cvn CB",
+  "groupe": "Contrôle de béton",
+  "code_groupe": "CB"
+ },
+ {
+  "code": "E.Perméa",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "E.carott-V",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "E.carottB",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "E.fil gabion",
+  "groupe": "Essais speciaux",
+  "code_groupe": "ESP"
+ },
+ {
+  "code": "EB.PCG",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "EB.carott",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "EB.dst",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "ECND",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "ECNDA",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "EF",
+  "groupe": "Etude de formulation",
+  "code_groupe": "EF"
+ },
+ {
+  "code": "EF.EB",
+  "groupe": "Etude de formulation",
+  "code_groupe": "EF"
+ },
+ {
+  "code": "EFS",
+  "groupe": "Etude de formulation",
+  "code_groupe": "EF"
+ },
+ {
+  "code": "ES",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Ea.Bct",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Ea.N",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Ea.P",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Ea.PC",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Ea.Q",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Ea.bio",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Ea.org",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Elec-Eqpmt",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Elec-Rse",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Elec-TG",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Elec-cable",
+  "groupe": "Essais speciaux labo/Essais speciaux in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Elec.installation",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "EmB",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "End.arr",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "End.pln",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Enr",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "EnrBloc",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Etc-1",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "Etc-2",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "Etc-3",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Etc-4",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Etc-5",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Etc-6",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Etc-7",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Extr",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "F.Plf",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Flde-Rb",
+  "groupe": "Essais speciaux labo/Essais speciaux in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Flde-Rcd",
+  "groupe": "Essais speciaux labo/Essais speciaux in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Flde-Ty",
+  "groupe": "Essais speciaux labo/Essais speciaux in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Flde-Vn",
+  "groupe": "Essais speciaux labo/Essais speciaux in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Flde-pr",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "G.alcali réac",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "G.m.org",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "G.pr sup",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Gr.apl",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Gr.prst",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Gxtil",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Géor",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Hourd",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "IP",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdAC",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdAgB",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdAgV",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdCF",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdGrB",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdGrBV",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdGrEb",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdLPG",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdLPS",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdMD",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdMFB",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdR",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdR-V",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdSB",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdSBV",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdTV",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "IdTV-V",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Impr.dsg",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "LA",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "MCR",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "MH",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "MS",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Magnéto",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Moel",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Mort",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Mrshl",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "PVC",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Pav",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Peint-arr",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Peint-dsg",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Peint-id",
+  "groupe": "Essais speciaux labo",
+  "code_groupe": "ESPL"
+ },
+ {
+  "code": "Peint.ep",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Peint/Galv-2",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Peint/Galv.adher",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Penétrab",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "Pr",
+  "groupe": "Proctor",
+  "code_groupe": "PR"
+ },
+ {
+  "code": "Pr-OA",
+  "groupe": "Proctor",
+  "code_groupe": "PR"
+ },
+ {
+  "code": "Pr-RB",
+  "groupe": "Proctor",
+  "code_groupe": "PR"
+ },
+ {
+  "code": "Pr-V",
+  "groupe": "Proctor",
+  "code_groupe": "PR"
+ },
+ {
+  "code": "Pt eclair",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "Ptr.L",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "Ptr.U",
+  "groupe": "Produits manufacturés",
+  "code_groupe": "PM"
+ },
+ {
+  "code": "RFF",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "RFF EG",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "RFF.",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "RésElec",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "RésTher",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Sclero",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Serrg",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Sign1.micro",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Sign2. retro",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Sol.PC",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "Soud",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Soud. assist",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Soud1",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "T.Plomb",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "T° EB",
+  "groupe": "Essai in situ",
+  "code_groupe": "AES"
+ },
+ {
+  "code": "Tôle",
+  "groupe": "Essais speciaux in situ",
+  "code_groupe": "ESPS"
+ },
+ {
+  "code": "Ultra",
+  "groupe": "Essais in situ",
+  "code_groupe": "ESP"
+ },
+ {
+  "code": "VB",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "VBS",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "autoclave",
+  "groupe": "Identification",
+  "code_groupe": "ID"
+ },
+ {
+  "code": "prt masse",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "pt ram.BA",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "µ",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ },
+ {
+  "code": "µ paraf",
+  "groupe": "Mélange et liants hydrocarbonés",
+  "code_groupe": "EE"
+ }
+]

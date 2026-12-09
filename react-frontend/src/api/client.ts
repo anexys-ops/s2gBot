@@ -760,6 +760,9 @@ export interface RefArticleRow {
   kind?: RefArticleKind
   /** Libellé famille legacy S2G (jalons). */
   famille_label?: string | null
+  /** Groupe d'articles (ID, PR, CB…) : base de la numérotation Réf. labo « 0001/ID/2026 ». */
+  groupe_code?: string | null
+  groupe_libelle?: string | null
   famille?: RefFamilleArticleRow
   /** Article lié pour regroupement (PROLAB) */
   article_lie?: { id: number; code: string; libelle: string } | null
@@ -3627,6 +3630,8 @@ export interface OrdreMissionReceptionGroupe {
   taches: number
   taches_receptionnees: number
   recu: boolean
+  /** Mission terrain terminée, étiquettes pas encore générées par la réception. */
+  en_attente_reception?: boolean
   folds: string[]
   numeros_transco: string[]
   pv_numbers: string[]
@@ -3638,6 +3643,8 @@ export interface OrdreMissionReception {
   taches_receptionnees: number
   jalons: number
   jalons_receptionnes: number
+  /** Jalons dont la mission terrain est terminée mais pas encore réceptionnés (étiquettes à générer). */
+  jalons_en_attente_reception?: number
   pv_numbers: string[]
   numeros_reception: string[]
   groupes: OrdreMissionReceptionGroupe[]
@@ -3883,6 +3890,10 @@ export interface MissionTask {
   validated_at?: string | null
   validated_by?: number | null
   notes?: string | null
+  /** Réf. labo par groupe d'articles et année (ex. 0001/ID/2026), attribuée à la réception du jalon. */
+  lab_reference?: string | null
+  /** Natures des échantillons saisies par le technicien (une étiquette par échantillon). */
+  sample_natures?: string[] | null
   pv_numbers?: string[] | null
   quantity_unit?: string | null
   quantity_count?: number | null
@@ -4060,7 +4071,9 @@ export const missionTasksApi = {
   get: async (id: number) => normalizeMissionTask(await api<MissionTaskApiRaw>(`/mission-tasks/${id}`)),
   update: async (id: number, body: Partial<MissionTask>) =>
     normalizeMissionTask(await api<MissionTaskApiRaw>(`/mission-tasks/${id}`, { method: 'PUT', body: JSON.stringify(body) })),
-  closeReception: async (id: number, body: { pv_numbers: string[]; quantity_unit: string; quantity_count: number }) => {
+  bulkValidate: (body: { task_ids: number[]; is_conform?: boolean; conclusion?: string }) =>
+    api<{ validated: number[]; skipped: { id: number; numero: string; motif: string }[] }>('/mission-tasks/bulk-validate', { method: 'POST', body: JSON.stringify(body) }),
+  closeReception: async (id: number, body: { pv_numbers: string[]; quantity_unit: string; quantity_count: number; sample_natures?: string[] }) => {
     const result = await api<{ task: MissionTaskApiRaw; samples_created: number; remaining_quantity: number }>(`/mission-tasks/${id}/close-reception`, { method: 'POST', body: JSON.stringify(body) })
     return { ...result, task: normalizeMissionTask(result.task) }
   },

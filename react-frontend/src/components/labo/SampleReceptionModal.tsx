@@ -234,7 +234,11 @@ export default function SampleReceptionModal({ mode, onClose, onSuccess }: Props
   const [batchTotal, setBatchTotal] = useState(1)
   const [cancelledSlots, setCancelledSlots] = useState<CancelledSlot[]>([])
   const [drafts, setDrafts] = useState<SampleFormDraft[]>(() => [
-    createEmptyDraft(1, { collected_by: defaultTechnicienId ?? '' }),
+    // FOLD en transit : on reprend la nature saisie par le technicien (imprimée sur l'étiquette).
+    createEmptyDraft(1, {
+      collected_by: defaultTechnicienId ?? '',
+      nature_echantillon: transitSample?.nature_echantillon ?? '',
+    }),
   ])
   const [createdSamples, setCreatedSamples] = useState<ReceptionSample[]>([])
   const [busy, setBusy] = useState(false)

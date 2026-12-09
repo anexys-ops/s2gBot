@@ -245,9 +245,15 @@ function OmJalonsReceptionnes({ om }: { om: OrdreMission }) {
             {recus.length}/{r.jalons} jalon{r.jalons > 1 ? 's' : ''}
           </StatusBadge>
         </div>
-        {r.groupes.some((g) => !g.recu) ? (
+        {r.groupes.some((g) => g.en_attente_reception) ? (
           <span className="card-section__meta">
-            En attente : {r.groupes.filter((g) => !g.recu).map((g) => g.libelle).join(', ')}
+            <StatusBadge variant="info" size="sm">En attente de réception</StatusBadge>{' '}
+            {r.groupes.filter((g) => g.en_attente_reception).map((g) => g.libelle).join(', ')}
+          </span>
+        ) : null}
+        {r.groupes.some((g) => !g.recu && !g.en_attente_reception) ? (
+          <span className="card-section__meta">
+            En attente du terrain : {r.groupes.filter((g) => !g.recu && !g.en_attente_reception).map((g) => g.libelle).join(', ')}
           </span>
         ) : null}
       </div>

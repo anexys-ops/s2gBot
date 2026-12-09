@@ -148,7 +148,7 @@ class MissionTaskStatusService
     }
 
     /**
-     * Génère automatiquement 1 échantillon/FOLD de réception quand une tâche de
+     * Génère automatiquement les échantillons/FOLD de réception (un par échantillon saisi) quand une tâche de
      * prélèvement terrain est terminée depuis l'application mobile (le technicien
      * n'y saisit qu'un statut + des numéros de PV, jamais de quantité d'étiquettes
      * contrairement au BO — sans cet auto-générateur la tâche n'apparaît jamais
@@ -182,36 +182,17 @@ class MissionTaskStatusService
         }
 
         $quantityUnit = $task->quantity_unit ?: ($ligne?->article?->unite ?: 'point');
-        $pv = implode(', ', $task->pv_numbers);
+        $factory = app(TerrainSampleFactory::class);
+        // Une étiquette par échantillon saisi par le technicien (remarque V6 n° 1).
+        $natures = $factory->plannedNatures($task) ?: [''];
 
         $task->update([
             'quantity_unit' => $quantityUnit,
-            'quantity_count' => 1,
+            'quantity_count' => count($natures),
             'reception_generated_at' => now(),
         ]);
 
-        $sampleData = [
-            'reference' => Sequence::next('ECH'),
-            'reception_index' => 1,
-            'reception_batch_total' => 1,
-            'dossier_id' => $ordreMission->dossier_id,
-            'mission_order_id' => $ordreMission->id,
-            'task_id' => $task->id,
-            'prepared_by_task_at' => now(),
-            'product_id' => $source->ref_article_id,
-            'bon_commande_ligne_id' => $source->id,
-            'description' => $source->libelle,
-            'sample_type' => 'autre',
-            'collected_by' => $task->assigned_user_id,
-            'collected_at' => now(),
-            'status' => Sample::STATUS_EN_TRANSIT,
-            'quantity' => 1,
-            'notes' => "PV : {$pv} · Unité : {$quantityUnit} · Généré automatiquement (clôture mobile)",
-        ];
-        if (Schema::getConnection()->getDriverName() === 'sqlite') {
-            $sampleData['order_item_id'] = OrderItem::query()->value('id');
-        }
-        Sample::query()->create($sampleData);
+        $factory->create($task, $ordreMission, $source, $natures, $quantityUnit, 'Généré automatiquement (clôture mobile)');
     }
 
 }

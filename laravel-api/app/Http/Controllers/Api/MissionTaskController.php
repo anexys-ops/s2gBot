@@ -29,6 +29,7 @@ class MissionTaskController extends Controller
     public function __construct(
         private readonly TaskFormAssignmentService $formAssignments,
         private readonly MissionTaskStatusService $statusSync,
+        private readonly \App\Services\TerrainSampleFactory $sampleFactory,
         private readonly DevisJalonResolver $jalonResolver,
         private readonly LabTaskSampleLinker $labLinker,
     ) {}
@@ -314,6 +315,8 @@ class MissionTaskController extends Controller
             'pv_numbers.*' => 'required|string|max:100|distinct',
             'quantity_unit' => 'required|string|max:24',
             'quantity_count' => 'required|integer|min:1',
+            'sample_natures' => 'nullable|array',
+            'sample_natures.*' => 'nullable|string|max:191',
         ]);
 
         $result = DB::transaction(function () use ($id, $data) {
@@ -359,33 +362,17 @@ class MissionTaskController extends Controller
 
             $created = 0;
             if ($existing === 0) {
-                $pv = implode(', ', $data['pv_numbers']);
-                for ($index = 1; $index <= (int) $data['quantity_count']; $index++) {
-                    $sampleData = [
-                        'reference' => Sequence::next('ECH'),
-                        'reception_index' => $index,
-                        'reception_batch_total' => (int) $data['quantity_count'],
-                        'dossier_id' => $ordreMission->dossier_id,
-                        'mission_order_id' => $ordreMission->id,
-                        'task_id' => $task->id,
-                        'prepared_by_task_at' => now(),
-                        'product_id' => $source->ref_article_id,
-                        'bon_commande_ligne_id' => $source->id,
-                        'description' => $source->libelle,
-                        'sample_type' => 'autre',
-                        'collected_by' => $task->assigned_user_id,
-                        'collected_at' => now(),
-                        'status' => Sample::STATUS_EN_TRANSIT,
-                        'quantity' => 1,
-                        'notes' => "PV : {$pv} · Unité : {$data['quantity_unit']}",
-                    ];
-                    if (Schema::getConnection()->getDriverName() === 'sqlite') {
-                        $sampleData['order_item_id'] = OrderItem::query()->value('id');
-                    }
-                    // Le FOLD de cette mission va directement aux tâches labo du jalon.
-                    $this->labLinker->linkSample(Sample::query()->create($sampleData));
-                    $created++;
+                // Une étiquette par échantillon, chacune avec la nature saisie (remarque V6 n° 1).
+                $count = (int) $data['quantity_count'];
+                $natures = array_values(array_map(fn ($n) => trim((string) $n), $data['sample_natures'] ?? []));
+                if ($natures === []) {
+                    $natures = $this->sampleFactory->plannedNatures($task);
                 }
+                $natures = array_pad(array_slice($natures, 0, $count), $count, '');
+                if (array_filter($natures) !== []) {
+                    $task->update(['sample_natures' => $natures]);
+                }
+                $created = $this->sampleFactory->create($task, $ordreMission, $source, $natures, $data['quantity_unit']);
             }
 
             return [
@@ -480,11 +467,18 @@ class MissionTaskController extends Controller
             'rapport_path' => 'nullable|string|max:512',
         ]);
 
-        DB::transaction(function () use ($task, $data, $request) {
+        $this->validateOne($task, $data, $request->user()?->id);
+
+        return response()->json($task->fresh(['result', 'measures.measureConfig']));
+    }
+
+    private function validateOne(MissionTask $task, array $data, ?int $userId): void
+    {
+        DB::transaction(function () use ($task, $data, $userId) {
             TaskResult::updateOrCreate(
                 ['mission_task_id' => $task->id],
                 array_merge($data, [
-                    'validated_by' => $request->user()?->id,
+                    'validated_by' => $userId,
                     'validated_at' => now(),
                 ])
             );
@@ -492,14 +486,55 @@ class MissionTaskController extends Controller
             $task->update([
                 'statut'       => MissionTask::STATUT_VALIDATED,
                 'validated_at' => now(),
-                'validated_by' => $request->user()?->id,
+                'validated_by' => $userId,
                 'is_conform'   => $data['is_conform'],
             ]);
 
             $this->statusSync->syncOrdreMissionFromTask($task);
         });
+    }
 
-        return response()->json($task->fresh(['result', 'measures.measureConfig']));
+    /**
+     * POST /mission-tasks/bulk-validate — validation groupée des tâches d'un jalon (remarque V6 n° 5).
+     * Chaque tâche est validée comme individuellement ; celles qui ne peuvent pas l'être sont ignorées
+     * avec leur motif (formulaires non validés, déjà validée, annulée).
+     */
+    public function bulkValidate(Request $request): JsonResponse
+    {
+        if (! $request->user()->canValidateStatus()) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $data = $request->validate([
+            'task_ids' => 'required|array|min:1|max:200',
+            'task_ids.*' => 'integer|distinct',
+            'is_conform' => 'sometimes|boolean',
+            'conclusion' => 'nullable|string|max:512',
+        ]);
+
+        $validated = [];
+        $skipped = [];
+        foreach (MissionTask::query()->whereIn('id', $data['task_ids'])->orderBy('id')->get() as $task) {
+            $label = $task->unique_number ?? "Tâche {$task->id}";
+            if ($task->statut === MissionTask::STATUT_VALIDATED) {
+                $skipped[] = ['id' => $task->id, 'numero' => $label, 'motif' => 'Déjà validée'];
+                continue;
+            }
+            if ($task->statut === MissionTask::STATUT_REJECTED) {
+                $skipped[] = ['id' => $task->id, 'numero' => $label, 'motif' => 'Tâche annulée'];
+                continue;
+            }
+            if ($this->formAssignments->hasPendingForms($task)) {
+                $skipped[] = ['id' => $task->id, 'numero' => $label, 'motif' => 'Formulaires à valider avant clôture'];
+                continue;
+            }
+            $this->validateOne($task, [
+                'is_conform' => (bool) ($data['is_conform'] ?? true),
+                'conclusion' => $data['conclusion'] ?? null,
+            ], $request->user()?->id);
+            $validated[] = $task->id;
+        }
+
+        return response()->json(['validated' => $validated, 'skipped' => $skipped]);
     }
 
     /** DELETE /mission-tasks/{task} */

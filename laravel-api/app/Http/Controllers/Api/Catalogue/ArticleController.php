@@ -87,6 +87,8 @@ class ArticleController extends Controller
                 'actif' => $article->actif,
                 'kind' => $article->kind ?? Article::KIND_LEGACY,
                 'famille_label' => $article->famille_label,
+                'groupe_code' => $article->groupe_code,
+                'groupe_libelle' => $article->groupe_libelle,
                 'famille' => $article->famille,
                 'article_lie' => $article->articleLie ? [
                     'id' => $article->articleLie->id,
@@ -358,6 +360,9 @@ class ArticleController extends Controller
             'is_multi_site' => 'sometimes|boolean',
             'kind' => $kindRule,
             'famille_label' => 'nullable|string|max:255',
+            // Groupe d'articles (ID, PR, CB…) : base de la numérotation Réf. labo.
+            'groupe_code' => ['nullable', 'string', 'max:16', 'regex:/^[A-Za-z0-9]+$/'],
+            'groupe_libelle' => 'nullable|string|max:120',
             'qualification_tag_ids' => 'nullable|array',
             'qualification_tag_ids.*' => 'integer|exists:qualification_tags,id',
             'product_article_ids' => 'nullable|array',

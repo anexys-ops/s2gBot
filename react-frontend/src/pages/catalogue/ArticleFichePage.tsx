@@ -15,6 +15,7 @@ import ProductJalonsPanel from '../../components/Catalogue/ProductJalonsPanel'
 import ArticleProlabEditor, { type ArticleProlabEditorSection } from '../../components/Catalogue/ArticleProlabEditor'
 import ArticleS2gEditor, { type ArticleS2gEditorSection } from '../../components/Catalogue/ArticleS2gEditor'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import ArticleGroupPanel from '../../components/Catalogue/ArticleGroupPanel'
 
 const ARTICLE_EDIT_FORM_ID = 'article-catalogue-edit-form'
 
@@ -264,6 +265,7 @@ export default function ArticleFichePage() {
       {!isEditing && tab === 'fiche' && (
         <>
           <FicheArticle article={article} section="overview" showBackLink={false} />
+          <ArticleGroupPanel article={article} canEdit={isLab} onSaved={invalidateArticle} />
           {article.kind === 'jalon' && article.jalon_products && (
             <div style={{ marginTop: '1rem' }}>
               <JalonProductsPanel products={article.jalon_products} />

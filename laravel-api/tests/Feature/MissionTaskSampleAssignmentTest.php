@@ -158,6 +158,159 @@ class MissionTaskSampleAssignmentTest extends TestCase
         $this->assertSame(['0152820'], $row['samples'][0]['task']['pv_numbers']);
     }
 
+    /** Remarque V6 n° 1 : clôture mobile → une étiquette par échantillon, avec sa nature, rattachée au labo. */
+    public function test_mobile_closure_creates_one_labelled_sample_per_form_sample_with_its_nature(): void
+    {
+        [$terrainTask, $laboTask, $lab, $bc] = $this->seedJalonWithTerrainAndLaboTasks();
+        $this->orderItemId();
+        $tech = User::factory()->create(['role' => User::ROLE_LAB_TECHNICIAN]);
+        $terrainTask->update(['statut' => MissionTask::STATUT_IN_PROGRESS, 'assigned_user_id' => $tech->id, 'pv_numbers' => ['444444']]);
+        \App\Models\TaskTestForm::query()->create([
+            'mission_task_id' => $terrainTask->id,
+            'test_type_id' => TestType::query()->create(['name' => 'PRELEVEMENT DE MATERIAUX'])->id,
+            'status' => 'validated',
+            'form_snapshot' => [],
+            'answers' => [
+                'nombre_d_echantillons' => 3,
+                'nature_d_echantillons' => [
+                    ['nature' => 'GNF1 0/40mm', 'numero_d_echantillon' => '3'],
+                    ['nature' => 'GNF2 0/40mm', 'numero_d_echantillon' => '1'],
+                    ['nature' => 'GNF2 0/40mm', 'numero_d_echantillon' => '2'],
+                ],
+            ],
+        ]);
+
+        $this->actingAs($tech, 'sanctum')->getJson("/api/mobile/terrain/tasks/{$terrainTask->id}")
+            ->assertOk()->assertJsonPath('sample_natures', ['GNF2 0/40mm', 'GNF2 0/40mm', 'GNF1 0/40mm']);
+        $this->patchJson("/api/mobile/terrain/tasks/{$terrainTask->id}/status", ['statut' => 'done'])->assertOk();
+
+        $samples = Sample::query()->where('task_id', $terrainTask->id)->orderBy('reception_index')->get();
+        $this->assertCount(3, $samples);
+        $this->assertSame(['GNF2 0/40mm', 'GNF2 0/40mm', 'GNF1 0/40mm'], $samples->pluck('nature_echantillon')->all());
+        $this->assertSame([3, 3, 3], $samples->pluck('reception_batch_total')->all());
+        $this->assertSame(3, $terrainTask->fresh()->quantity_count);
+        // Le premier FOLD va à la tâche labo du jalon (avant : jamais rattaché depuis le mobile).
+        $this->assertSame([$samples[0]->id], $laboTask->fresh()->samples()->pluck('samples.id')->all());
+
+        // Remarque V6 n° 4 : OdM labo « En attente de réception » tant que les étiquettes ne sont pas générées.
+        $omId = $laboTask->ordreMissionLigne->ordre_mission_id;
+        $om = collect($this->actingAs($lab, 'sanctum')->getJson('/api/ordres-mission?type=labo')->assertOk()->json())->firstWhere('id', $omId);
+        $this->assertSame(1, $om['reception']['jalons_en_attente_reception']);
+        $this->assertTrue($om['reception']['groupes'][0]['en_attente_reception']);
+
+        $this->patchJson("/api/v1/samples/{$samples[0]->id}/receive", ['condition_state' => 'bon'])->assertOk();
+        $om = collect($this->getJson('/api/ordres-mission?type=labo')->assertOk()->json())->firstWhere('id', $omId);
+        $this->assertSame(0, $om['reception']['jalons_en_attente_reception']);
+        $this->assertSame(1, $om['reception']['jalons_receptionnes']);
+    }
+
+    /** Remarque V6 n° 1 : natures saisies par le technicien sur la fiche tâche, prioritaires sur le formulaire. */
+    public function test_technician_sample_natures_drive_labels_and_freeze_after_reception(): void
+    {
+        [$terrainTask, , , ] = $this->seedJalonWithTerrainAndLaboTasks();
+        $this->orderItemId();
+        $tech = User::factory()->create(['role' => User::ROLE_LAB_TECHNICIAN]);
+        $terrainTask->update(['statut' => MissionTask::STATUT_IN_PROGRESS, 'assigned_user_id' => $tech->id, 'pv_numbers' => ['PV-9']]);
+        $url = "/api/mobile/terrain/tasks/{$terrainTask->id}/samples";
+
+        $this->actingAs($tech, 'sanctum')->putJson($url, ['natures' => ['Sable 0/4', ' Gravette 4/8 ', 'Sable 0/4', 'TV']])
+            ->assertOk()->assertJsonPath('sample_natures', ['Sable 0/4', 'Gravette 4/8', 'Sable 0/4', 'TV']);
+        $this->patchJson("/api/mobile/terrain/tasks/{$terrainTask->id}/status", ['statut' => 'done'])->assertOk();
+
+        $this->assertSame(
+            ['Sable 0/4', 'Gravette 4/8', 'Sable 0/4', 'TV'],
+            Sample::query()->where('task_id', $terrainTask->id)->orderBy('reception_index')->pluck('nature_echantillon')->all(),
+        );
+        $this->putJson($url, ['natures' => ['X']])->assertUnprocessable()->assertJsonValidationErrors('natures');
+        $other = User::factory()->create(['role' => User::ROLE_LAB_TECHNICIAN]);
+        $this->actingAs($other, 'sanctum')->putJson($url, ['natures' => ['X']])->assertForbidden();
+    }
+
+    /** Remarque V6 n° 1 : clôture back-office avec les natures saisies. */
+    public function test_back_office_closure_keeps_sample_natures_on_labels(): void
+    {
+        [$terrainTask, , $lab] = $this->seedJalonWithTerrainAndLaboTasks();
+        $this->orderItemId();
+        $this->actingAs($lab, 'sanctum')->postJson("/api/mission-tasks/{$terrainTask->id}/close-reception", [
+            'pv_numbers' => ['PV-1'],
+            'quantity_unit' => 'U',
+            'quantity_count' => 2,
+            'sample_natures' => ['Béton C25', ''],
+        ])->assertOk()->assertJsonPath('samples_created', 2);
+
+        $this->assertSame(['Béton C25', null], Sample::query()->where('task_id', $terrainTask->id)
+            ->orderBy('reception_index')->pluck('nature_echantillon')->all());
+        $this->assertSame(['Béton C25', ''], $terrainTask->fresh()->sample_natures);
+    }
+
+    /** Remarque V6 n° 2 : Réf. labo par jalon traité, compteur par groupe d'articles (celui du jalon) et par année. */
+    public function test_received_jalon_gives_its_labo_tasks_one_lab_reference_from_the_jalon_group(): void
+    {
+        [$terrainTask, $laboTask, $lab, $bc] = $this->seedJalonWithTerrainAndLaboTasks();
+        $this->orderItemId();
+        // Jalon du devis = jalon catalogue « IdSB » du groupe ID (fichier client) ; le produit labo n'a pas de groupe.
+        $jalonArticle = Article::query()->create([
+            'ref_famille_article_id' => $laboTask->ordreMissionLigne->article->ref_famille_article_id,
+            'code' => 'IdSB-TEST', 'libelle' => 'Identification sable pour béton', 'kind' => Article::KIND_JALON,
+            'actif' => true, 'prix_unitaire_ht' => 0, 'tva_rate' => 20, 'groupe_code' => 'id', 'groupe_libelle' => 'Identification',
+        ]);
+        $quote = $bc->quote;
+        $meta = $quote->meta;
+        $meta['devis_jalons'][0]['s2g_code'] = 'IdSB-TEST';
+        $meta['devis_jalons'][0]['ref_article_id'] = $jalonArticle->id;
+        $quote->update(['meta' => $meta]);
+        $secondLabo = OrdreMissionLigne::query()->create([
+            'ordre_mission_id' => $laboTask->ordreMissionLigne->ordre_mission_id,
+            'bon_commande_ligne_id' => $laboTask->ordreMissionLigne->bon_commande_ligne_id,
+            'ref_article_id' => $laboTask->ordreMissionLigne->ref_article_id,
+            'libelle' => 'Essai compression 2', 'quantite' => 1, 'statut' => 'a_faire', 'ordre' => 1,
+        ])->ensureTaskExists();
+
+        $year = (int) now()->format('Y');
+        $service = app(\App\Services\LabReferenceService::class);
+        $this->assertSame("0001/PR/{$year}", $service->next('PR', $year));
+        $this->assertSame("0001/ID/{$year}", $service->next('ID', $year));
+        $this->assertSame('0001/ID/'.($year - 1), $service->next('ID', $year - 1));
+
+        $this->actingAs($lab, 'sanctum')->postJson("/api/mission-tasks/{$terrainTask->id}/close-reception", [
+            'pv_numbers' => ['PV-1'], 'quantity_unit' => 'U', 'quantity_count' => 1,
+        ])->assertOk();
+        $this->assertNull($laboTask->fresh()->lab_reference);
+        $sample = Sample::query()->where('task_id', $terrainTask->id)->firstOrFail();
+        $this->patchJson("/api/v1/samples/{$sample->id}/receive", ['condition_state' => 'bon'])->assertOk();
+
+        $this->assertSame("0002/ID/{$year}", $laboTask->fresh()->lab_reference);
+        // Autre tâche du même jalon : même Réf. labo, le compteur n'avance pas.
+        $this->assertSame("0002/ID/{$year}", $service->assign($secondLabo->fresh()));
+        $this->assertSame("0003/ID/{$year}", $service->next('ID', $year));
+        $this->assertSame("0002/PR/{$year}", $service->next('PR', $year));
+        $this->assertDatabaseHas('ref_articles', ['id' => $jalonArticle->id, 'groupe_code' => 'ID']);
+    }
+
+    /** Remarque V6 n° 5 : validation groupée des tâches labo d'un jalon. */
+    public function test_bulk_validation_validates_eligible_labo_tasks_and_reports_skipped_ones(): void
+    {
+        [, $laboTask, $lab] = $this->seedJalonWithTerrainAndLaboTasks();
+        $second = OrdreMissionLigne::query()->create([
+            'ordre_mission_id' => $laboTask->ordreMissionLigne->ordre_mission_id,
+            'bon_commande_ligne_id' => $laboTask->ordreMissionLigne->bon_commande_ligne_id,
+            'ref_article_id' => $laboTask->ordreMissionLigne->ref_article_id,
+            'libelle' => 'Essai compression 2', 'quantite' => 1, 'statut' => 'a_faire', 'ordre' => 1,
+        ])->ensureTaskExists();
+        $second->update(['statut' => MissionTask::STATUT_VALIDATED]);
+
+        $tech = User::factory()->create(['role' => User::ROLE_LAB_TECHNICIAN]);
+        $this->actingAs($tech, 'sanctum')->postJson('/api/mission-tasks/bulk-validate', ['task_ids' => [$laboTask->id]])->assertForbidden();
+
+        $this->actingAs($lab, 'sanctum')->postJson('/api/mission-tasks/bulk-validate', ['task_ids' => [$laboTask->id, $second->id]])
+            ->assertOk()
+            ->assertJsonPath('validated', [$laboTask->id])
+            ->assertJsonPath('skipped.0.id', $second->id)
+            ->assertJsonPath('skipped.0.motif', 'Déjà validée');
+        $this->assertSame(MissionTask::STATUT_VALIDATED, $laboTask->fresh()->statut);
+        $this->assertTrue((bool) $laboTask->fresh()->is_conform);
+    }
+
     public function test_reception_from_bc_line_finds_terrain_mission_pv_and_links_labo_task(): void
     {
         [$terrainTask, $laboTask, $lab, $bc] = $this->seedJalonWithTerrainAndLaboTasks();

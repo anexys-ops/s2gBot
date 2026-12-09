@@ -128,6 +128,8 @@ class MobileTerrainController extends Controller
 
         return response()->json([
             ...$this->taskPayload($task),
+            // Échantillons prévus (saisie du technicien, sinon formulaire d'essai) : une étiquette chacun.
+            'sample_natures' => app(\App\Services\TerrainSampleFactory::class)->plannedNatures($task),
             'client' => $om?->client?->only(['id', 'name', 'address', 'city', 'phone', 'email', 'lat', 'lng']),
             'site' => $om?->site?->only(['id', 'name', 'address', 'latitude', 'longitude']),
             'dossier' => $this->dossierPayload($om?->dossier),
@@ -195,6 +197,28 @@ class MobileTerrainController extends Controller
         $data = $request->validate(['notes' => 'present|nullable|string|max:5000']);
         $this->assertOwnTask($request, $task);
         $task->update(['notes' => $data['notes']]);
+
+        return $this->task($request, $task->fresh());
+    }
+
+    /**
+     * Échantillons prélevés (remarque V6 n° 1) : le technicien saisit le nombre d'échantillons
+     * et la nature de chacun ; la clôture génère une étiquette par échantillon.
+     */
+    public function updateTaskSamples(Request $request, MissionTask $task): JsonResponse
+    {
+        $data = $request->validate([
+            'natures' => 'present|array|max:200',
+            'natures.*' => 'nullable|string|max:191',
+        ]);
+        $this->assertOwnTask($request, $task);
+        if ($task->reception_generated_at) {
+            throw ValidationException::withMessages([
+                'natures' => 'Étiquettes de réception déjà générées : les échantillons ne sont plus modifiables.',
+            ]);
+        }
+        $natures = array_values(array_map(fn ($n) => trim((string) $n), $data['natures']));
+        $task->update(['sample_natures' => $natures === [] ? null : $natures]);
 
         return $this->task($request, $task->fresh());
     }
@@ -458,6 +482,8 @@ class MobileTerrainController extends Controller
             'completed_at' => $task->completed_at?->toIso8601String(),
             'notes' => $task->notes,
             'pv_numbers' => $task->pv_numbers ?? [],
+            'sample_natures_saisies' => $task->sample_natures !== null,
+            'lab_reference' => $task->lab_reference,
             'reception_generated_at' => $task->reception_generated_at?->toIso8601String(),
             'cancellation_reason' => $task->cancellation_reason,
             'libelle' => $line?->libelle,

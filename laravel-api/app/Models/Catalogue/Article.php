@@ -50,6 +50,8 @@ class Article extends Model
         'is_multi_site',
         'kind',
         'famille_label',
+        'groupe_code',
+        'groupe_libelle',
         // v1.2.0 — déclencheurs workflow & ressources
         'triggers_odm_terrain',
         'triggers_odm_labo',
@@ -59,6 +61,12 @@ class Article extends Model
         'nb_par_sondage',
         'type_ressource',
     ];
+
+    public function setGroupeCodeAttribute(?string $value): void
+    {
+        $value = $value !== null ? strtoupper(trim($value)) : null;
+        $this->attributes['groupe_code'] = $value !== '' ? $value : null;
+    }
 
     protected $appends = [
         'prix_unitaire_ht_formate',

@@ -61,19 +61,25 @@ function TypeBadge({ type }: { type: string }) {
   )
 }
 
-type ReceptionState = 'recus' | 'partiel' | 'attente'
+type ReceptionState = 'recus' | 'transit' | 'partiel' | 'attente'
 
-/** État de réception d'un OdM, compté en jalons : tous / une partie / aucun de ses jalons n'a d'échantillon au labo. */
+/**
+ * État de réception d'un OdM, compté en jalons. « En attente de réception » (remarque V6 n° 4) :
+ * un jalon a sa mission terrain terminée, mais ses étiquettes ne sont pas encore générées.
+ */
 function receptionState(om: OrdreMission): ReceptionState {
   const r = om.reception
-  if (!r || !r.jalons_receptionnes) return 'attente'
+  if (!r) return 'attente'
+  if ((r.jalons_en_attente_reception ?? 0) > 0) return 'transit'
+  if (!r.jalons_receptionnes) return 'attente'
   return r.jalons_receptionnes >= r.jalons ? 'recus' : 'partiel'
 }
 
-const RECEPTION_META: Record<ReceptionState, { label: string; variant: 'success' | 'warning' | 'neutral' }> = {
+const RECEPTION_META: Record<ReceptionState, { label: string; variant: 'success' | 'warning' | 'info' | 'neutral' }> = {
   recus: { label: 'Réceptionné', variant: 'success' },
+  transit: { label: 'En attente de réception', variant: 'info' },
   partiel: { label: 'Partiel', variant: 'warning' },
-  attente: { label: 'En attente', variant: 'neutral' },
+  attente: { label: 'En attente du terrain', variant: 'neutral' },
 }
 
 function abbreviatedList(values: string[], max = 2): string {
@@ -89,7 +95,9 @@ function ReceptionCell({ om }: { om: OrdreMission }) {
   return (
     <div className="om-reception-cell">
       <StatusBadge variant={RECEPTION_META[state].variant} size="sm">
-        {RECEPTION_META[state].label} · {r.jalons_receptionnes}/{r.jalons} jalon{r.jalons > 1 ? 's' : ''}
+        {RECEPTION_META[state].label} · {state === 'transit'
+          ? `${r.jalons_en_attente_reception}/${r.jalons} jalon${r.jalons > 1 ? 's' : ''} à réceptionner`
+          : `${r.jalons_receptionnes}/${r.jalons} jalon${r.jalons > 1 ? 's' : ''}`}
       </StatusBadge>
       {recus.length > 0 ? (
         <div className="om-reception-cell__line" title={recus.map((g) => g.libelle).join('\n')}>
@@ -122,7 +130,7 @@ export default function OrdresMissionPage() {
   const [typeFilter, setTypeFilter] = useState<OmType | ''>(() => typeFromUrl)
   const [statutFilter, setStatutFilter] = useState('')
   const [searchInput, setSearchInput] = useState('')
-  const [receptionFilter, setReceptionFilter] = useState<'' | 'recus' | 'partiel' | 'attente'>('')
+  const [receptionFilter, setReceptionFilter] = useState<'' | ReceptionState>('')
   const listControls = useListControls('ordres-mission')
   const [showGenerationModal, setShowGenerationModal] = useState(false)
   const [selectedBcForGeneration, setSelectedBcForGeneration] = useState<number | null>(null)
@@ -148,11 +156,11 @@ export default function OrdresMissionPage() {
   }
 
   const { data: ordres = [], isLoading } = useQuery({
-    queryKey: ['ordres-mission', typeFilter, statutFilter, bcFilterFromUrl, listControls.params],
+    // Tous statuts chargés : le filtre statut est local pour afficher le compteur de chaque bouton.
+    queryKey: ['ordres-mission', typeFilter, bcFilterFromUrl, listControls.params],
     queryFn: () =>
       ordresMissionApi.list({
         type: typeFilter || undefined,
-        statut: statutFilter || undefined,
         bon_commande_id: bcFilterFromUrl ? Number(bcFilterFromUrl) : undefined,
         ...listControls.params,
       }),
@@ -224,11 +232,22 @@ export default function OrdresMissionPage() {
     en_cours: ordres.filter((o) => o.type === type && o.statut === 'en_cours').length,
   }))
 
+  const statutCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: 0 }
+    for (const o of ordres) {
+      if (typeFilter && o.type !== typeFilter) continue
+      counts.all++
+      counts[o.statut] = (counts[o.statut] ?? 0) + 1
+    }
+    return counts
+  }, [ordres, typeFilter])
+
   /** Ordre fourni par l'API (tri commun « Trier par ») ; recherche locale sur numéro, client, dossier, chantier, BC. */
   const displayedOrdres = useMemo(() => {
     const needle = searchInput.trim().toLowerCase()
     return ordres.filter((o) => {
       if (typeFilter && o.type !== typeFilter) return false
+      if (statutFilter && o.statut !== statutFilter) return false
       if (receptionFilter && receptionState(o) !== receptionFilter) return false
       if (!needle) return true
       const dossier = ordreMissionDossier(o)
@@ -243,7 +262,7 @@ export default function OrdresMissionPage() {
         ...(o.reception?.groupes ?? []).filter((g) => g.recu).map((g) => g.libelle),
       ].some((v) => (v ?? '').toLowerCase().includes(needle))
     })
-  }, [ordres, typeFilter, searchInput, receptionFilter])
+  }, [ordres, typeFilter, statutFilter, searchInput, receptionFilter])
 
   return (
     <ModuleEntityShell
@@ -414,13 +433,33 @@ export default function OrdresMissionPage() {
         />
       ) : null}
 
+      {/* Filtres par statut avec compteurs, comme Tâches laboratoire (remarque V6 n° 3). */}
+      <section className="card mission-task-list__filters" aria-label="Filtres par statut">
+        <button
+          type="button"
+          className={`mission-task-list__filter${statutFilter === '' ? ' is-active' : ''}`}
+          aria-pressed={statutFilter === ''}
+          onClick={() => setStatutFilter('')}
+        >
+          Tous <strong>{statutCounts.all}</strong>
+        </button>
+        {STATUTS.map((value) => (
+          <button
+            key={value}
+            type="button"
+            className={`mission-task-list__filter${statutFilter === value ? ' is-active' : ''}`}
+            aria-pressed={statutFilter === value}
+            onClick={() => setStatutFilter(statutFilter === value ? '' : value)}
+          >
+            {STATUT_META[value] ?? value} <strong>{statutCounts[value] ?? 0}</strong>
+          </button>
+        ))}
+      </section>
+
       <ListTableToolbar
         searchValue={searchInput}
         onSearchChange={setSearchInput}
         searchPlaceholder="N° OdM, client, dossier, chantier, BC…"
-        statusValue={statutFilter}
-        onStatusChange={setStatutFilter}
-        statusOptions={Object.entries(STATUT_META).map(([value, label]) => ({ value, label }))}
         extra={
           <>
             <label className="list-table-toolbar__field">
@@ -435,8 +474,9 @@ export default function OrdresMissionPage() {
               <select value={receptionFilter} onChange={(e) => setReceptionFilter(e.target.value as typeof receptionFilter)}>
                 <option value="">Toutes</option>
                 <option value="recus">Jalons réceptionnés</option>
+                <option value="transit">En attente de réception</option>
                 <option value="partiel">Réception partielle</option>
-                <option value="attente">En attente de réception</option>
+                <option value="attente">En attente du terrain</option>
               </select>
             </label>
             <Link to="/ordres-mission/planning" className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-end' }}>

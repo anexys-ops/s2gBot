@@ -432,6 +432,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('mission-tasks/terrain/measures', [MissionTaskController::class, 'terrainMeasuresBoard']);
         Route::get('mission-tasks/terrain', [MissionTaskController::class, 'terrainBoard']);
         Route::get('mission-tasks', [MissionTaskController::class, 'index']);
+        Route::post('mission-tasks/bulk-validate', [MissionTaskController::class, 'bulkValidate']);
         Route::get('mission-tasks/{task}', [MissionTaskController::class, 'show']);
         Route::put('mission-tasks/{task}', [MissionTaskController::class, 'update']);
         Route::get('mission-tasks/{task}/available-samples', [MissionTaskController::class, 'availableSamples']);
@@ -528,6 +529,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('tasks/{task}', [MobileTerrainController::class, 'task'])->whereNumber('task');
         Route::patch('tasks/{task}/status', [MobileTerrainController::class, 'updateTaskStatus'])->whereNumber('task');
         Route::patch('tasks/{task}/notes', [MobileTerrainController::class, 'updateTaskNotes'])->whereNumber('task');
+        Route::put('tasks/{task}/samples', [MobileTerrainController::class, 'updateTaskSamples'])->whereNumber('task');
         Route::get('tasks/{task}/pv-numbers', [MobileTerrainController::class, 'taskPvNumbers'])->whereNumber('task');
         Route::post('tasks/{task}/pv-numbers', [MobileTerrainController::class, 'addTaskPvNumber'])->whereNumber('task');
         Route::delete('tasks/{task}/pv-numbers', [MobileTerrainController::class, 'removeTaskPvNumber'])->whereNumber('task');

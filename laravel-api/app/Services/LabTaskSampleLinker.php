@@ -27,6 +27,7 @@ class LabTaskSampleLinker
 
     public function __construct(
         private readonly DevisJalonResolver $jalonResolver,
+        private readonly LabReferenceService $labReferences,
     ) {}
 
     /**
@@ -118,6 +119,8 @@ class LabTaskSampleLinker
         $this->linkSample($sample);
         foreach ($sample->labTasks()->get() as $task) {
             $this->planAfterReception($task, $sample);
+            // Jalon réceptionné : la tâche labo reçoit sa Réf. labo (groupe d'articles / année).
+            $this->labReferences->assign($task);
         }
     }
 

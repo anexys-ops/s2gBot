@@ -12961,3 +12961,30 @@ a.catalogue-tree__link-article:hover {
     border-left: none;
   }
 }
+
+/* Validation groupée des tâches labo (remarque V6 n° 5) */
+.mission-task-list__bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+}
+.mission-task-list__jalon-row input[type='checkbox'] {
+  margin: 0 0.35rem 0 0.1rem;
+}
+
+.mission-task-modal__natures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.6rem 0.9rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.mission-task-modal__natures legend {
+  padding: 0 0.35rem;
+  font-weight: 600;
+}

@@ -43,3 +43,40 @@ export function sampleCountFromTaskForms(
   }
   return null
 }
+
+/**
+ * Natures du tableau « Nature d'échantillons » d'un formulaire d'essai (lignes {numero, nature}),
+ * dans l'ordre des numéros — miroir de FormSampleCount::naturesFromAnswers côté API.
+ */
+export function naturesFromAnswers(answers: Record<string, unknown> | null | undefined): string[] {
+  for (const [key, value] of Object.entries(answers ?? {})) {
+    if (!Array.isArray(value) || !normalize(key).includes('nature')) continue
+    const rows = value.flatMap((row, index) => {
+      if (typeof row === 'string') return [{ n: index + 1, nature: row.trim() }]
+      if (!row || typeof row !== 'object') return []
+      let nature = ''
+      let n = index + 1
+      for (const [col, cell] of Object.entries(row as Record<string, unknown>)) {
+        const c = normalize(col)
+        if (c.includes('nature')) nature = String(cell ?? '').trim()
+        else if (c.includes('num') && Number.isFinite(Number(cell))) n = Number(cell)
+      }
+      return [{ n, nature }]
+    })
+    if (rows.length) return rows.sort((a, b) => a.n - b.n).map((r) => r.nature)
+  }
+  return []
+}
+
+/** Échantillons prévus par les formulaires de la tâche : une nature par échantillon (éventuellement vide). */
+export function sampleNaturesFromTaskForms(forms: TaskTestFormSummary[] | undefined): string[] {
+  for (const form of forms ?? []) {
+    const answers = form.submission?.answers as Record<string, unknown> | undefined
+    if (!answers) continue
+    const natures = naturesFromAnswers(answers)
+    const count = sampleCountFromTaskForms([form])?.count ?? natures.length
+    if (count < 1) continue
+    return Array.from({ length: count }, (_, i) => natures[i] ?? '')
+  }
+  return []
+}

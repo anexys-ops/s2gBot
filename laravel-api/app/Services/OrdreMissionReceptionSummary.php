@@ -63,6 +63,8 @@ class OrdreMissionReceptionSummary
                     'taches' => 0,
                     'taches_receptionnees' => 0,
                     'recu' => false,
+                    // Mission terrain terminée, étiquettes pas encore générées par la réception (remarque V6 n° 4).
+                    'en_attente_reception' => false,
                     'folds' => [],
                     'numeros_transco' => [],
                     'pv_numbers' => [],
@@ -73,6 +75,9 @@ class OrdreMissionReceptionSummary
 
                 $samples = $order->type === OrdreMission::TYPE_LABO ? $task->samples : $task->ownSamples;
                 $arrived = $samples->filter(fn (Sample $s) => in_array($s->status, LabJalonsRecusService::RECEIVED_STATUSES, true));
+                if ($samples->contains(fn (Sample $s) => $s->status === Sample::STATUS_EN_TRANSIT)) {
+                    $g['en_attente_reception'] = true;
+                }
                 if ($arrived->isNotEmpty()) {
                     $receivedTasks++;
                     $g['taches_receptionnees']++;
@@ -105,6 +110,7 @@ class OrdreMissionReceptionSummary
                 foreach (['folds', 'numeros_transco', 'pv_numbers'] as $k) {
                     $g[$k] = array_values(array_unique($g[$k]));
                 }
+                $g['en_attente_reception'] = $g['en_attente_reception'] && ! $g['recu'];
 
                 return $g;
             }, $groups));
@@ -115,6 +121,7 @@ class OrdreMissionReceptionSummary
                 'taches_receptionnees' => $receivedTasks,
                 'jalons' => count($groups),
                 'jalons_receptionnes' => count($received),
+                'jalons_en_attente_reception' => count(array_filter($groups, fn (array $g) => $g['en_attente_reception'])),
                 'pv_numbers' => array_values(array_unique(array_merge([], ...array_column($groups, 'pv_numbers')))),
                 'numeros_reception' => array_values(array_unique(array_merge([], ...array_column($received, 'numeros_transco')))),
                 'groupes' => $groups,

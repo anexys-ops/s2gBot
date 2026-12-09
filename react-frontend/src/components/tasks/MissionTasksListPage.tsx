@@ -9,7 +9,7 @@ import SearchableSelect from '../ds/SearchableSelect'
 import { TASK_FILTERS, getTaskStatutMeta } from '../../lib/missionTaskStatuts'
 import { dateInputFromApi, formatAppDate } from '../../lib/appLocale'
 import { formatTechnicienOption } from '../../lib/userRolePresentation'
-import { sampleCountFromTaskForms } from '../../lib/taskSampleCount'
+import { sampleCountFromTaskForms, sampleNaturesFromTaskForms } from '../../lib/taskSampleCount'
 import TaskTestFormResults from './TaskTestFormResults'
 
 export type MissionTasksContext = 'labo' | 'terrain' | 'ingenieur'
@@ -254,7 +254,9 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
   const [pvNumbers, setPvNumbers] = useState(() => normalizePvNumbers(task.pv_numbers ?? []))
   const [pvDraft, setPvDraft] = useState('')
   const quantityUnit = taskQuantityUnit(task, context)
-  const [quantityCount, setQuantityCount] = useState(String(task.quantity_count ?? Math.min(1, task.remaining_quantity ?? 1)))
+  const [quantityCount, setQuantityCount] = useState(String(task.sample_natures?.length || task.quantity_count || Math.min(1, task.remaining_quantity ?? 1)))
+  // Nature de chaque échantillon : imprimée sur son étiquette avec le n° de PV (remarque V6 n° 1).
+  const [sampleNatures, setSampleNatures] = useState<string[]>(task.sample_natures ?? [])
   const [message, setMessage] = useState('')
   const [showValidatePanel, setShowValidatePanel] = useState(false)
   const [validateConform, setValidateConform] = useState(true)
@@ -313,10 +315,17 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
   const [quantityCountTouched, setQuantityCountTouched] = useState(false)
   // Une étiquette par échantillon : on reprend le « Nombre d'échantillons » saisi dans le
   // formulaire d'essai tant que l'utilisateur n'a pas modifié le champ lui-même.
+  const formNatures = useMemo(() => sampleNaturesFromTaskForms(taskForms?.forms), [taskForms])
   useEffect(() => {
-    if (!formSampleCount || quantityCountTouched || task.reception_generated_at || task.quantity_count != null) return
-    setQuantityCount(String(formSampleCount.count))
-  }, [formSampleCount, quantityCountTouched, task.reception_generated_at, task.quantity_count])
+    if (quantityCountTouched || task.reception_generated_at || task.sample_natures?.length) return
+    if (formNatures.length) {
+      setQuantityCount(String(formNatures.length))
+      setSampleNatures(formNatures)
+    } else if (formSampleCount) {
+      setQuantityCount(String(formSampleCount.count))
+    }
+  }, [formNatures, formSampleCount, quantityCountTouched, task.reception_generated_at, task.sample_natures])
+  const natureCount = Math.max(0, Math.min(200, Math.floor(Number(quantityCount) || 0)))
   const review = useMutation({
     mutationFn: ({ typeId, decision, correctionNote }: { typeId: number; decision: 'validate' | 'correction'; correctionNote?: string }) =>
       taskTestFormsApi.review(task.id, typeId, decision, correctionNote),
@@ -373,6 +382,7 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
           pv_numbers: pv,
           quantity_unit: quantityUnit.value,
           quantity_count: Number(quantityCount),
+          sample_natures: Array.from({ length: natureCount }, (_, i) => (sampleNatures[i] ?? '').trim()),
         })
         return { closed: true as const, samplesCreated: result.samples_created }
       }
@@ -476,7 +486,7 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
             <small>{quantityUnit.source}</small>
           </span>
         </label>
-        <label>Nombre d’étiquettes
+        <label>Nombre d’échantillons (= étiquettes)
           <input
             type="number"
             min={1}
@@ -496,6 +506,31 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
             </span>
           ) : null}
         </label>
+        {natureCount > 0 ? (
+          <fieldset className="mission-task-modal__natures" style={{ gridColumn: '1 / -1' }} disabled={Boolean(task.reception_generated_at)}>
+            <legend>Nature de chaque échantillon <small className="text-muted">(imprimée sur l’étiquette avec le n° de PV)</small></legend>
+            {Array.from({ length: natureCount }, (_, i) => (
+              <label key={i}>
+                Échantillon {i + 1}
+                <input
+                  value={sampleNatures[i] ?? ''}
+                  maxLength={191}
+                  placeholder="ex. GNF2 0/40mm"
+                  onChange={(event) => {
+                    setQuantityCountTouched(true)
+                    const value = event.target.value
+                    setSampleNatures((current) => {
+                      const next = [...current]
+                      while (next.length <= i) next.push('')
+                      next[i] = value
+                      return next
+                    })
+                  }}
+                />
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
         <label className="mission-task-modal__pv">Numéro(s) de PV
           {pvNumbers.length > 0 ? (
             <span className="mission-task-modal__badges" aria-label="Numéros de PV ajoutés">
@@ -694,6 +729,9 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
   const [selectedTask, setSelectedTask] = useState<MissionTask | null>(null)
   const [closedDossiers, setClosedDossiers] = useState<Set<string>>(new Set())
   const [openedGroups, setOpenedGroups] = useState<Set<string>>(new Set())
+  // Validation groupée des tâches labo (remarque V6 n° 5).
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
+  const [bulkMessage, setBulkMessage] = useState<string | null>(null)
 
   const toggleDossier = (key: string) => setClosedDossiers((prev) => {
     const next = new Set(prev)
@@ -772,7 +810,31 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
   }), [tasks, statusFilter, clientFilter, siteFilter, technicianFilter, dateFrom, dateTo, search])
   const grouped = useMemo(() => groupTasksByDossierJalonProduit(displayed, sortMode), [displayed, sortMode])
   const isLabo = context === 'labo'
-  const columnCount = 7
+  const { user: currentUser } = useAuth()
+  const canBulkValidate = isLabo && (currentUser?.role === 'lab_admin' || currentUser?.role === 'responsable')
+  const columnCount = canBulkValidate ? 8 : 7
+  const isSelectable = (task: MissionTask) => task.statut !== 'validated' && task.statut !== 'rejected'
+  const toggleTasks = (ids: number[], checked: boolean) => setSelectedIds((prev) => {
+    const next = new Set(prev)
+    for (const id of ids) {
+      if (checked) next.add(id); else next.delete(id)
+    }
+    return next
+  })
+  const bulkQueryClient = useQueryClient()
+  const bulkValidate = useMutation({
+    mutationFn: () => missionTasksApi.bulkValidate({ task_ids: [...selectedIds], is_conform: true }),
+    onSuccess: async (result) => {
+      setSelectedIds(new Set())
+      const skipped = result.skipped.length
+        ? ` ${result.skipped.length} non validée(s) : ${result.skipped.map((s) => `${s.numero} (${s.motif})`).join(', ')}.`
+        : ''
+      setBulkMessage(`${result.validated.length} tâche(s) validée(s).${skipped}`)
+      await bulkQueryClient.invalidateQueries({ queryKey: ['mission-tasks-list', context] })
+      await bulkQueryClient.invalidateQueries({ queryKey: ['mission-tasks'] })
+    },
+    onError: (error) => setBulkMessage((error as Error).message),
+  })
 
   return (
     <ModuleEntityShell
@@ -864,13 +926,29 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
       {isLoading ? <p className="text-muted">Chargement…</p> : null}
       {error ? <p className="error">{(error as Error).message}</p> : null}
 
+      {canBulkValidate && (selectedIds.size > 0 || bulkMessage) ? (
+        <section className="card mission-task-list__bulk" aria-live="polite">
+          {selectedIds.size > 0 ? (
+            <>
+              <strong>{selectedIds.size} tâche{selectedIds.size > 1 ? 's' : ''} sélectionnée{selectedIds.size > 1 ? 's' : ''}</strong>
+              <button type="button" className="btn btn-primary btn-sm" disabled={bulkValidate.isPending} onClick={() => { setBulkMessage(null); bulkValidate.mutate() }}>
+                {bulkValidate.isPending ? 'Validation…' : 'Valider les tâches sélectionnées'}
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedIds(new Set())}>Tout désélectionner</button>
+            </>
+          ) : null}
+          {bulkMessage ? <span className="text-muted">{bulkMessage}</span> : null}
+        </section>
+      ) : null}
+
       {!isLoading && !error ? (
         <div className="card mission-task-list__table-card">
           <div className="table-wrap">
             <table className="data-table data-table--compact mission-task-list__table">
               <thead>
                 <tr>
-                  <th>N° tâche</th>
+                  {canBulkValidate ? <th aria-label="Sélection" style={{ width: '2rem' }} /> : null}
+                  <th>{isLabo ? 'N° tâche / Réf. labo' : 'N° tâche'}</th>
                   {isLabo ? <th>N° FOLD / PV</th> : <th>N° PV</th>}
                   <th>Tâche</th>
                   <th>Technicien assigné</th>
@@ -921,6 +999,21 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
                               >
                                 {jalonOpen ? '▾' : '▸'}
                               </button>
+                              {canBulkValidate ? (() => {
+                                const ids = jalon.produits.flatMap((p) => p.tasks).filter(isSelectable).map((t) => t.id)
+                                const checked = ids.length > 0 && ids.every((id) => selectedIds.has(id))
+                                return (
+                                  <input
+                                    type="checkbox"
+                                    aria-label={`Sélectionner toutes les tâches du jalon ${jalon.label}`}
+                                    title="Sélectionner toutes les tâches à valider de ce jalon"
+                                    disabled={ids.length === 0}
+                                    checked={checked}
+                                    onChange={(event) => toggleTasks(ids, event.target.checked)}
+                                    onClick={(event) => event.stopPropagation()}
+                                  />
+                                )
+                              })() : null}
                               <span className="mission-task-list__jalon-label" title={jalon.label}>{jalon.label}</span>
                               <span className="mission-task-list__jalon-count">· {jalon.count} tâche{jalon.count > 1 ? 's' : ''}</span>
                             </div>
@@ -966,8 +1059,24 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
                                     }
                                   }}
                                 >
+                                  {canBulkValidate ? (
+                                    <td onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                                      <input
+                                        type="checkbox"
+                                        aria-label={`Sélectionner ${task.unique_number ?? `la tâche ${task.id}`}`}
+                                        disabled={!isSelectable(task)}
+                                        checked={selectedIds.has(task.id)}
+                                        onChange={(event) => toggleTasks([task.id], event.target.checked)}
+                                      />
+                                    </td>
+                                  ) : null}
                                   <td>
                                     <strong>{task.unique_number ?? `TSK-${task.id}`}</strong>
+                                    {isLabo ? (
+                                      <div className="mission-task-list__sub" title="Réf. labo">
+                                        {task.lab_reference ? <strong>Réf. {task.lab_reference}</strong> : <span className="text-muted">Réf. labo à la réception</span>}
+                                      </div>
+                                    ) : null}
                                     {om ? <div className="text-muted mission-task-list__sub">{om.numero}</div> : null}
                                   </td>
                                   {isLabo ? (

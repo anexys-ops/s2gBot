@@ -10,6 +10,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ordresMissionApi, type OrdreMission, type OrdreMissionLigne } from '../../api/client'
 import { useAuth } from '../../contexts/AuthContext'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
+import ListTableToolbar from '../../components/ListTableToolbar'
+import { applyListControlsLocally, useListControls } from '../../hooks/useListControls'
+import { STATUS_VARIANT_COLORS } from '../../lib/statusVariantColors'
 import StatusBadge, { ligneStatutBadgeProps, ordreMissionStatutBadgeProps } from '../../components/ds/StatusBadge'
 
 const ODM_STATUTS = ['brouillon', 'planifie', 'en_cours', 'termine', 'annule'] as const
@@ -120,8 +123,9 @@ export default function OdmIngenieurPage() {
     updateMut.mutate({ id: om.id, body: { statut: 'termine' } })
   }
 
-  // Filtrage côté client par BC, site ou client
-  const filtered = ordres.filter((om) => {
+  const listControls = useListControls('odm-ingenieur')
+  // Filtrage côté client par BC, site ou client, puis tri et période communs
+  const filtered = applyListControlsLocally(ordres.filter((om) => {
     if (!search.trim()) return true
     const q = search.toLowerCase()
     return (
@@ -130,6 +134,10 @@ export default function OdmIngenieurPage() {
       om.client?.name?.toLowerCase().includes(q) ||
       om.numero?.toLowerCase().includes(q)
     )
+  }), listControls, {
+    created_at: (om) => om.created_at,
+    numero: (om) => om.numero,
+    statut: (om) => om.statut,
   })
 
   // Compteurs
@@ -151,9 +159,9 @@ export default function OdmIngenieurPage() {
       {/* Compteurs */}
       <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
         {[
-          { label: 'En attente', value: countEnAttente, color: '#d97706', bg: '#fef3c7' },
-          { label: 'En cours',   value: countEnCours,   color: '#3b82f6', bg: '#dbeafe' },
-          { label: 'Terminés',   value: countTermine,   color: '#10b981', bg: '#d1fae5' },
+          { label: 'En attente', value: countEnAttente, ...STATUS_VARIANT_COLORS[ordreMissionStatutBadgeProps('planifie').variant ?? 'neutral'] },
+          { label: 'En cours',   value: countEnCours,   ...STATUS_VARIANT_COLORS[ordreMissionStatutBadgeProps('en_cours').variant ?? 'neutral'] },
+          { label: 'Terminés',   value: countTermine,   ...STATUS_VARIANT_COLORS[ordreMissionStatutBadgeProps('termine').variant ?? 'neutral'] },
         ].map(({ label, value, color, bg }) => (
           <div
             key={label}
@@ -171,34 +179,17 @@ export default function OdmIngenieurPage() {
       </div>
 
       {/* Filtres */}
-      <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-        <input
-          type="text"
-          placeholder="Rechercher BC, site, client…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{ flex: '1 1 220px', maxWidth: 320 }}
-        />
-        <select
-          value={statutFilter}
-          onChange={(e) => setStatutFilter(e.target.value)}
-          style={{ flex: '1 1 160px', maxWidth: 200 }}
-        >
-          <option value="">— Tous statuts —</option>
-          {ODM_STATUTS.map((v) => (
-            <option key={v} value={v}>{ordreMissionStatutBadgeProps(v).label}</option>
-          ))}
-        </select>
-        {(statutFilter || search) && (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => { setStatutFilter(''); setSearch('') }}
-          >
-            Réinitialiser
-          </button>
-        )}
-      </div>
+      <ListTableToolbar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Numéro, BC, site, client…"
+        statusValue={statutFilter}
+        onStatusChange={setStatutFilter}
+        statusOptions={ODM_STATUTS.map((v) => ({ value: v, label: ordreMissionStatutBadgeProps(v).label }))}
+        listControls={listControls}
+        sortOptions={['created_at', 'numero', 'statut']}
+        periodFilter
+      />
 
       {/* Tableau */}
       {isLoading && <p>Chargement…</p>}
@@ -304,7 +295,6 @@ export default function OdmIngenieurPage() {
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
-                                style={{ borderColor: '#10b981', color: '#10b981' }}
                                 disabled={isPending}
                                 onClick={() => handleTerminer(om)}
                               >

@@ -5,6 +5,9 @@ import { rapportBCApi, type RapportBC, type RapportBCBonCommande } from '../../a
 import { formatAppDate } from '../../lib/appLocale'
 import { useAuth } from '../../contexts/AuthContext'
 import Modal from '../../components/Modal'
+import ListTableToolbar from '../../components/ListTableToolbar'
+import ModuleEntityShell from '../../components/module/ModuleEntityShell'
+import { applyListControlsLocally, useListControls } from '../../hooks/useListControls'
 import StatusBadge, { rapportBcStatutBadgeProps } from '../../components/ds/StatusBadge'
 import { STATUS_VARIANT_COLORS } from '../../lib/statusVariantColors'
 
@@ -64,7 +67,7 @@ function BcPickerModal({
             onClick={() => onSelect(bc.id)}
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              width: '100%', padding: '12px 16px', background: selected === bc.id ? '#eff6ff' : 'none',
+              width: '100%', padding: '12px 16px', background: selected === bc.id ? 'var(--color-accent-soft)' : 'none',
               border: 'none', borderBottom: '1px solid #f3f4f6', cursor: 'pointer', textAlign: 'left',
             }}
           >
@@ -72,14 +75,14 @@ function BcPickerModal({
               <div style={{ fontWeight: 700 }}>
                 {bc.numero}
                 {bc.dossier?.reference && (
-                  <span style={{ fontWeight: 400, fontSize: '0.78rem', color: '#2563eb', marginLeft: 8 }}>{bc.dossier.reference}</span>
+                  <span style={{ fontWeight: 400, fontSize: '0.78rem', color: 'var(--color-primary)', marginLeft: 8 }}>{bc.dossier.reference}</span>
                 )}
               </div>
               {bc.client && <div className="text-muted" style={{ fontSize: '0.78rem', marginTop: 1 }}>{bc.client.name}</div>}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
               <span className="text-muted" style={{ fontSize: '0.72rem' }}>{bc.rapport_b_cs_count} rapport{bc.rapport_b_cs_count !== 1 ? 's' : ''}</span>
-              {selected === bc.id && <span style={{ color: '#2563eb', fontWeight: 700 }}>✓</span>}
+              {selected === bc.id && <span style={{ color: 'var(--color-primary)', fontWeight: 700 }}>✓</span>}
             </div>
           </button>
         ))}
@@ -171,99 +174,56 @@ export default function RapportBCListPage() {
     setSearchParams(next, { replace: true })
   }
 
+  const listControls = useListControls('rapport-bc')
+  const shown = useMemo(
+    () => applyListControlsLocally(rapports, listControls, {
+      created_at: (r) => r.created_at,
+      numero: (r) => r.numero,
+      statut: (r) => r.statut,
+    }),
+    [rapports, listControls],
+  )
+  const countFor = (key: string) => (key === '' ? stats.total : (stats as Record<string, number>)[key] ?? 0)
+
   return (
-    <div style={{ maxWidth: 960, margin: '0 auto', padding: '24px 16px' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <h1 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>Rapports de mission</h1>
-        <button
-          onClick={() => setShowCreate(true)}
-          style={{ padding: '8px 18px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 7, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem' }}
-        >
+    <ModuleEntityShell
+      breadcrumbs={[{ label: 'Accueil', to: '/' }, { label: 'Rapports de mission' }]}
+      moduleBarLabel="Rapports de mission"
+      title="Rapports de mission"
+      subtitle={`${shown.length} rapport${shown.length !== 1 ? 's' : ''}`}
+      actions={
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCreate(true)}>
           + Nouveau rapport
         </button>
-      </div>
-
-      {/* Cartes de stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 20 }}>
-        {[
-          { key: '', label: 'Total', count: stats.total },
-          { key: 'preliminaire', label: rapportBcStatutBadgeProps('preliminaire').label, count: stats.preliminaire },
-          { key: 'brouillon', label: rapportBcStatutBadgeProps('brouillon').label, count: stats.brouillon },
-          { key: 'valide', label: rapportBcStatutBadgeProps('valide').label, count: stats.valide },
-          { key: 'archive', label: rapportBcStatutBadgeProps('archive').label, count: stats.archive },
-        ].map((c) => ({ ...c, ...statCardColors(c.key) })).map((s) => (
-          <button
-            key={s.key}
-            onClick={() => setTab(s.key)}
-            style={{
-              padding: '14px 16px', borderRadius: 10, border: `1px solid ${statutFilter === s.key ? s.color : s.border}`,
-              background: statutFilter === s.key ? s.bg : '#fff',
-              cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s',
-              boxShadow: statutFilter === s.key ? `0 0 0 2px ${s.color}22` : 'none',
-            }}
-          >
-            <div style={{ fontSize: '1.6rem', fontWeight: 800, color: s.color, lineHeight: 1 }}>{s.count}</div>
-            <div style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: 4, fontWeight: 600 }}>{s.label}</div>
-          </button>
-        ))}
-      </div>
-
-      {/* Onglets */}
-      <div style={{ display: 'flex', gap: 2, borderBottom: '2px solid #e5e7eb', marginBottom: 16, overflowX: 'auto' }}>
+      }
+    >
+      <div className="mission-task-list__filters" role="group" aria-label="Filtrer par statut">
         {TABS.map((tab) => {
-          const isActive = statutFilter === tab.key
-          const count = tab.key === '' ? stats.total
-            : tab.key === 'preliminaire' ? stats.preliminaire
-            : tab.key === 'brouillon' ? stats.brouillon
-            : tab.key === 'valide' ? stats.valide
-            : tab.key === 'archive' ? stats.archive : 0
+          const selected = statutFilter === tab.key
+          const c = statCardColors(tab.key)
           return (
             <button
-              key={tab.key}
+              key={tab.key || 'all'}
+              type="button"
+              className={`mission-task-list__filter${selected ? ' is-active' : ''}`}
+              aria-pressed={selected}
+              style={tab.key ? { borderColor: c.color, background: selected ? c.color : c.bg, color: selected ? '#fff' : c.color } : undefined}
               onClick={() => setTab(tab.key)}
-              style={{
-                padding: '8px 14px', background: 'none', border: 'none', cursor: 'pointer',
-                fontWeight: isActive ? 700 : 500, fontSize: '0.85rem',
-                color: isActive ? 'var(--color-primary)' : 'var(--color-text-muted)',
-                borderBottom: isActive ? '2px solid var(--color-primary)' : '2px solid transparent',
-                marginBottom: -2, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6,
-              }}
             >
-              {tab.label}
-              {count > 0 && (
-                <span style={{
-                  fontSize: '0.68rem', fontWeight: 700, padding: '1px 6px', borderRadius: 10,
-                  background: statCardColors(tab.key).bg,
-                  color: statCardColors(tab.key).color,
-                }}>
-                  {count}
-                </span>
-              )}
+              {tab.label} <strong>{countFor(tab.key)}</strong>
             </button>
           )
         })}
       </div>
 
-      {/* Barre de recherche */}
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ position: 'relative' }}>
-          <svg style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', opacity: 0.4 }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-          <input
-            type="text"
-            placeholder="Rechercher par numéro, titre…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            style={{ width: '100%', padding: '9px 12px 9px 36px', border: '1px solid #d1d5db', borderRadius: 7, fontSize: '0.9rem', boxSizing: 'border-box' }}
-          />
-          {q && (
-            <button onClick={() => setQ('')} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', fontSize: '1rem' }}>✕</button>
-          )}
-        </div>
-        <div style={{ fontSize: '0.78rem', color: '#9ca3af', marginTop: 6 }}>
-          {rapports.length} résultat{rapports.length !== 1 ? 's' : ''}
-        </div>
-      </div>
+      <ListTableToolbar
+        searchValue={q}
+        onSearchChange={setQ}
+        searchPlaceholder="Numéro, titre, BC…"
+        listControls={listControls}
+        sortOptions={['created_at', 'numero', 'statut']}
+        periodFilter
+      />
 
       {/* Modal création */}
       {showCreate && (
@@ -279,8 +239,8 @@ export default function RapportBCListPage() {
                   type="button"
                   onClick={() => setShowBcPicker(true)}
                   style={{
-                    width: '100%', padding: '10px 14px', border: `1px solid ${newBcId ? '#2563eb' : '#d1d5db'}`,
-                    borderRadius: 7, background: newBcId ? '#eff6ff' : '#fafafa',
+                    width: '100%', padding: '10px 14px', border: `1px solid ${newBcId ? 'var(--color-primary)' : '#d1d5db'}`,
+                    borderRadius: 7, background: newBcId ? 'var(--color-accent-soft)' : '#fafafa',
                     cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   }}
                 >
@@ -344,63 +304,63 @@ export default function RapportBCListPage() {
       )}
 
       {/* Liste */}
-      {isLoading && (
-        <div style={{ textAlign: 'center', padding: 40, color: '#9ca3af' }}>Chargement…</div>
-      )}
-      {!isLoading && rapports.length === 0 && (
-        <div style={{ textAlign: 'center', padding: 48, color: '#9ca3af' }}>
-          {q || statutFilter ? 'Aucun rapport trouvé pour ces critères.' : "Aucun rapport créé pour l'instant."}
-        </div>
-      )}
+      {isLoading ? <p className="text-muted">Chargement…</p> : null}
+      {!isLoading && shown.length === 0 ? (
+        <section className="card">
+          <p className="text-muted" style={{ margin: 0 }}>
+            {q || statutFilter ? 'Aucun rapport trouvé pour ces critères.' : "Aucun rapport créé pour l'instant."}
+          </p>
+        </section>
+      ) : null}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {rapports.map((r: RapportBC) => (
-          <div
-            key={r.id}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              padding: '14px 18px', border: '1px solid #e5e7eb', borderRadius: 10,
-              background: '#fff', gap: 12,
-            }}
-          >
-            <button
-              onClick={() => navigate(`/rapport-bc/${r.id}`)}
-              style={{ flex: 1, textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-            >
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#111827' }}>{r.numero}</span>
-                {r.titre && <span style={{ fontSize: '0.88rem', color: '#374151' }}>{r.titre}</span>}
-              </div>
-              <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: 3, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                {r.bon_commande && <span>BC : {r.bon_commande.numero}</span>}
-                {r.created_by && <span>Par {r.created_by.name}</span>}
-                <span>{formatAppDate(r.created_at)}</span>
-                {r.taches_count != null && r.taches_count > 0 && <span>{r.taches_count} tâche{r.taches_count !== 1 ? 's' : ''}</span>}
-                {r.latest_version && <span>v{r.latest_version.version_number}</span>}
-              </div>
-            </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <StatutBadge statut={r.statut} />
-              <button
-                onClick={() => navigate(`/rapport-bc/${r.id}`)}
-                style={{ padding: '5px 12px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 6, color: '#2563eb', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}
-              >
-                Ouvrir
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (window.confirm(`Supprimer ${r.numero} ?`)) deleteMut.mutate(r.id)
-                }}
-                style={{ padding: '5px 10px', background: '#fee2e2', border: '1px solid #fca5a5', borderRadius: 6, color: '#dc2626', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}
-                title="Supprimer"
-              >
-                ✕
-              </button>
-            </div>
+      {shown.length > 0 ? (
+        <section className="card card--flush">
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Numéro</th>
+                  <th>Titre</th>
+                  <th>Statut</th>
+                  <th>BC</th>
+                  <th>Créé par</th>
+                  <th>Créé le</th>
+                  <th>Tâches</th>
+                  <th className="data-table__actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r: RapportBC) => (
+                  <tr key={r.id} className="table-row-link" onClick={() => navigate(`/rapport-bc/${r.id}`)}>
+                    <td className="data-table__code">
+                      {r.numero}
+                      {r.latest_version ? <span className="text-muted"> · v{r.latest_version.version_number}</span> : null}
+                    </td>
+                    <td>{r.titre ?? '—'}</td>
+                    <td><StatutBadge statut={r.statut} /></td>
+                    <td>{r.bon_commande?.numero ?? '—'}</td>
+                    <td>{r.created_by?.name ?? '—'}</td>
+                    <td>{formatAppDate(r.created_at)}</td>
+                    <td>{r.taches_count ?? 0}</td>
+                    <td className="data-table__actions" onClick={(e) => e.stopPropagation()}>
+                      <div className="crud-actions">
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate(`/rapport-bc/${r.id}`)}>Ouvrir</button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => { if (window.confirm(`Supprimer ${r.numero} ?`)) deleteMut.mutate(r.id) }}
+                        >
+                          Supprimer
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ))}
-      </div>
-    </div>
+        </section>
+      ) : null}
+    </ModuleEntityShell>
   )
 }

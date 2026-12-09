@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { bonsLivraisonApi, type BonLivraison } from '../../api/client'
 import { useAuth } from '../../contexts/AuthContext'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
+import ListTableToolbar from '../../components/ListTableToolbar'
 import StatusBadge, { bonLivraisonStatutBadgeProps } from '../../components/ds/StatusBadge'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import Toast, { type ToastVariant } from '../../components/Toast'
@@ -41,6 +42,13 @@ export default function PortalBonsLivraisonPage() {
     return order(a.statut) - order(b.statut) || new Date(b.date_livraison).getTime() - new Date(a.date_livraison).getTime()
   })
 
+  const [search, setSearch] = useState('')
+  const shownBls = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return sorted
+    return sorted.filter((r) => [r.numero, r.bonCommande?.numero].filter(Boolean).join(' ').toLowerCase().includes(q))
+  }, [sorted, search])
+
   return (
     <ModuleEntityShell
       breadcrumbs={[{ label: 'Portail', to: '/portal' }, { label: 'Bons de livraison' }]}
@@ -48,6 +56,8 @@ export default function PortalBonsLivraisonPage() {
       title="Mes bons de livraison"
       subtitle="Accusez réception des livraisons et consultez les rapports associés."
     >
+      <ListTableToolbar searchValue={search} onSearchChange={setSearch} searchPlaceholder="Numéro de BL, BC ou chantier…" />
+
       {isLoading && <p className="text-muted">Chargement…</p>}
       {isError && <p className="error">Impossible de charger les bons de livraison.</p>}
 
@@ -57,7 +67,7 @@ export default function PortalBonsLivraisonPage() {
         </div>
       )}
 
-      {!isLoading && sorted.length > 0 && (
+      {!isLoading && shownBls.length > 0 && (
         <div className="card card--flush">
           <div className="table-wrap">
             <table className="data-table data-table--compact">
@@ -72,7 +82,7 @@ export default function PortalBonsLivraisonPage() {
                 </tr>
               </thead>
               <tbody>
-                {sorted.map((bl) => {
+                {shownBls.map((bl) => {
                   const badge = bonLivraisonStatutBadgeProps(bl.statut)
                   return (
                     <tr key={bl.id}>

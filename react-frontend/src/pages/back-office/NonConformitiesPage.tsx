@@ -4,21 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { nonConformitiesApi } from '../../api/client'
 import { useAuth } from '../../contexts/AuthContext'
 import Modal from '../../components/Modal'
+import ListTableToolbar from '../../components/ListTableToolbar'
+import StatusBadge, { nonConformitySeverityBadgeProps, nonConformityStatutBadgeProps } from '../../components/ds/StatusBadge'
+import { formatAppDate } from '../../lib/appLocale'
 
-const SEVERITY_OPTS = [
-  { value: '', label: 'Toutes gravités' },
-  { value: 'minor', label: 'Mineure' },
-  { value: 'major', label: 'Majeure' },
-  { value: 'critical', label: 'Critique' },
-]
-
-const STATUS_OPTS = [
-  { value: '', label: 'Tous statuts' },
-  { value: 'open', label: 'Ouverte' },
-  { value: 'analyzing', label: 'Analyse' },
-  { value: 'action', label: 'Action' },
-  { value: 'closed', label: 'Clôturée' },
-]
+const SEVERITY_KEYS = ['minor', 'major', 'critical'] as const
+const STATUS_KEYS = ['open', 'analyzing', 'action', 'closed'] as const
 
 export default function NonConformitiesPage() {
   const { user } = useAuth()
@@ -26,6 +17,7 @@ export default function NonConformitiesPage() {
   const queryClient = useQueryClient()
   const [status, setStatus] = useState('')
   const [severity, setSeverity] = useState('')
+  const [search, setSearch] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState({
     description: '',
@@ -51,6 +43,12 @@ export default function NonConformitiesPage() {
     queryFn: () => nonConformitiesApi.stats(),
     enabled: isLab,
   })
+
+  const shownRows = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((r) => `${r.reference ?? ''} ${r.description ?? ''}`.toLowerCase().includes(q))
+  }, [rows, search])
 
   const createMutation = useMutation({
     mutationFn: () => {
@@ -99,63 +97,62 @@ export default function NonConformitiesPage() {
         </div>
       )}
 
-      <div className="design-card__toolbar" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-        <label className="design-card__muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          Statut
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="input">
-            {STATUS_OPTS.map((o) => (
-              <option key={o.value || 'all-s'} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="design-card__muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          Gravité
-          <select value={severity} onChange={(e) => setSeverity(e.target.value)} className="input">
-            {SEVERITY_OPTS.map((o) => (
-              <option key={o.value || 'all-sev'} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
-          Nouvelle non-conformité
+      <ListTableToolbar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Référence ou description…"
+        statusValue={status}
+        onStatusChange={setStatus}
+        statusOptions={STATUS_KEYS.map((k) => ({ value: k, label: nonConformityStatutBadgeProps(k).label }))}
+        extra={
+          <label className="list-table-toolbar__field">
+            <span className="filter-label">Gravité</span>
+            <select value={severity} onChange={(e) => setSeverity(e.target.value)}>
+              <option value="">Toutes</option>
+              {SEVERITY_KEYS.map((k) => <option key={k} value={k}>{nonConformitySeverityBadgeProps(k).label}</option>)}
+            </select>
+          </label>
+        }
+      />
+      <div className="crud-actions" style={{ marginBottom: 12 }}>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreateOpen(true)}>
+          + Nouvelle non-conformité
         </button>
       </div>
 
       {isLoading && <p className="design-card__muted">Chargement…</p>}
       {error && <p className="design-card__error">{(error as Error).message}</p>}
 
-      <table className="data-table" style={{ width: '100%' }}>
-        <thead>
-          <tr>
-            <th>Réf.</th>
-            <th>Date</th>
-            <th>Gravité</th>
-            <th>Statut</th>
-            <th>Description</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td>
-                <Link to={`/back-office/non-conformites/${r.id}`}>{r.reference}</Link>
-              </td>
-              <td>{r.detected_at ? new Date(r.detected_at).toLocaleString('fr-FR') : '—'}</td>
-              <td>{r.severity}</td>
-              <td>{r.status}</td>
-              <td style={{ maxWidth: 360, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {r.description}
-              </td>
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Réf.</th>
+              <th>Date</th>
+              <th>Gravité</th>
+              <th>Statut</th>
+              <th>Description</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {shownRows.map((r) => (
+              <tr key={r.id}>
+                <td className="data-table__code">
+                  <Link to={`/back-office/non-conformites/${r.id}`} className="link-inline">{r.reference}</Link>
+                </td>
+                <td>{r.detected_at ? formatAppDate(r.detected_at) : '—'}</td>
+                <td><StatusBadge size="sm" variant={nonConformitySeverityBadgeProps(r.severity).variant}>{nonConformitySeverityBadgeProps(r.severity).label}</StatusBadge></td>
+                <td><StatusBadge size="sm" variant={nonConformityStatutBadgeProps(r.status).variant}>{nonConformityStatutBadgeProps(r.status).label}</StatusBadge></td>
+                <td style={{ maxWidth: 360, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {r.description}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
-      {rows.length === 0 && !isLoading && <p className="design-card__muted">Aucune non-conformité.</p>}
+      {shownRows.length === 0 && !isLoading && <p className="design-card__muted">Aucune non-conformité.</p>}
 
       {createOpen && (
         <Modal onClose={() => setCreateOpen(false)} title="Nouvelle non-conformité (CAPA)">
@@ -173,9 +170,7 @@ export default function NonConformitiesPage() {
               value={form.severity}
               onChange={(e) => setForm((f) => ({ ...f, severity: e.target.value }))}
             >
-              <option value="minor">mineure</option>
-              <option value="major">majeure</option>
-              <option value="critical">critique</option>
+              {SEVERITY_KEYS.map((k) => <option key={k} value={k}>{nonConformitySeverityBadgeProps(k).label}</option>)}
             </select>
           </label>
           <label className="design-card__muted" style={{ display: 'block', marginBottom: 8 }}>
@@ -186,9 +181,7 @@ export default function NonConformitiesPage() {
               value={form.status}
               onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
             >
-              <option value="open">ouverte</option>
-              <option value="analyzing">analyse</option>
-              <option value="action">action</option>
+              {STATUS_KEYS.filter((k) => k !== 'closed').map((k) => <option key={k} value={k}>{nonConformityStatutBadgeProps(k).label}</option>)}
             </select>
           </label>
           <label className="design-card__muted" style={{ display: 'block', marginBottom: 8 }}>

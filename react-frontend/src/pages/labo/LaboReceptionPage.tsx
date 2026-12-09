@@ -15,6 +15,7 @@ import {
   type SampleStatusStats,
 } from '../../api/client'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
+import ListTableToolbar from '../../components/ListTableToolbar'
 import { STATUS_VARIANT_COLORS } from '../../lib/statusVariantColors'
 import Modal from '../../components/Modal'
 import StatusBadge, { SAMPLE_STATUT_KEYS, sampleStatutBadgeProps } from '../../components/ds/StatusBadge'
@@ -32,7 +33,7 @@ const STATUS_TABS: { key: string; label: string; color: string; bg: string }[] =
 })
 
 function statusTabInfo(key: string) {
-  return STATUS_TABS.find((t) => t.key === key) ?? { key, label: key, color: '#6b7280', bg: '#f3f4f6' }
+  return STATUS_TABS.find((t) => t.key === key) ?? { key, label: key, ...STATUS_VARIANT_COLORS.neutral }
 }
 
 const CHANGEABLE_STATUSES = ['imprime', 'stocke', 'perdu', 'archive']
@@ -210,10 +211,10 @@ export default function LaboReceptionPage() {
       {stats && (
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
           {[
-            { label: 'Produits en attente', value: stats.produits_en_attente, color: '#d97706', bg: '#fef3c7' },
-            { label: 'Essais attendus', value: stats.essais_attendus, color: '#3b82f6', bg: '#dbeafe' },
-            { label: 'Essais reçus', value: stats.essais_recus, color: '#10b981', bg: '#d1fae5' },
-            { label: 'En transit', value: stats.essais_en_transit, color: '#8b5cf6', bg: '#ede9fe' },
+            { label: 'Produits en attente', value: stats.produits_en_attente, ...STATUS_VARIANT_COLORS.warning },
+            { label: 'Essais attendus', value: stats.essais_attendus, ...STATUS_VARIANT_COLORS.info },
+            { label: 'Essais reçus', value: stats.essais_recus, ...STATUS_VARIANT_COLORS.success },
+            { label: 'En transit', value: stats.essais_en_transit, ...STATUS_VARIANT_COLORS.primary },
           ].map(({ label, value, color, bg }) => (
             <div key={label} style={{ flex: '1 1 140px', padding: '0.75rem 1rem', borderRadius: 8, background: bg }}>
               <div style={{ fontWeight: 700, color, fontSize: '1.4rem' }}>{value}</div>
@@ -223,36 +224,17 @@ export default function LaboReceptionPage() {
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-        <input
-          type="text"
-          placeholder="Rechercher BC, chantier, dossier, produit, technicien…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{ flex: '1 1 260px', maxWidth: 400 }}
-        />
-        <select
-          value={attenduFilter}
-          onChange={(e) => setAttenduFilter(e.target.value as AttenduFilter)}
-          style={{ flex: '1 1 180px', maxWidth: 220 }}
-        >
-          <option value="pending">En attente de réception</option>
-          <option value="all">Tous les produits</option>
-          <option value="complete">Réception complète</option>
-        </select>
-        {(search || attenduFilter !== 'pending') && (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              setSearch('')
-              setAttenduFilter('pending')
-            }}
-          >
-            Réinitialiser
-          </button>
-        )}
-      </div>
+      <ListTableToolbar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="BC, chantier, dossier, produit, technicien…"
+        statusValue={attenduFilter === 'all' ? '' : attenduFilter}
+        onStatusChange={(v) => setAttenduFilter((v || 'all') as AttenduFilter)}
+        statusOptions={[
+          { value: 'pending', label: 'En attente de réception' },
+          { value: 'complete', label: 'Réception complète' },
+        ]}
+      />
 
       <h2 className="card__title">Produits attendus</h2>
       {loadingAttendus && <p>Chargement…</p>}
@@ -409,53 +391,23 @@ export default function LaboReceptionPage() {
         </div>
       )}
 
-      {/* ── Onglets + recherche ── */}
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
-          {STATUS_TABS.map(({ key, label, color }) => (
-            <button
-              key={key}
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setSelectedTab(key)}
-              style={{
-                background: selectedTab === key ? color : undefined,
-                color: selectedTab === key ? '#fff' : undefined,
-                borderColor: selectedTab === key ? color : undefined,
-                fontWeight: selectedTab === key ? 700 : undefined,
-              }}
-            >
-              {label}
-              {sampleStats && (
-                <span style={{ marginLeft: 4, opacity: 0.85 }}>
-                  ({(sampleStats as Record<string, number>)[key] ?? 0})
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-        <input
-          type="text"
-          placeholder="Scan FOLD / transco / QR…"
-          value={foldSearch}
-          onChange={(e) => setFoldSearch(e.target.value)}
-          onPaste={(e) => {
-            const pasted = e.clipboardData.getData('text')
-            const parsed = parseSampleQrContent(pasted)
-            if (parsed && parsed !== pasted.trim()) {
-              e.preventDefault()
-              setFoldSearch(parsed)
-            }
-          }}
-          style={{ flex: '1 1 200px', maxWidth: 280 }}
-          className="btn-sm"
-        />
-        {foldSearch && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setFoldSearch('')}>
-            ✕
-          </button>
-        )}
-      </div>
+      {/* ── Recherche FOLD / transco (l'onglet de statut se choisit avec les cartes ci-dessus) ── */}
+      <ListTableToolbar
+        searchValue={foldSearch}
+        onSearchChange={(v) => {
+          // Scan d'un QR complet (JSON ou s2g:sample:…) : on garde seulement le code FOLD / transco.
+          const t = v.trim()
+          const parsed = t.startsWith('{') || /^s2g:sample:/i.test(t) ? parseSampleQrContent(t) : null
+          setFoldSearch(parsed ?? v)
+        }}
+        searchPlaceholder="Scan FOLD / transco / QR…"
+        statusValue={selectedTab}
+        onStatusChange={(v) => setSelectedTab(v || 'en_transit')}
+        statusOptions={STATUS_TABS.map(({ key, label }) => ({
+          value: key,
+          label: sampleStats ? `${label} (${(sampleStats as Record<string, number>)[key] ?? 0})` : label,
+        }))}
+      />
 
       {/* ── Tableau des échantillons de l'onglet sélectionné ── */}
       {loadingTabSamples && <p>Chargement…</p>}

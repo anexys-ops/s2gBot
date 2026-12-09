@@ -1,8 +1,10 @@
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ordresMissionApi, type OrdreMission } from '../../api/client'
 import { formatAppDate } from '../../lib/appLocale'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
+import ListTableToolbar from '../../components/ListTableToolbar'
 import StatusBadge, { ordreMissionStatutBadgeProps } from '../../components/ds/StatusBadge'
 
 
@@ -12,6 +14,13 @@ export default function PortalInterventionsPage() {
     queryFn: () => ordresMissionApi.list(),
     staleTime: 30_000,
   })
+
+  const [search, setSearch] = useState('')
+  const shownRows = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((r) => [r.numero, r.unique_number, r.dossier?.reference, r.site?.name].filter(Boolean).join(' ').toLowerCase().includes(q))
+  }, [rows, search])
 
   return (
     <ModuleEntityShell
@@ -23,6 +32,8 @@ export default function PortalInterventionsPage() {
       title="Interventions planifiées ou en cours"
       subtitle="Suivi des ordres de mission sur vos chantiers."
     >
+      <ListTableToolbar searchValue={search} onSearchChange={setSearch} searchPlaceholder="Numéro, dossier ou chantier…" />
+
       {isLoading && <p className="text-muted">Chargement…</p>}
       {isError && <p className="error">Impossible de charger les interventions.</p>}
 
@@ -33,8 +44,8 @@ export default function PortalInterventionsPage() {
       )}
 
       {!isLoading && rows.length > 0 && (
-        <div className="table-responsive card">
-          <table className="table table--compact">
+        <div className="card card--flush table-wrap">
+          <table className="data-table data-table--compact">
             <thead>
               <tr>
                 <th>N° OdM</th>
@@ -46,7 +57,7 @@ export default function PortalInterventionsPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((om: OrdreMission) => (
+              {shownRows.map((om: OrdreMission) => (
                 <tr key={om.id}>
                   <td><code>{om.numero ?? om.unique_number ?? `#${om.id}`}</code></td>
                   <td>

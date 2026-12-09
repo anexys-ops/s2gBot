@@ -1,8 +1,10 @@
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { labReportsApi } from '../../api/client'
 import { formatAppDate } from '../../lib/appLocale'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
+import ListTableToolbar from '../../components/ListTableToolbar'
 import StatusBadge, { labReportStatutBadgeProps } from '../../components/ds/StatusBadge'
 
 
@@ -15,6 +17,13 @@ export default function PortalRapportsPage() {
 
   const reports = paginator?.data ?? []
 
+  const [search, setSearch] = useState('')
+  const shownReports = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return reports
+    return reports.filter((r) => [r.number, r.title, r.dossier?.reference].filter(Boolean).join(' ').toLowerCase().includes(q))
+  }, [reports, search])
+
   return (
     <ModuleEntityShell
       breadcrumbs={[
@@ -25,6 +34,8 @@ export default function PortalRapportsPage() {
       title="Rapports d'essais livrés"
       subtitle="Rapports signés ou émis, prêts à consulter et télécharger."
     >
+      <ListTableToolbar searchValue={search} onSearchChange={setSearch} searchPlaceholder="Numéro, titre ou dossier…" />
+
       {isLoading && <p className="text-muted">Chargement…</p>}
       {isError && <p className="error">Impossible de charger les rapports.</p>}
 
@@ -35,8 +46,8 @@ export default function PortalRapportsPage() {
       )}
 
       {!isLoading && reports.length > 0 && (
-        <div className="table-responsive card">
-          <table className="table table--compact">
+        <div className="card card--flush table-wrap">
+          <table className="data-table data-table--compact">
             <thead>
               <tr>
                 <th>N° rapport</th>
@@ -48,7 +59,7 @@ export default function PortalRapportsPage() {
               </tr>
             </thead>
             <tbody>
-              {reports.map((r) => (
+              {shownReports.map((r) => (
                 <tr key={r.id}>
                   <td><code>{r.number}</code></td>
                   <td>{r.title}</td>

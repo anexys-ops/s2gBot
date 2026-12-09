@@ -322,3 +322,26 @@ export function stockMovementKindBadgeProps(
   return { variant: m.variant, children: m.label, label: m.label }
 }
 
+/** Non-conformité — statut : open | analyzing | action | closed */
+export function nonConformityStatutBadgeProps(statut: string): Pick<StatusBadgeProps, 'variant' | 'children'> & { label: string } {
+  const map: Record<string, { label: string; variant: StatusBadgeVariant }> = {
+    open: { label: 'Ouverte', variant: 'danger' },
+    analyzing: { label: 'En analyse', variant: 'warning' },
+    action: { label: 'Action en cours', variant: 'info' },
+    closed: { label: 'Clôturée', variant: 'success' },
+  }
+  const m = map[statut] ?? { label: statut, variant: 'neutral' as const }
+  return { variant: m.variant, children: m.label, label: m.label }
+}
+
+/** Non-conformité — gravité : minor | major | critical */
+export function nonConformitySeverityBadgeProps(severity: string): Pick<StatusBadgeProps, 'variant' | 'children'> & { label: string } {
+  const map: Record<string, { label: string; variant: StatusBadgeVariant }> = {
+    minor: { label: 'Mineure', variant: 'neutral' },
+    major: { label: 'Majeure', variant: 'warning' },
+    critical: { label: 'Critique', variant: 'danger' },
+  }
+  const m = map[severity] ?? { label: severity, variant: 'neutral' as const }
+  return { variant: m.variant, children: m.label, label: m.label }
+}
+

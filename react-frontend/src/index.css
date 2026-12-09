@@ -12988,3 +12988,8 @@ a.catalogue-tree__link-article:hover {
   padding: 0 0.35rem;
   font-weight: 600;
 }
+
+/* Fiche équipement — saisie d'étalonnage */
+.equipment-calibration-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.6rem 1rem; padding: 0.75rem 1rem 1rem; border-bottom: 1px solid #e2e8f0; }
+.equipment-calibration-form label { display: grid; gap: 0.25rem; font-size: 0.85rem; font-weight: 600; }
+.equipment-calibration-form__wide { grid-column: 1 / -1; }

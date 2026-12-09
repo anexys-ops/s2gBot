@@ -11,6 +11,7 @@ import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import StatusChangeModal from '../../components/StatusChangeModal'
 import TableRowActions from '../../components/TableRowActions'
 import { useAuth } from '../../contexts/AuthContext'
+import { canConfirmCommercialDocs } from '../../lib/rolePermissions'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { usePersistedColumnVisibility } from '../../hooks/usePersistedColumnVisibility'
 import { useListControls } from '../../hooks/useListControls'
@@ -393,7 +394,7 @@ export default function BonsLivraisonListPage() {
                       {visible.date !== false && <td>{formatAppDate(bl.date_livraison)}</td>}
                       {visible.status !== false && (
                         <td className="data-table__status">
-                          {isLab ? (
+                          {canConfirmCommercialDocs(user) ? (
                             <ClickableStatusBadge
                               variant={st.variant}
                               size="sm"

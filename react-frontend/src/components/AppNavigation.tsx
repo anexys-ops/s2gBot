@@ -200,6 +200,7 @@ export default function AppNavigation() {
         items: filterItems([
           { to: '/terrain/chantiers', label: 'Chantiers et carte GPS', module: 'terrain' },
           { to: '/terrain/mesures', label: 'Mesures terrain', module: 'terrain' },
+          { to: '/terrain/mesures-mobiles', label: 'Mesures mobiles', module: 'terrain' },
           { to: '/rapport-bc', label: 'Rapports de mission', module: 'rapport-bc' },
           { to: '/notes-de-frais', label: 'Notes de frais', module: 'terrain' },
         ]),

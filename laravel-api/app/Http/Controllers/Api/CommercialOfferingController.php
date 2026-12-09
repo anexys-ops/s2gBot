@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Support\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\CommercialOffering;
+use App\Models\StockMovement;
+use App\Services\StockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -120,8 +122,24 @@ class CommercialOfferingController extends Controller
             'equipment_id' => 'nullable|integer|exists:equipments,id',
         ]);
 
+        // Une correction du stock depuis la fiche est tracée comme un ajustement.
+        $previousStock = (float) $commercialOffering->stock_quantity;
+        $newStock = array_key_exists('stock_quantity', $validated) && $validated['stock_quantity'] !== null
+            ? round((float) $validated['stock_quantity'], 3) : null;
+        unset($validated['stock_quantity']);
+
         $commercialOffering->fill($validated);
         $commercialOffering->save();
+
+        if ($newStock !== null && abs($newStock - $previousStock) > 0.0005) {
+            $moved = app(StockService::class)->move(
+                $commercialOffering->id, StockMovement::KIND_AJUSTEMENT, $newStock - $previousStock,
+                $request->user()->id, 'Correction depuis la fiche produit',
+            );
+            if (! $moved) {
+                $commercialOffering->update(['stock_quantity' => $newStock]);
+            }
+        }
 
         return response()->json($commercialOffering->fresh()->load('equipment'));
     }
@@ -135,5 +153,51 @@ class CommercialOfferingController extends Controller
         $commercialOffering->delete();
 
         return response()->json(null, 204);
+    }
+
+    /** GET commercial-offerings/{id}/stock-movements — historique des mouvements de stock. */
+    public function stockMovements(Request $request, CommercialOffering $commercialOffering): JsonResponse
+    {
+        if (! $request->user()->canViewEquipment()) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        return response()->json(
+            StockMovement::query()->with(['user:id,name', 'bonLivraisonLigne:id,bon_livraison_id', 'bonLivraisonLigne.bonLivraison:id,numero'])
+                ->where('commercial_offering_id', $commercialOffering->id)
+                ->orderByDesc('id')->limit(200)->get()
+        );
+    }
+
+    /** POST commercial-offerings/{id}/stock-movements — entrée, sortie ou inventaire (admin). */
+    public function storeStockMovement(Request $request, CommercialOffering $commercialOffering, StockService $stock): JsonResponse
+    {
+        if (! $request->user()->isLabAdmin()) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $data = $request->validate([
+            'kind' => ['required', Rule::in([StockMovement::KIND_ENTREE, StockMovement::KIND_SORTIE, StockMovement::KIND_AJUSTEMENT])],
+            'quantity' => 'required|numeric|min:0|max:99999999',
+            'notes' => 'nullable|string|max:500',
+        ]);
+        if (! $commercialOffering->track_stock || $commercialOffering->kind !== CommercialOffering::KIND_PRODUCT) {
+            return response()->json(['message' => 'Ce produit n\'est pas suivi en stock.'], 422);
+        }
+        $qty = (float) $data['quantity'];
+        $delta = match ($data['kind']) {
+            StockMovement::KIND_ENTREE => $qty,
+            StockMovement::KIND_SORTIE => -$qty,
+            // Inventaire : la quantité saisie est le stock compté.
+            default => $qty - (float) $commercialOffering->stock_quantity,
+        };
+        if ($delta == 0.0 && $data['kind'] !== StockMovement::KIND_AJUSTEMENT) {
+            return response()->json(['message' => 'Quantité nulle.'], 422);
+        }
+        $movement = $stock->move($commercialOffering->id, $data['kind'], $delta, $request->user()->id, $data['notes'] ?? null);
+
+        return response()->json([
+            'movement' => $movement?->load('user:id,name'),
+            'offering' => $commercialOffering->fresh()->load('equipment'),
+        ], 201);
     }
 }

@@ -567,7 +567,8 @@ export default function BonLivraisonFichePage() {
                         key={opt.value}
                         type="button"
                         className={`entity-statut-panel__option${active ? ' entity-statut-panel__option--active' : ''}`}
-                        disabled={mutStatut.isPending || active}
+                        disabled={mutStatut.isPending || active || !canConfirmCommercialDocs(user)}
+                        title={canConfirmCommercialDocs(user) ? undefined : 'Changement de statut réservé à l’administrateur'}
                         aria-pressed={active}
                         onClick={() => mutStatut.mutate(opt.value)}
                       >

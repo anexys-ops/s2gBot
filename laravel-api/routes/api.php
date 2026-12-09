@@ -337,6 +337,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('invoices', InvoiceController::class);
     Route::apiResource('quotes', QuoteController::class);
     Route::post('quotes/{id}/send-email', [QuoteController::class, 'sendEmail'])->whereNumber('id');
+    Route::get('commercial-offerings/{commercialOffering}/stock-movements', [CommercialOfferingController::class, 'stockMovements']);
+    Route::post('commercial-offerings/{commercialOffering}/stock-movements', [CommercialOfferingController::class, 'storeStockMovement']);
     Route::apiResource('commercial-offerings', CommercialOfferingController::class);
     Route::get('pdf/templates', [PdfController::class, 'templates']);
     Route::get('pdf/preview-link', [PdfController::class, 'previewLink']);
@@ -430,6 +432,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('mission-tasks/labo', [MissionTaskController::class, 'laboBoard']);
         Route::get('mission-tasks/terrain/history', [MissionTaskController::class, 'terrainHistory']);
         Route::get('mission-tasks/terrain/measures', [MissionTaskController::class, 'terrainMeasuresBoard']);
+        Route::get('mobile-measure-submissions', [\App\Http\Controllers\Api\MobileMeasureSubmissionController::class, 'index']);
         Route::get('mission-tasks/terrain', [MissionTaskController::class, 'terrainBoard']);
         Route::get('mission-tasks', [MissionTaskController::class, 'index']);
         Route::post('mission-tasks/bulk-validate', [MissionTaskController::class, 'bulkValidate']);

@@ -144,6 +144,27 @@ class BonLivraisonController extends Controller
             'lignes.*.id' => 'required|integer|exists:bons_livraison_lignes,id',
             'lignes.*.quantite_livree' => 'required|numeric|min:0',
         ]);
+        // Changement de statut : mêmes règles que les actions dédiées (validation admin, contrôle des quantités, stock).
+        $statusChange = isset($data['statut']) && $data['statut'] !== $bonLivraison->statut ? $data['statut'] : null;
+        if ($statusChange !== null) {
+            if (! $request->user()->isLabAdmin()) {
+                return response()->json(['message' => 'Seul l\'administrateur peut changer le statut d\'un BL.'], 403);
+            }
+            if ($statusChange === BonLivraison::STATUT_BROUILLON
+                && \App\Models\StockMovement::query()->whereIn('bon_livraison_ligne_id', $bonLivraison->lignes()->pluck('id'))->exists()) {
+                return response()->json(['message' => 'Ce BL a déjà sorti du stock : il ne peut pas repasser en brouillon.'], 422);
+            }
+            if ($bonLivraison->statut === BonLivraison::STATUT_BROUILLON) {
+                $bonLivraison->load(['lignes.bonCommandeLigne']);
+                $validationError = $this->deliveryService->validateLigneQuantities(
+                    $bonLivraison,
+                    $bonLivraison->lignes->map(fn (BonLivraisonLigne $l) => ['id' => $l->id, 'quantite_livree' => $l->quantite_livree])->all(),
+                );
+                if ($validationError !== null) {
+                    return response()->json(['message' => $validationError], 422);
+                }
+            }
+        }
         $scalarFields = ['notes', 'date_livraison', 'contact_id', 'statut', 'lab_centre_group_id'];
         if (count(array_intersect_key($data, array_flip($scalarFields))) > 0) {
             $u = array_intersect_key($data, array_flip($scalarFields));
@@ -152,6 +173,9 @@ class BonLivraisonController extends Controller
             }
         }
         $bonLivraison->refresh();
+        if ($statusChange !== null && $statusChange !== BonLivraison::STATUT_BROUILLON) {
+            app(\App\Services\StockService::class)->applyDelivery($bonLivraison, $request->user()->id);
+        }
         ClientContactDocument::assertBelongsToClient($bonLivraison->contact_id, (int) $bonLivraison->client_id);
         if (! empty($data['lignes'])) {
             if ($bonLivraison->statut !== BonLivraison::STATUT_BROUILLON) {
@@ -218,6 +242,8 @@ class BonLivraisonController extends Controller
             return response()->json(['message' => $validationError], 422);
         }
         $bonLivraison->update(['statut' => BonLivraison::STATUT_LIVRE]);
+        // Sortie de stock des produits suivis livrés par ce BL.
+        app(\App\Services\StockService::class)->applyDelivery($bonLivraison, $request->user()->id);
 
         return response()->json($this->deliveryService->formatBonLivraison($bonLivraison->fresh(), ['lignes', 'clientContact', 'bonCommande.quote']));
     }

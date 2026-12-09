@@ -50,6 +50,7 @@ const CrmDocuments = lazy(() => import('./pages/CrmDocuments'))
 const TerrainHub = lazy(() => import('./pages/hub/TerrainHub'))
 const LaboHub = lazy(() => import('./pages/hub/LaboHub'))
 const TerrainMesuresPage = lazy(() => import('./pages/terrain/TerrainMesuresPage'))
+const MobileMeasuresPage = lazy(() => import('./pages/terrain/MobileMeasuresPage'))
 const TerrainChantiersCartePage = lazy(() => import('./pages/TerrainChantiersCartePage'))
 const LaboEssaisPage = lazy(() => import('./pages/LaboEssaisPage'))
 const LaboTasksPage = lazy(() => import('./pages/labo/LaboTasksPage'))
@@ -309,6 +310,7 @@ function AppRoutes() {
         <Route path="terrain" element={<TerrainHub />} />
         <Route path="terrain/carte" element={<Navigate to="/terrain/chantiers" replace />} />
         <Route path="terrain/mesures" element={<TerrainMesuresPage />} />
+        <Route path="terrain/mesures-mobiles" element={<MobileMeasuresPage />} />
         <Route path="terrain/chantiers" element={<TerrainChantiersCartePage />} />
         <Route path="terrain/planning" element={<PlanningTechniciensPage />} />
         <Route path="materiel" element={<MaterielModuleLayout />}>

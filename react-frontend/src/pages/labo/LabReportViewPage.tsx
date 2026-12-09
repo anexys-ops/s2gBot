@@ -2,6 +2,7 @@ import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { labReportsApi } from '../../api/client'
 import LabReportView from '../../components/labo/rapports/LabReportView'
+import LabReportWorkflow from '../../components/labo/rapports/LabReportWorkflow'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 
 export default function LabReportViewPage() {
@@ -71,6 +72,7 @@ export default function LabReportViewPage() {
         </Link>
       }
     >
+      <LabReportWorkflow report={report} />
       <LabReportView report={report} />
     </ModuleEntityShell>
   )

@@ -110,6 +110,8 @@ class LabReportController extends Controller
             'validator:id,name,email',
             'agency',
             'dossier:id,reference,titre',
+            'bc:id,numero',
+            'client:id,name',
         ])->findOrFail($id);
 
         if (! ClientPortalAccess::userMayAccessLabReport($request->user(), $report)) {
@@ -126,6 +128,7 @@ class LabReportController extends Controller
         }
 
         $report = LabReport::findOrFail($id);
+        $this->assertEditable($report);
 
         $validated = $request->validate([
             'title'          => 'sometimes|string|max:255',
@@ -185,6 +188,14 @@ class LabReportController extends Controller
             ], 422);
         }
 
+        // Soumettre : tout le personnel labo ; valider, renvoyer, signer, émettre : responsable / admin.
+        if ($newStatus !== 'en_validation' && ! $request->user()->canValidateStatus()) {
+            return response()->json(['message' => 'Seuls le responsable et l\'administrateur peuvent valider, renvoyer, signer ou émettre un rapport.'], 403);
+        }
+        if ($newStatus === 'en_validation' && ! $report->sections()->exists()) {
+            return response()->json(['message' => 'Ajoutez au moins un essai au rapport avant de le soumettre.'], 422);
+        }
+
         $update = ['status' => $newStatus];
 
         if ($newStatus === 'signe') {
@@ -215,6 +226,16 @@ class LabReportController extends Controller
         return response()->json($report->fresh());
     }
 
+    /** Un rapport n'est modifiable qu'en brouillon ou en validation (avant validation). */
+    private function assertEditable(LabReport $report): void
+    {
+        abort_unless(
+            in_array($report->status, ['brouillon', 'en_validation'], true),
+            422,
+            'Rapport validé : il n\'est plus modifiable.',
+        );
+    }
+
     public function addSection(Request $request, int $id): JsonResponse
     {
         if (ClientPortalAccess::isPortalUser($request->user())) {
@@ -222,6 +243,7 @@ class LabReportController extends Controller
         }
 
         $report = LabReport::findOrFail($id);
+        $this->assertEditable($report);
 
         $validated = $request->validate([
             'essai_article_id' => 'nullable|exists:ref_articles,id',
@@ -251,10 +273,18 @@ class LabReportController extends Controller
 
     public function updateSection(Request $request, int $id, int $sectionId): JsonResponse
     {
+        if (ClientPortalAccess::isPortalUser($request->user())) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
         $report  = LabReport::findOrFail($id);
+        $this->assertEditable($report);
         $section = LabReportSection::where('report_id', $report->id)->findOrFail($sectionId);
 
         $validated = $request->validate([
+            'essai_article_id' => 'nullable|exists:ref_articles,id',
+            'sample_id'     => 'nullable|exists:samples,id',
+            'technician_id' => 'nullable|exists:users,id',
+            'equipment_id'  => 'nullable|exists:equipments,id',
             'performed_at'  => 'nullable|date',
             'temperature_c' => 'nullable|numeric',
             'humidity_pct'  => 'nullable|numeric|between:0,100',
@@ -266,12 +296,16 @@ class LabReportController extends Controller
 
         $section->update($validated);
 
-        return response()->json($section->load(['essaiArticle', 'sample']));
+        return response()->json($section->load(['essaiArticle', 'sample', 'technician:id,name,email']));
     }
 
-    public function removeSection(int $id, int $sectionId): JsonResponse
+    public function removeSection(Request $request, int $id, int $sectionId): JsonResponse
     {
+        if (ClientPortalAccess::isPortalUser($request->user())) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
         $report  = LabReport::findOrFail($id);
+        $this->assertEditable($report);
         $section = LabReportSection::where('report_id', $report->id)->findOrFail($sectionId);
 
         $section->delete();

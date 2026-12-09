@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { canViewEquipment } from '../../lib/rolePermissions'
+import StockMovementsModal from '../../components/materiel/StockMovementsModal'
 import { Link, Navigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import {
@@ -97,6 +98,7 @@ export default function MaterielStocksPage() {
   const [modal, setModal] = useState<'create' | 'edit' | null>(null)
   const [editing, setEditing] = useState<CommercialOffering | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<CommercialOffering | null>(null)
+  const [movementsTarget, setMovementsTarget] = useState<CommercialOffering | null>(null)
   const [form, setForm] = useState(emptyConsumableForm())
 
   const { data, isLoading, error } = useQuery({
@@ -370,7 +372,7 @@ export default function MaterielStocksPage() {
                     <th>TVA</th>
                     <th>Matériel lié</th>
                     <th>Statut</th>
-                    {isLab ? <th className="materiel-stocks-table__actions">Actions</th> : null}
+                    {canView ? <th className="materiel-stocks-table__actions">Actions</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -422,14 +424,21 @@ export default function MaterielStocksPage() {
                             {row.active ? 'Actif' : 'Inactif'}
                           </StatusBadge>
                         </td>
-                        {isLab ? (
+                        {canView ? (
                           <td className="data-table__actions" onClick={(e) => e.stopPropagation()}>
-                            {isAdmin ? (
-                              <TableRowActions
-                                onDelete={() => setDeleteTarget(row)}
-                                deleteLabel={`Supprimer ${row.name}`}
-                              />
-                            ) : null}
+                            <div className="crud-actions">
+                              {row.track_stock ? (
+                                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setMovementsTarget(row)}>
+                                  Mouvements
+                                </button>
+                              ) : null}
+                              {isAdmin ? (
+                                <TableRowActions
+                                  onDelete={() => setDeleteTarget(row)}
+                                  deleteLabel={`Supprimer ${row.name}`}
+                                />
+                              ) : null}
+                            </div>
                           </td>
                         ) : null}
                       </tr>
@@ -447,7 +456,7 @@ export default function MaterielStocksPage() {
                     { id: 'tva', kind: 'text' },
                     { id: 'equipment', kind: 'text' },
                     { id: 'status', kind: 'text' },
-                    ...(isLab ? [{ id: 'actions', kind: 'text' as const }] : []),
+                    ...(canView ? [{ id: 'actions', kind: 'text' as const }] : []),
                   ]}
                   visible={{
                     code: true,
@@ -635,6 +644,9 @@ export default function MaterielStocksPage() {
             </button>
           </div>
         </Modal>
+      ) : null}
+      {movementsTarget ? (
+        <StockMovementsModal offering={movementsTarget} isAdmin={isAdmin} onClose={() => setMovementsTarget(null)} />
       ) : null}
     </ModuleEntityShell>
   )

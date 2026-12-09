@@ -112,6 +112,7 @@ class CommercialDocumentWorkflowService
                 BonCommandeLigne::query()->create([
                     'bon_commande_id' => $bc->id,
                     'ref_article_id' => $line->ref_article_id,
+                    'commercial_offering_id' => $line->commercial_offering_id,
                     'libelle' => $line->description,
                     'ordre' => $ordre++,
                     'quantite' => $qty,
@@ -240,6 +241,7 @@ class CommercialDocumentWorkflowService
             $ligne = BonCommandeLigne::query()->create([
                 'bon_commande_id' => $bc->id,
                 'ref_article_id' => $ref,
+                'commercial_offering_id' => $ql->commercial_offering_id,
                 'libelle' => $ql->description,
                 'ordre' => ((int) $bc->lignes->max('ordre')) + 1,
                 'quantite' => $qty,

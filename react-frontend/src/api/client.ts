@@ -2776,6 +2776,18 @@ export interface CommercialOffering {
   equipment?: Pick<EquipmentRow, 'id' | 'name' | 'code' | 'numero_inventaire' | 'serial_number'> | null
 }
 
+/** Mouvement de stock d'un produit suivi (sortie BL, entrée, sortie, inventaire). */
+export type StockMovementRow = {
+  id: number
+  kind: 'sortie_bl' | 'entree' | 'sortie' | 'ajustement'
+  quantity: string | number
+  stock_after: string | number
+  notes: string | null
+  created_at: string
+  user?: { id: number; name: string } | null
+  bon_livraison_ligne?: { id: number; bon_livraison_id: number; bon_livraison?: { id: number; numero: string } | null } | null
+}
+
 export const commercialOfferingsApi = {
   list: (params?: {
     search?: string
@@ -2797,6 +2809,12 @@ export const commercialOfferingsApi = {
     return api<LaravelPaginator<CommercialOffering>>(`/commercial-offerings${s ? `?${s}` : ''}`)
   },
   get: (id: number) => api<CommercialOffering>(`/commercial-offerings/${id}`),
+  stockMovements: (id: number) => api<StockMovementRow[]>(`/commercial-offerings/${id}/stock-movements`),
+  addStockMovement: (id: number, body: { kind: 'entree' | 'sortie' | 'ajustement'; quantity: number; notes?: string | null }) =>
+    api<{ movement: StockMovementRow | null; offering: CommercialOffering }>(`/commercial-offerings/${id}/stock-movements`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   create: (body: Partial<CommercialOffering> & { name: string; kind: 'product' | 'service' }) =>
     api<CommercialOffering>('/commercial-offerings', { method: 'POST', body: JSON.stringify(body) }),
   update: (id: number, body: Partial<CommercialOffering>) =>
@@ -4477,6 +4495,8 @@ export type LabReport = {
   technician?: { id: number; name: string }
   validator?: { id: number; name: string }
   dossier?: { id: number; reference: string; titre?: string | null }
+  bc?: { id: number; numero: string } | null
+  client?: { id: number; name: string } | null
   created_at: string
 }
 
@@ -4500,6 +4520,7 @@ export const labReportsApi = {
     api<LabReportSection>(`/lab-reports/${id}/sections/${sid}`, { method: 'PUT', body: JSON.stringify(body) }),
   removeSection: (id: number, sid: number) =>
     api<void>(`/lab-reports/${id}/sections/${sid}`, { method: 'DELETE' }),
+  delete: (id: number) => api<void>(`/lab-reports/${id}`, { method: 'DELETE' }),
 }
 
 // ─── Agences (internes BDC) ──────────────────────────────────────────────────
@@ -4636,4 +4657,31 @@ export const rapportBCApi = {
   addSuivi: (id: number, message: string) => api<RapportBCSuivi>(`/rapport-bc/${id}/suivis`, { method: 'POST', body: JSON.stringify({ message }) }),
   requestValidation: (id: number, body: { validator_id?: number; message?: string }) =>
     api<RapportBC>(`/rapport-bc/${id}/request-validation`, { method: 'POST', body: JSON.stringify(body) }),
+}
+
+/** Mesure saisie sur l'application mobile (formulaire de mesure d'une commande ou d'un chantier). */
+export type MobileMeasureSubmissionRow = {
+  id: number
+  dossier_kind: 'order' | 'site'
+  dossier_id: number
+  dossier_label: string
+  form_template_id: number
+  form_name: string
+  submitted_at: string | null
+  user: { id: number; name: string } | null
+  values: Array<{ key: string; label: string; unit: string | null; value: unknown }>
+  photos_count: number
+}
+
+export const mobileMeasureSubmissionsApi = {
+  list: (params: { kind?: string; from?: string; to?: string; page?: number; per_page?: number } = {}) => {
+    const q = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '' && v !== null) q.set(k, String(v))
+    })
+    const s = q.toString()
+    return api<{ data: MobileMeasureSubmissionRow[]; current_page: number; last_page: number; total: number }>(
+      `/mobile-measure-submissions${s ? `?${s}` : ''}`,
+    )
+  },
 }

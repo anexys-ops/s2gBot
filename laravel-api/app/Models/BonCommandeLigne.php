@@ -16,6 +16,7 @@ class BonCommandeLigne extends Model
     protected $fillable = [
         'bon_commande_id',
         'ref_article_id',
+        'commercial_offering_id',
         'libelle',
         'ordre',
         'quantite',

@@ -12,13 +12,14 @@ import {
 import { useAuth } from '../../contexts/AuthContext'
 import StatusBadge, { equipementStatutBadgeProps } from '../../components/ds/StatusBadge'
 import EquipmentSuiviTab from '../../components/materiel/EquipmentSuiviTab'
+import EquipmentCalibrationsTab from '../../components/materiel/EquipmentCalibrationsTab'
 import { affectationEndDate, todayDateInput } from '../../components/materiel/equipmentSuiviUtils'
 import ExtrafieldsForm from '../../components/module/ExtrafieldsForm'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import { MATERIEL_HOME, MATERIEL_MODULE_TABS } from '../materiel/materielModuleTabs'
 import { formatAppDate } from '../../lib/appLocale'
 
-type TabId = 'overview' | 'suivi' | 'extrafields'
+type TabId = 'overview' | 'suivi' | 'etalonnages' | 'extrafields'
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Actif',
@@ -354,6 +355,7 @@ export default function EquipmentDetailPage() {
             id: 'suivi' as const,
             label: `Suivi & planning (${planCount + affectCount})`,
           },
+          { id: 'etalonnages' as const, label: `Étalonnages (${eq.calibrations?.length ?? 0})` },
           ...(isAdmin ? [{ id: 'extrafields' as const, label: 'Champs personnalisés' }] : []),
         ].map((t) => (
           <button
@@ -372,6 +374,7 @@ export default function EquipmentDetailPage() {
       {tab === 'suivi' && (
         <EquipmentSuiviTab equipment={eq} equipmentId={equipmentId} isAdmin={isAdmin} />
       )}
+      {tab === 'etalonnages' && <EquipmentCalibrationsTab equipmentId={equipmentId} isAdmin={isAdmin} />}
       {tab === 'extrafields' && isAdmin && (
         <ExtrafieldsForm entityType="equipment" entityId={eq.id} canEdit title="Champs personnalisés matériel" />
       )}

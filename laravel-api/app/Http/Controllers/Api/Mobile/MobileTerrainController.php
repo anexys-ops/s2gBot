@@ -361,7 +361,8 @@ class MobileTerrainController extends Controller
     public function storeExpenseLine(Request $request, ExpenseReport $expenseReport, ExpenseReportService $service): JsonResponse
     {
         abort_unless($expenseReport->user_id === $request->user()->id, 403);
-        abort_unless($expenseReport->statut === ExpenseReport::STATUT_BROUILLON, 422);
+        // Brouillon, ou note rejetée que le technicien corrige avant de la soumettre à nouveau.
+        abort_unless(in_array($expenseReport->statut, [ExpenseReport::STATUT_BROUILLON, ExpenseReport::STATUT_REJETE], true), 422, 'Note de frais déjà soumise.');
         $data = $request->validate([
             'category' => ['required', Rule::in(ExpenseLine::CATEGORIES)],
             'amount' => 'nullable|numeric|min:0',
@@ -394,7 +395,8 @@ class MobileTerrainController extends Controller
     public function submitExpense(Request $request, ExpenseReport $expenseReport): JsonResponse
     {
         abort_unless($expenseReport->user_id === $request->user()->id, 403);
-        abort_unless($expenseReport->statut === ExpenseReport::STATUT_BROUILLON, 422);
+        // Brouillon, ou note rejetée que le technicien corrige avant de la soumettre à nouveau.
+        abort_unless(in_array($expenseReport->statut, [ExpenseReport::STATUT_BROUILLON, ExpenseReport::STATUT_REJETE], true), 422, 'Note de frais déjà soumise.');
         abort_unless($expenseReport->lines()->exists(), 422, 'Ajoutez au moins une ligne avant de soumettre la note.');
         $expenseReport->update(['statut' => ExpenseReport::STATUT_SOUMIS]);
 
@@ -404,7 +406,8 @@ class MobileTerrainController extends Controller
     public function uploadExpenseLinePhoto(Request $request, ExpenseReport $expenseReport, ExpenseLine $line): JsonResponse
     {
         $this->assertOwnExpenseLine($request, $expenseReport, $line);
-        abort_unless($expenseReport->statut === ExpenseReport::STATUT_BROUILLON, 422);
+        // Brouillon, ou note rejetée que le technicien corrige avant de la soumettre à nouveau.
+        abort_unless(in_array($expenseReport->statut, [ExpenseReport::STATUT_BROUILLON, ExpenseReport::STATUT_REJETE], true), 422, 'Note de frais déjà soumise.');
         $data = $request->validate([
             'photo' => 'required|file|mimes:jpg,jpeg,png,webp|max:10240',
         ]);

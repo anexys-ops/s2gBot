@@ -421,7 +421,7 @@ export default function AppNavigation() {
             <NavLink
               to="/aide"
               className={({ isActive }) => `nav-aide-link${isActive ? ' nav-aide-link--active' : ''}`}
-              title="Aide API (OpenAPI)"
+              title="Guide des procédures"
               onClick={closeAll}
             >
               Aide

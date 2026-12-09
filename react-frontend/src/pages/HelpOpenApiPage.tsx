@@ -59,7 +59,7 @@ export default function HelpOpenApiPage() {
 
   return (
     <div>
-      <PageBackNav back={{ to: '/', label: 'Tableau de bord' }} />
+      <PageBackNav back={{ to: '/aide', label: 'Guide des procédures' }} />
       <div className="card" style={{ marginBottom: '1rem', maxWidth: '62rem' }}>
         <h1 style={{ marginTop: 0 }}>Aide — API OpenAPI</h1>
         <p style={{ color: 'var(--color-muted)', lineHeight: 1.55, marginBottom: 0 }}>

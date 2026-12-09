@@ -59,6 +59,7 @@ const ExpenseReportsPage = lazy(() => import('./pages/terrain/ExpenseReportsPage
 const PlanningGlobalPage = lazy(() => import('./pages/planning/PlanningGlobalPage'))
 const ReportsLayout = lazy(() => import('./pages/reports/ReportsLayout'))
 const HelpOpenApiPage = lazy(() => import('./pages/HelpOpenApiPage'))
+const HelpCenterPage = lazy(() => import('./pages/HelpCenterPage'))
 const ClientLayout = lazy(() => import('./pages/clients/ClientLayout'))
 const LegacyClientCommercialRedirect = lazy(() =>
   import('./pages/clients/ClientLayout').then((m) => ({ default: m.LegacyClientCommercialRedirect })))
@@ -335,7 +336,8 @@ function AppRoutes() {
         <Route path="notes-de-frais" element={<ExpenseReportsPage />} />
         <Route path="notes-de-frais/:id" element={<ExpenseReportsPage />} />
         <Route path="planning" element={<PlanningGlobalPage />} />
-        <Route path="aide" element={<HelpOpenApiPage />} />
+        <Route path="aide" element={<HelpCenterPage />} />
+        <Route path="aide/api" element={<HelpOpenApiPage />} />
         <Route path="orders" element={<Orders />} />
         <Route path="orders/new" element={<OrderNew />} />
         <Route path="orders/:id" element={<OrderDetail />} />

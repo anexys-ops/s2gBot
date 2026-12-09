@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { canViewEquipment } from '../../lib/rolePermissions'
 import { Link, Navigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import {
@@ -84,6 +85,7 @@ export default function MaterielStocksPage() {
   const { user } = useAuth()
   const isLab = user?.role === 'lab_admin' || user?.role === 'lab_technician'
   const isAdmin = user?.role === 'lab_admin'
+  const canView = canViewEquipment(user)
   const queryClient = useQueryClient()
 
   const [search, setSearch] = useState('')
@@ -108,7 +110,7 @@ export default function MaterielStocksPage() {
         ...listControls.params,
         page,
       }),
-    enabled: isLab,
+    enabled: canView,
     placeholderData: keepPreviousData,
   })
 
@@ -215,7 +217,7 @@ export default function MaterielStocksPage() {
     setPage(1)
   }
 
-  if (!isLab) {
+  if (!canView) {
     return <Navigate to="/" replace />
   }
 

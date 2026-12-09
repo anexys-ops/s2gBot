@@ -261,7 +261,7 @@ export default function AppNavigation() {
     ]
 
     return allGroups.filter((group) => {
-      // Matériel : API réservée aux rôles labo (EquipmentController::index).
+      // Matériel : consultation réservée aux rôles labo et au responsable (User::canViewEquipment).
       if (group.id === 'materiel' && !canViewEquipment(user)) return false
       if (group.id === 'essais') return canAccessStaffModule(user, 'catalogue') || canAccessStaffModule(user, 'laboratoire')
       if (group.id === 'commercial' && !canCommercial && !canDossiers) return false

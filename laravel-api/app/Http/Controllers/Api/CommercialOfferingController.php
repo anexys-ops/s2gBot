@@ -14,7 +14,7 @@ class CommercialOfferingController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (! $user->isLab()) {
+        if (! $user->canViewEquipment()) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
@@ -92,7 +92,7 @@ class CommercialOfferingController extends Controller
 
     public function show(Request $request, CommercialOffering $commercialOffering): JsonResponse
     {
-        if (! $request->user()->isLab()) {
+        if (! $request->user()->canViewEquipment()) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 

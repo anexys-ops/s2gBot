@@ -13,7 +13,7 @@ class CalibrationController extends Controller
 {
     public function index(Request $request, Equipment $equipment): JsonResponse
     {
-        if (! $request->user()->isLab()) {
+        if (! $request->user()->canViewEquipment()) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
@@ -44,7 +44,7 @@ class CalibrationController extends Controller
 
     public function show(Request $request, Equipment $equipment, Calibration $calibration): JsonResponse
     {
-        if (! $request->user()->isLab()) {
+        if (! $request->user()->canViewEquipment()) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
         if ((int) $calibration->equipment_id !== (int) $equipment->id) {

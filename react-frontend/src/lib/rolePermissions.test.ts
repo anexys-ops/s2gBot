@@ -14,8 +14,9 @@ describe('rolePermissions (alignés sur l’API)', () => {
     expect(canConfirmCommercialDocs(as('responsable'))).toBe(false)
     expect(canEditCatalogueArticle(as('lab_technician'))).toBe(false)
   })
-  it('matériel : rôles labo', () => {
+  it('matériel en lecture : rôles labo et responsable', () => {
     expect(canViewEquipment(as('lab_technician'))).toBe(true)
-    expect(canViewEquipment(as('responsable'))).toBe(false)
+    expect(canViewEquipment(as('responsable'))).toBe(true)
+    expect(canViewEquipment(as('commercial'))).toBe(false)
   })
 })

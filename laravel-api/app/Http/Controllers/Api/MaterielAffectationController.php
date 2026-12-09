@@ -14,7 +14,7 @@ class MaterielAffectationController extends Controller
 {
     public function indexAll(Request $request): JsonResponse
     {
-        if (! $request->user()->isLab()) {
+        if (! $request->user()->canViewEquipment()) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
@@ -47,7 +47,7 @@ class MaterielAffectationController extends Controller
 
     public function index(Request $request, Equipment $equipment): JsonResponse
     {
-        if (! $request->user()->isLab()) {
+        if (! $request->user()->canViewEquipment()) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 

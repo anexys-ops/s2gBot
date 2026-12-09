@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { canViewEquipment } from '../../lib/rolePermissions'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -261,7 +262,8 @@ export default function EquipmentDetailPage() {
   const { id } = useParams<{ id: string }>()
   const equipmentId = Number(id)
   const { user } = useAuth()
-  const isLab = user?.role === 'lab_admin' || user?.role === 'lab_technician'
+  // Consultation : rôles labo et responsable ; modification : admin seul.
+  const isLab = canViewEquipment(user)
   const isAdmin = user?.role === 'lab_admin'
   const [tab, setTab] = useState<TabId>('overview')
 

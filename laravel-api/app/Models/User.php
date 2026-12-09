@@ -182,6 +182,12 @@ class User extends Authenticatable
             || ($this->isInternal() && $this->hasCapability(PermissionCatalog::ORDERS_WRITE));
     }
 
+    /** Consultation du matériel (équipements, planning, étalonnages, maintenance) : rôles labo et responsable. */
+    public function canViewEquipment(): bool
+    {
+        return $this->isLab() || $this->role === self::ROLE_RESPONSABLE;
+    }
+
     public function isLab(): bool
     {
         return in_array($this->role, [self::ROLE_LAB_ADMIN, self::ROLE_LAB_TECHNICIAN], true);

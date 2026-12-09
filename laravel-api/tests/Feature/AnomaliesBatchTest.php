@@ -27,4 +27,15 @@ class AnomaliesBatchTest extends TestCase
         $this->actingAs($admin)->putJson("/api/expense-reports/{$report->id}", ['statut' => 'rembourse'])->assertOk();
         $this->actingAs($admin)->putJson("/api/expense-reports/{$report->id}", ['statut' => 'brouillon'])->assertStatus(422);
     }
+
+    public function test_responsable_can_read_equipment_but_not_edit(): void
+    {
+        $resp = User::factory()->create(['role' => User::ROLE_RESPONSABLE]);
+        $commercial = User::factory()->create(['role' => User::ROLE_COMMERCIAL]);
+
+        $this->actingAs($resp)->getJson('/api/equipments')->assertOk();
+        $this->actingAs($resp)->getJson('/api/materiel/affectations')->assertOk();
+        $this->actingAs($resp)->postJson('/api/equipments', ['name' => 'Presse', 'code' => 'PR-1'])->assertForbidden();
+        $this->actingAs($commercial)->getJson('/api/equipments')->assertForbidden();
+    }
 }

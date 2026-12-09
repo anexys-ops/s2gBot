@@ -15,7 +15,7 @@ class EquipmentMaintenancePlanController extends Controller
 {
     public function dueInRange(Request $request): JsonResponse
     {
-        if (! $request->user()->isLab()) {
+        if (! $request->user()->canViewEquipment()) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
@@ -55,7 +55,7 @@ class EquipmentMaintenancePlanController extends Controller
 
     public function index(Request $request, Equipment $equipment): JsonResponse
     {
-        if (! $request->user()->isLab()) {
+        if (! $request->user()->canViewEquipment()) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { canViewEquipment } from '../../lib/rolePermissions'
 import { Link, Navigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { equipmentsApi, type EquipmentRow } from '../../api/client'
@@ -52,7 +53,8 @@ function matchesSearch(eq: EquipmentRow, term: string): boolean {
 
 export default function EquipmentsPage() {
   const { user } = useAuth()
-  const isLab = user?.role === 'lab_admin' || user?.role === 'lab_technician'
+  // Consultation : rôles labo et responsable ; modification : admin seul.
+  const isLab = canViewEquipment(user)
   const isAdmin = user?.role === 'lab_admin'
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')

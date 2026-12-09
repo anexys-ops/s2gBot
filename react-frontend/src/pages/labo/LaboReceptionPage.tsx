@@ -42,6 +42,8 @@ function statusTabInfo(key: string) {
 }
 
 const CHANGEABLE_STATUSES = ['imprime', 'stocke', 'perdu', 'archive']
+/** Cibles acceptées par POST samples/{id}/change-status (SampleReceptionController::changeStatus). */
+const STATUS_CHANGE_TARGETS = ['imprime', 'en_essai', 'termine', 'stocke', 'perdu', 'archive']
 
 function formatQty(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1)
@@ -880,7 +882,9 @@ function ChangeStatusModal({
   onConfirm: (status: string, notes?: string) => void
   isPending: boolean
 }) {
-  const [newStatus, setNewStatus] = useState(CHANGEABLE_STATUSES[0] ?? '')
+  const [newStatus, setNewStatus] = useState(
+    STATUS_CHANGE_TARGETS.find((key) => key !== sample.status && STATUS_TABS.some((t) => t.key === key)) ?? '',
+  )
   const [notes, setNotes] = useState('')
 
   return (
@@ -888,7 +892,8 @@ function ChangeStatusModal({
       <div style={{ marginBottom: '0.75rem' }}>
         <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Nouveau statut</label>
         <select value={newStatus} onChange={(e) => setNewStatus(e.target.value)} style={{ width: '100%' }}>
-          {STATUS_TABS.filter((t) => t.key !== 'en_transit' && t.key !== 'receptionne').map((t) => (
+          {/* Statuts acceptés par l'API (changeStatus) ; rejet et annulation passent par leurs actions dédiées. */}
+          {STATUS_TABS.filter((t) => STATUS_CHANGE_TARGETS.includes(t.key) && t.key !== sample.status).map((t) => (
             <option key={t.key} value={t.key}>{t.label}</option>
           ))}
         </select>

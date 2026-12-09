@@ -10,6 +10,7 @@ import Toast, { toastErrorMessage, type ToastVariant } from '../../components/To
 import StatusBadge, { bonCommandeStatutBadgeProps, bonLivraisonStatutBadgeProps } from '../../components/ds/StatusBadge'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import { useAuth } from '../../contexts/AuthContext'
+import { canConfirmCommercialDocs } from '../../lib/rolePermissions'
 import ExtrafieldsForm from '../../components/module/ExtrafieldsForm'
 import EntityAttachmentsPanel from '../../components/attachments/EntityAttachmentsPanel'
 import ClientContactPicker from '../../components/clients/ClientContactPicker'
@@ -440,7 +441,7 @@ export default function BonCommandeFichePage() {
   }
 
   const isAdmin = user?.role === 'lab_admin'
-  const canConfirmer = lab && bc.statut === 'brouillon'
+  const canConfirmer = lab && bc.statut === 'brouillon' && canConfirmCommercialDocs(user)
   const canSaveBc = lab && (bc.statut === 'confirme' || bc.statut === 'en_cours')
   const mayGenerateOm = isAdmin || Boolean(user?.effective_permissions?.includes('orders.write'))
   const canGenerateOm = mayGenerateOm && (bc.statut === 'confirme' || bc.statut === 'en_cours' || bc.statut === 'livre')

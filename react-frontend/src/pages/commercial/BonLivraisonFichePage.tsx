@@ -10,6 +10,7 @@ import Toast, { toastErrorMessage, type ToastVariant } from '../../components/To
 import StatusBadge, { bonLivraisonStatutBadgeProps } from '../../components/ds/StatusBadge'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import { useAuth } from '../../contexts/AuthContext'
+import { canConfirmCommercialDocs } from '../../lib/rolePermissions'
 import ExtrafieldsForm from '../../components/module/ExtrafieldsForm'
 import ClientContactPicker, { formatClientContactLabel } from '../../components/clients/ClientContactPicker'
 import CentreGroupField from '../../components/centres/CentreGroupField'
@@ -305,7 +306,7 @@ export default function BonLivraisonFichePage() {
         lab ? (
           <div className="bc-fiche__header-actions">
             {canPdf && <QuotePdfButton onClick={() => setPdfOpen(true)} />}
-            {canEdit && (
+            {canEdit && canConfirmCommercialDocs(user) && (
               <button
                 type="button"
                 className="btn btn-primary btn-sm"

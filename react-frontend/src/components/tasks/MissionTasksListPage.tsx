@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { missionTasksApi, planningTerrainApi, taskTestFormsApi, type MissionTask, type MissionTaskSample } from '../../api/client'
 import { useAuth } from '../../contexts/AuthContext'
+import { canManageValidation } from '../../lib/rolePermissions'
 import ModuleEntityShell from '../module/ModuleEntityShell'
 import Modal from '../Modal'
 import SearchableSelect from '../ds/SearchableSelect'
@@ -11,6 +12,9 @@ import { dateInputFromApi, formatAppDate } from '../../lib/appLocale'
 import { formatTechnicienOption } from '../../lib/userRolePresentation'
 import { sampleCountFromTaskForms, sampleNaturesFromTaskForms } from '../../lib/taskSampleCount'
 import TaskTestFormResults from './TaskTestFormResults'
+
+/** Statuts qu'un technicien peut poser lui-même ; les autres (gel, replanification) sont réservés au responsable. */
+const MANAGER_FREE_STATUTS: string[] = ['todo', 'in_progress', 'paused', 'done', 'rejected']
 
 export type MissionTasksContext = 'labo' | 'terrain' | 'ingenieur'
 
@@ -248,6 +252,7 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const om = task.ordreMissionLigne?.ordreMission
+  const isTaskManager = canManageValidation(user)
   const [assignedUserId, setAssignedUserId] = useState(task.assigned_user_id ? String(task.assigned_user_id) : '')
   const [plannedDate, setPlannedDate] = useState(taskReferenceDate(task))
   const [statut, setStatut] = useState(task.statut)
@@ -452,6 +457,7 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
             }))}
             value={assignedUserId}
             onChange={(val) => setAssignedUserId(String(val))}
+            disabled={!isTaskManager}
             placeholder="Rechercher un technicien…"
             emptyLabel="Non assigné"
           />
@@ -463,6 +469,8 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
           <select value={statut} onChange={(event) => setStatut(event.target.value as MissionTask['statut'])}>
             {TASK_FILTERS.flatMap((filter) => filter.statuts).filter((value, index, all) => all.indexOf(value) === index)
               .filter((value) => value !== 'validated' || task.statut === 'validated')
+              // Gel, replanification : réservés au responsable / admin (API MissionTaskController::update).
+              .filter((value) => isTaskManager || MANAGER_FREE_STATUTS.includes(value) || value === task.statut)
               .filter((value) => context !== 'labo' || hasFoldCoverage || value === 'todo' || value === task.statut)
               .map((value) => (
                 <option key={value} value={value}>{getTaskStatutMeta(value as MissionTask['statut']).label}</option>
@@ -686,7 +694,7 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
       {error ? <p className="error">{(error as Error).message}</p> : null}
       <div className="mission-task-modal__actions">
         {(task.remaining_quantity ?? 0) > 0 && task.reception_generated_at ? <button type="button" className="btn btn-secondary" disabled={duplicate.isPending} onClick={() => duplicate.mutate()}>Ajouter une tâche sur le reliquat</button> : null}
-        {task.statut !== 'validated' && !showValidatePanel ? (
+        {task.statut !== 'validated' && !showValidatePanel && isTaskManager ? (
           <button type="button" className="btn btn-secondary" onClick={() => setShowValidatePanel(true)}>Valider la tâche</button>
         ) : null}
         <button type="button" className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>

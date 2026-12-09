@@ -19,6 +19,7 @@ import ListTableToolbar from '../../components/ListTableToolbar'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useListControls } from '../../hooks/useListControls'
 import { useAuth } from '../../contexts/AuthContext'
+import { canManageValidation } from '../../lib/rolePermissions'
 import { ordreMissionBonCommande, ordreMissionDossier, ordreMissionDossierId } from '../../lib/ordreMissionDisplay'
 import { formatAppDate } from '../../lib/appLocale'
 
@@ -213,6 +214,7 @@ export default function OrdresMissionPage() {
   const deleteMut = useMutation({
     mutationFn: (id: number) => ordresMissionApi.delete(id),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['ordres-mission'] }),
+    onError: (error) => window.alert((error as Error).message),
   })
 
   const updateStatutMut = useMutation({
@@ -559,10 +561,12 @@ export default function OrdresMissionPage() {
                     <td>
                       <div className="crud-actions">
                         <Link to={`/ordres-mission/${om.id}`} className="btn btn-secondary btn-sm">Ouvrir</Link>
-                        <button type="button" className="btn btn-secondary btn-sm btn-danger-outline"
-                          onClick={() => { if (window.confirm(`Supprimer ${om.numero} ?`)) deleteMut.mutate(om.id) }}>
-                          Supprimer
-                        </button>
+                        {canManageValidation(user) ? (
+                          <button type="button" className="btn btn-secondary btn-sm btn-danger-outline"
+                            onClick={() => { if (window.confirm(`Supprimer ${om.numero} ?`)) deleteMut.mutate(om.id) }}>
+                            Supprimer
+                          </button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>

@@ -53,7 +53,8 @@ export default function ArticleFichePage() {
   const isAdmin = user?.role === 'lab_admin'
   const isLab = user?.role === 'lab_admin' || user?.role === 'lab_technician'
   const tab = parseTab(searchParams.get('tab'))
-  const isEditing = searchParams.get('edit') === '1' && isLab
+  // Modification d'article : admin seul (ArticlePolicy::update côté API).
+  const isEditing = searchParams.get('edit') === '1' && isAdmin
   const [savePending, setSavePending] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -184,12 +185,12 @@ export default function ArticleFichePage() {
               Nouvel article
             </button>
           )}
-          {isLab && !isEditing && (
+          {isAdmin && !isEditing && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={startEdit}>
               Modifier
             </button>
           )}
-          {isLab && isEditing && (
+          {isAdmin && isEditing && (
             <>
               <button
                 type="button"
@@ -234,7 +235,7 @@ export default function ArticleFichePage() {
         </nav>
       </div>
 
-      {isEditing && isLab && (
+      {isEditing && isAdmin && (
         (article.kind === 'jalon' || article.kind === 'product') ? (
           <ArticleS2gEditor
             article={article}
@@ -265,7 +266,7 @@ export default function ArticleFichePage() {
       {!isEditing && tab === 'fiche' && (
         <>
           <FicheArticle article={article} section="overview" showBackLink={false} />
-          <ArticleGroupPanel article={article} canEdit={isLab} onSaved={invalidateArticle} />
+          <ArticleGroupPanel article={article} canEdit={isAdmin} onSaved={invalidateArticle} />
           {article.kind === 'jalon' && article.jalon_products && (
             <div style={{ marginTop: '1rem' }}>
               <JalonProductsPanel products={article.jalon_products} />

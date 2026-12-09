@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { canViewEquipment } from '../lib/rolePermissions'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
@@ -189,7 +190,7 @@ export default function AppNavigation() {
           { to: '/terrain/taches', label: 'Tâches terrain', module: 'terrain' },
           { to: '/labo/planning', label: 'Planning laboratoire', module: 'laboratoire' },
           { to: '/labo/taches', label: 'Tâches laboratoire', module: 'laboratoire' },
-          { to: '/materiel/planning', label: 'Planning matériel', module: 'catalogue' },
+          ...(canViewEquipment(user) ? [{ to: '/materiel/planning', label: 'Planning matériel', module: 'catalogue' as StaffModuleKey }] : []),
         ]),
       },
       {
@@ -260,6 +261,8 @@ export default function AppNavigation() {
     ]
 
     return allGroups.filter((group) => {
+      // Matériel : API réservée aux rôles labo (EquipmentController::index).
+      if (group.id === 'materiel' && !canViewEquipment(user)) return false
       if (group.id === 'essais') return canAccessStaffModule(user, 'catalogue') || canAccessStaffModule(user, 'laboratoire')
       if (group.id === 'commercial' && !canCommercial && !canDossiers) return false
       if (group.module && !canAccessStaffModule(user, group.module) && group.id !== 'commercial') return false

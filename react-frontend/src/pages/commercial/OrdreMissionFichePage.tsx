@@ -22,6 +22,7 @@ import StatusBadge, { ligneStatutBadgeProps, ordreMissionStatutBadgeProps } from
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import CentreGroupField from '../../components/centres/CentreGroupField'
 import { useAuth } from '../../contexts/AuthContext'
+import { canManageValidation } from '../../lib/rolePermissions'
 import { dateInputFromApi, formatAppDate } from '../../lib/appLocale'
 import {
   ordreMissionBonCommande,
@@ -300,6 +301,8 @@ export default function OrdreMissionFichePage() {
   const qc = useQueryClient()
   const { user } = useAuth()
   const isLab = user?.role === 'lab_admin' || user?.role === 'lab_technician'
+  // Ajout / suppression de tâches : admin et responsable (API canValidateStatus).
+  const canManageLignes = canManageValidation(user)
   const omId = Number(id)
   const [showAddLigne, setShowAddLigne] = useState(false)
   const [addTasksJalon, setAddTasksJalon] = useState<{ id: string; label: string; code?: string | null } | null>(null)
@@ -772,7 +775,7 @@ export default function OrdreMissionFichePage() {
             <h2 className="card-section__title">Tâches</h2>
             <span className="card-section__meta">{om.lignes?.length ?? 0} tâche{(om.lignes?.length ?? 0) > 1 ? 's' : ''}</span>
           </div>
-          {isLab ? (
+          {canManageLignes ? (
             <div className="card-section__actions">
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddLigne((v) => !v)}>
                 {showAddLigne ? 'Fermer l’ajout' : '+ Ajouter une tâche'}
@@ -797,7 +800,7 @@ export default function OrdreMissionFichePage() {
             {saveAllMut.isError ? <p className="error" style={{ margin: '0.4rem 0 0' }}>{(saveAllMut.error as Error).message}</p> : null}
           </div>
         ) : null}
-        {addTasksJalon && isLab ? (
+        {addTasksJalon && canManageLignes ? (
           <OmJalonTasksAddModal
             om={om}
             jalon={addTasksJalon}
@@ -809,7 +812,7 @@ export default function OrdreMissionFichePage() {
             }}
           />
         ) : null}
-        {showAddLigne && isLab ? (
+        {showAddLigne && canManageLignes ? (
           <div className="card-section__panel">
             <OmLigneAddPanel
               om={om}
@@ -850,7 +853,7 @@ export default function OrdreMissionFichePage() {
                             {group.jalon.quantite != null ? (
                               <span className="om-lignes-table__jalon-qty">Qté BC : {group.jalon.quantite}</span>
                             ) : null}
-                            {isLab ? (
+                            {canManageLignes ? (
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
@@ -1058,14 +1061,16 @@ export default function OrdreMissionFichePage() {
                                   FOLD{ligne.mission_tasks[0].samples?.length ? ` (${ligne.mission_tasks[0].samples.length})` : ''}
                                 </button>
                               ) : null}
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-sm btn-danger-outline"
-                                disabled={deleteLigneMut.isPending || saveLigneMut.isPending}
-                                onClick={() => setDeleteLigneTarget(ligne)}
-                              >
-                                Supprimer
-                              </button>
+                              {canManageLignes ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm btn-danger-outline"
+                                  disabled={deleteLigneMut.isPending || saveLigneMut.isPending}
+                                  onClick={() => setDeleteLigneTarget(ligne)}
+                                >
+                                  Supprimer
+                                </button>
+                              ) : null}
                             </div>
                           </td>
                         ) : null}

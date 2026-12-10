@@ -10,6 +10,11 @@ import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import { applyListControlsLocally, useListControls } from '../../hooks/useListControls'
 import StatusBadge, { rapportBcStatutBadgeProps } from '../../components/ds/StatusBadge'
 import { STATUS_VARIANT_COLORS } from '../../lib/statusVariantColors'
+import RapportSignaletiqueFields, {
+  EMPTY_SIGNALETIQUE,
+  signaletiquePayload,
+  type RapportSignaletiqueValue,
+} from '../../components/rapport-bc/RapportSignaletiqueFields'
 
 /** Onglets et cartes : libellés et couleurs issus de rapportBcStatutBadgeProps (mêmes que les badges). */
 const TABS = [
@@ -100,7 +105,7 @@ export default function RapportBCListPage() {
   const statutFilter = searchParams.get('statut') ?? ''
 
   const [showCreate, setShowCreate] = useState(false)
-  const [newTitre, setNewTitre] = useState('')
+  const [signaletique, setSignaletique] = useState<RapportSignaletiqueValue>(EMPTY_SIGNALETIQUE)
   const [newBcId, setNewBcId] = useState<number | ''>('')
   const [showBcPicker, setShowBcPicker] = useState(false)
 
@@ -140,15 +145,16 @@ export default function RapportBCListPage() {
   }, [allRapports])
 
   const selectedBc = bcs.find((bc) => bc.id === newBcId)
+  const closeCreate = () => { setShowCreate(false); setSignaletique(EMPTY_SIGNALETIQUE); setNewBcId('') }
 
   const createMut = useMutation({
-    mutationFn: () => rapportBCApi.create(Number(newBcId), { titre: newTitre || undefined }),
+    mutationFn: () => rapportBCApi.create(Number(newBcId), signaletiquePayload(signaletique)),
     onSuccess: (created) => {
       void qc.invalidateQueries({ queryKey: ['rapport-bc-list-all'] })
       void qc.invalidateQueries({ queryKey: ['rapport-bc-list-filtered'] })
       void qc.invalidateQueries({ queryKey: ['rapport-bc-bcs'] })
       setShowCreate(false)
-      setNewTitre('')
+      setSignaletique(EMPTY_SIGNALETIQUE)
       setNewBcId('')
       navigate(`/rapport-bc/${created.id}`)
     },
@@ -219,7 +225,7 @@ export default function RapportBCListPage() {
       <ListTableToolbar
         searchValue={q}
         onSearchChange={setQ}
-        searchPlaceholder="Numéro, titre, BC…"
+        searchPlaceholder="Numéro, référence, titre, PV…"
         listControls={listControls}
         sortOptions={['created_at', 'numero', 'statut']}
         periodFilter
@@ -227,7 +233,7 @@ export default function RapportBCListPage() {
 
       {/* Modal création */}
       {showCreate && (
-        <Modal title="Nouveau rapport" onClose={() => { setShowCreate(false); setNewTitre(''); setNewBcId('') }}>
+        <Modal title="Nouveau rapport de mission" size="wide" onClose={closeCreate}>
           <div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {/* Sélecteur BC */}
@@ -255,28 +261,22 @@ export default function RapportBCListPage() {
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ opacity: 0.5, flexShrink: 0 }}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
                 </button>
               </div>
-              {/* Titre */}
-              <div>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600, color: '#374151', display: 'block', marginBottom: 6 }}>
-                  Nom du rapport
-                </label>
-                <input
-                  type="text"
-                  placeholder="Titre (optionnel)"
-                  value={newTitre}
-                  onChange={(e) => setNewTitre(e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 7, fontSize: '0.9rem', boxSizing: 'border-box' }}
-                />
-              </div>
+              <RapportSignaletiqueFields
+                value={signaletique}
+                onChange={setSignaletique}
+                onBonCommandeFromOm={(bcId) => setNewBcId(bcId)}
+                fallbackClient={selectedBc?.client?.name ?? null}
+              />
               <div style={{ fontSize: '0.8rem', color: '#6b7280', background: '#f9fafb', borderRadius: 6, padding: '8px 12px' }}>
                 Créé par : <strong>{user?.name ?? '—'}</strong> · Date : <strong>{new Date().toLocaleDateString('fr-FR')}</strong>
               </div>
             </div>
+            {createMut.isError && <p className="error">{(createMut.error as Error).message}</p>}
             <div className="crud-actions modal-actions" style={{ marginTop: 20 }}>
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => { setShowCreate(false); setNewTitre(''); setNewBcId('') }}
+                onClick={closeCreate}
               >
                 Annuler
               </button>
@@ -298,7 +298,12 @@ export default function RapportBCListPage() {
         <BcPickerModal
           bcs={bcs}
           selected={newBcId}
-          onSelect={(id) => { setNewBcId(id); setShowBcPicker(false) }}
+          onSelect={(id) => {
+            // Changer de BC retire un ordre de mission qui n'en fait pas partie.
+            if (id !== newBcId) setSignaletique((v) => ({ ...v, ordre_mission_id: null, jalon_article_id: null }))
+            setNewBcId(id)
+            setShowBcPicker(false)
+          }}
           onClose={() => setShowBcPicker(false)}
         />
       )}
@@ -320,6 +325,7 @@ export default function RapportBCListPage() {
               <thead>
                 <tr>
                   <th>Numéro</th>
+                  <th>Référence</th>
                   <th>Titre</th>
                   <th>Statut</th>
                   <th>BC</th>
@@ -336,6 +342,7 @@ export default function RapportBCListPage() {
                       {r.numero}
                       {r.latest_version ? <span className="text-muted"> · v{r.latest_version.version_number}</span> : null}
                     </td>
+                    <td>{r.reference_rapport ?? '—'}</td>
                     <td>{r.titre ?? '—'}</td>
                     <td><StatutBadge statut={r.statut} /></td>
                     <td>{r.bon_commande?.numero ?? '—'}</td>

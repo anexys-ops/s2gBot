@@ -453,6 +453,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('rapport-bc/statuts', [RapportBCController::class, 'statuts']);
     Route::put('rapport-bc/statuts', [RapportBCController::class, 'updateStatutsConfig']);
     Route::get('rapport-bc/bons-commande', [RapportBCController::class, 'bcsWithRapports']);
+    Route::get('rapport-bc/signaletique-options', [RapportBCController::class, 'signaletiqueOptions']);
+    Route::get('rapport-bc/jalons', [RapportBCController::class, 'jalonOptions']);
+    Route::get('rapport-bc/reference-preview', [RapportBCController::class, 'referencePreview']);
     Route::get('rapport-bc/bons-commande/{bonCommande}/taches', [RapportBCController::class, 'bcTaches']);
     Route::get('rapport-bc/bons-commande/{bonCommande}', [RapportBCController::class, 'indexByBc']);
     Route::post('rapport-bc/bons-commande/{bonCommande}', [RapportBCController::class, 'store']);

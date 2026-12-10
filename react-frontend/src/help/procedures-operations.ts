@@ -156,7 +156,9 @@ export const OPERATIONS_PROCEDURES: HelpProcedure[] = [
     prerequisites: ['Le bon de commande existe ; ses tâches aussi pour les associer.'],
     steps: [
       'Cliquez sur « + Nouveau rapport ».',
-      'Choisissez le « Bon de commande » et, si besoin, un « Nom du rapport », puis « Créer ».',
+      'Choisissez l’« Ordre de mission » (le bon de commande se remplit seul et les tâches de l’OM sont associées) ou directement le « Bon de commande ».',
+      'Renseignez la signalétique : jalon, numéro PV, référence laboratoire, chargé d’affaires, titre et type de page de garde ; client et chantier viennent de l’OM. Puis « Créer ».',
+      'La référence rapport est générée seule au format centre-chargé/numéro+groupe/année (ex. MO-FH/61ID/26) ; « Modifier la signalétique » › « Corriger » permet de l’ajuster, le numéro suivant repart de la valeur corrigée.',
       '« Gérer » : cochez les tâches à associer puis « Valider ».',
       '« Ajouter les mesures PDF » pour une tâche, ou « Uploader une version » (fichier jusqu’à 50 Mo, note facultative). Les versions sont numérotées v1, v2…',
       '« Demander validation » : le rapport passe à Préliminaire.',

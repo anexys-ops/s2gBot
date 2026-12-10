@@ -7,6 +7,13 @@ import { useAuth } from '../../contexts/AuthContext'
 import Modal from '../../components/Modal'
 import { hasStaffCapability } from '../../lib/staffAccess'
 import StatusBadge, { rapportBcStatutBadgeProps, taskStatutBadgeProps } from '../../components/ds/StatusBadge'
+import RapportSignaletiqueFields, {
+  EMPTY_SIGNALETIQUE,
+  signaletiquePayload,
+  type RapportSignaletiqueValue,
+} from '../../components/rapport-bc/RapportSignaletiqueFields'
+
+const PAGE_GARDE_LABELS: Record<string, string> = { in_situ: 'In situ', laboratoire: 'Laboratoire' }
 
 function StatutBadge({ statut }: { statut: string }) {
   const st = rapportBcStatutBadgeProps(statut)
@@ -41,6 +48,8 @@ export default function RapportBCDetailPage() {
   const [showPrintModal, setShowPrintModal] = useState(false)
   const [printTemplateId, setPrintTemplateId] = useState<number | ''>('')
   const [printLoading, setPrintLoading] = useState(false)
+  const [showSignaletique, setShowSignaletique] = useState(false)
+  const [signaletique, setSignaletique] = useState<RapportSignaletiqueValue>(EMPTY_SIGNALETIQUE)
 
   const { data: rapport, isLoading } = useQuery({
     queryKey: ['rapport-bc', rapportId],
@@ -84,6 +93,17 @@ export default function RapportBCDetailPage() {
       void qc.invalidateQueries({ queryKey: ['rapport-bc-list'] })
       void qc.invalidateQueries({ queryKey: ['rapport-bc-recap', rapportId] })
       setEditing(false)
+    },
+  })
+
+  const signaletiqueMut = useMutation({
+    mutationFn: (v: RapportSignaletiqueValue) => rapportBCApi.update(rapportId, signaletiquePayload(v, { includeReference: true })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['rapport-bc', rapportId] })
+      void qc.invalidateQueries({ queryKey: ['rapport-bc-list-all'] })
+      void qc.invalidateQueries({ queryKey: ['rapport-bc-list-filtered'] })
+      void qc.invalidateQueries({ queryKey: ['rapport-bc-reference-preview'] })
+      setShowSignaletique(false)
     },
   })
 
@@ -182,6 +202,33 @@ export default function RapportBCDetailPage() {
 
   const PUBLISH_STATUTS = ['valide', 'archive']
 
+  const openSignaletique = () => {
+    setSignaletique({
+      ordre_mission_id: rapport.ordre_mission_id ?? null,
+      jalon_article_id: rapport.jalon_article_id ?? null,
+      numero_pv: rapport.numero_pv ?? '',
+      reference_labo: rapport.reference_labo ?? '',
+      charge_affaires_id: rapport.charge_affaires_id ?? null,
+      page_garde_type: rapport.page_garde_type ?? '',
+      ref_groupe_code: rapport.ref_groupe_code ?? '',
+      titre: rapport.titre ?? '',
+      reference_rapport: rapport.reference_rapport ?? '',
+    })
+    setShowSignaletique(true)
+  }
+
+  const signaletiqueRows: Array<[string, string | null | undefined]> = [
+    ['Référence rapport', rapport.reference_rapport],
+    ['Numéro PV', rapport.numero_pv],
+    ['Référence laboratoire', rapport.reference_labo],
+    ['Ordre de mission', rapport.ordre_mission?.numero],
+    ['Jalon', rapport.jalon ? `${rapport.jalon.libelle}${rapport.jalon.groupe_code ? ` (${rapport.jalon.groupe_code})` : ''}` : null],
+    ['Client', rapport.client?.name],
+    ['Chantier', rapport.chantier?.name],
+    ["Chargé d'affaires", rapport.charge_affaires?.name],
+    ['Type de page de garde', rapport.page_garde_type ? (PAGE_GARDE_LABELS[rapport.page_garde_type] ?? rapport.page_garde_type) : null],
+  ]
+
   return (
     <div style={{ maxWidth: 900, margin: '0 auto', padding: '24px 16px' }}>
       {/* Header */}
@@ -190,7 +237,8 @@ export default function RapportBCDetailPage() {
           <button onClick={() => navigate('/rapport-bc')} style={{ background: 'none', border: 'none', color: '#3b82f6', cursor: 'pointer', padding: 0, marginBottom: 8, fontSize: '0.85rem' }}>
             ← Retour aux rapports
           </button>
-          <h1 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>{rapport.numero}</h1>
+          <h1 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>{rapport.reference_rapport || rapport.numero}</h1>
+          {rapport.reference_rapport && <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>{rapport.numero}</div>}
           {rapport.titre && <div style={{ fontSize: '1rem', color: '#374151', marginTop: 4 }}>{rapport.titre}</div>}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8 }}>
             <StatutBadge statut={rapport.statut} />
@@ -286,6 +334,42 @@ export default function RapportBCDetailPage() {
             <button onClick={() => setEditing(false)} className="btn btn-secondary">Annuler</button>
           </div>
         </div>
+      )}
+
+      {/* Signalétique */}
+      <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 16, marginBottom: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 8 }}>
+          <div style={{ fontWeight: 700 }}>Signalétique</div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={openSignaletique}>Modifier la signalétique</button>
+        </div>
+        <div className="form-grid-2" style={{ fontSize: '0.85rem' }}>
+          {signaletiqueRows.map(([label, val]) => (
+            <div key={label}>
+              <div style={{ fontSize: '0.72rem', color: '#6b7280', fontWeight: 600 }}>{label}</div>
+              <div style={{ fontWeight: label === 'Référence rapport' ? 700 : 500 }}>{val || '—'}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {showSignaletique && (
+        <Modal title="Signalétique du rapport" size="wide" onClose={() => setShowSignaletique(false)}>
+          <RapportSignaletiqueFields
+            value={signaletique}
+            onChange={setSignaletique}
+            bonCommandeId={rapport.bon_commande_id}
+            rapportId={rapport.id}
+            fallbackClient={rapport.client?.name ?? null}
+            fallbackChantier={rapport.chantier?.name ?? null}
+          />
+          {signaletiqueMut.isError && <p className="error">{(signaletiqueMut.error as Error).message}</p>}
+          <div className="crud-actions modal-actions" style={{ marginTop: 20 }}>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowSignaletique(false)}>Annuler</button>
+            <button type="button" className="btn btn-primary" disabled={signaletiqueMut.isPending} onClick={() => signaletiqueMut.mutate(signaletique)}>
+              {signaletiqueMut.isPending ? 'Enregistrement…' : 'Enregistrer'}
+            </button>
+          </div>
+        </Modal>
       )}
 
       <div className="grid-2-responsive" style={{ gap: 20 }}>

@@ -4,6 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\BonCommande;
+use App\Models\Catalogue\Article;
+use App\Models\JalonProduct;
+use App\Models\LabCentreGroup;
+use App\Models\OrdreMission;
 use App\Models\MissionTask;
 use App\Models\ModuleSetting;
 use App\Models\RapportBC;
@@ -40,7 +44,22 @@ class RapportBCController extends Controller
 
     private function formatRapport(RapportBC $rapport): array
     {
-        $rapport->loadMissing(['bonCommande:id,numero', 'createdBy:id,name', 'versions.uploadedByUser:id,name', 'taches']);
+        $rapport->loadMissing([
+            'bonCommande:id,numero,client_id,dossier_id,lab_centre_group_id',
+            'bonCommande.client:id,name',
+            'bonCommande.dossier:id,reference,titre,site_id',
+            'bonCommande.dossier.site:id,name',
+            'ordreMission:id,numero,type,client_id,site_id,lab_centre_group_id',
+            'ordreMission.client:id,name',
+            'ordreMission.site:id,name',
+            'jalonArticle:id,code,libelle,groupe_code,groupe_libelle',
+            'chargeAffaires:id,name',
+            'createdBy:id,name',
+            'versions.uploadedByUser:id,name',
+            'taches',
+        ]);
+        $client = $rapport->ordreMission?->client ?? $rapport->bonCommande?->client;
+        $site = $rapport->ordreMission?->site ?? $rapport->bonCommande?->dossier?->site;
 
         return [
             'id'             => $rapport->id,
@@ -58,6 +77,29 @@ class RapportBCController extends Controller
             'updated_at'     => $rapport->updated_at?->toIso8601String(),
             'versions'       => $rapport->versions->map(fn (RapportBCVersion $v) => $this->formatVersion($v))->values(),
             'tache_ids'      => $rapport->taches->pluck('id')->all(),
+            'ordre_mission_id' => $rapport->ordre_mission_id,
+            'ordre_mission'  => $rapport->ordreMission ? [
+                'id'     => $rapport->ordreMission->id,
+                'numero' => $rapport->ordreMission->numero,
+                'type'   => $rapport->ordreMission->type,
+            ] : null,
+            'jalon_article_id' => $rapport->jalon_article_id,
+            'jalon'          => $rapport->jalonArticle ? [
+                'id'             => $rapport->jalonArticle->id,
+                'code'           => $rapport->jalonArticle->code,
+                'libelle'        => $rapport->jalonArticle->libelle,
+                'groupe_code'    => $rapport->jalonArticle->groupe_code,
+                'groupe_libelle' => $rapport->jalonArticle->groupe_libelle,
+            ] : null,
+            'numero_pv'      => $rapport->numero_pv,
+            'reference_labo' => $rapport->reference_labo,
+            'charge_affaires_id' => $rapport->charge_affaires_id,
+            'charge_affaires' => $rapport->chargeAffaires ? ['id' => $rapport->chargeAffaires->id, 'name' => $rapport->chargeAffaires->name] : null,
+            'page_garde_type' => $rapport->page_garde_type,
+            'reference_rapport' => $rapport->reference_rapport,
+            'ref_groupe_code' => $rapport->ref_groupe_code,
+            'client'         => $client ? ['id' => $client->id, 'name' => $client->name] : null,
+            'chantier'       => $site ? ['id' => $site->id, 'name' => $site->name] : null,
         ];
     }
 
@@ -74,6 +116,261 @@ class RapportBCController extends Controller
             'uploaded_by'       => $v->uploadedByUser ? ['id' => $v->uploadedByUser->id, 'name' => $v->uploadedByUser->name] : null,
             'created_at'        => $v->created_at?->toIso8601String(),
         ];
+    }
+
+    // ── Signalétique et référence rapport ─────────────────────────────────────
+
+    private const SIGNALETIQUE_FIELDS = [
+        'ordre_mission_id', 'jalon_article_id', 'numero_pv', 'reference_labo', 'charge_affaires_id', 'page_garde_type',
+    ];
+
+    /** Identifiants des tâches d'un ordre de mission. */
+    private function ordreMissionTaskIds(int $ordreMissionId): array
+    {
+        return MissionTask::query()
+            ->join('ordre_mission_lignes', 'ordre_mission_lignes.id', '=', 'mission_tasks.ordre_mission_ligne_id')
+            ->where('ordre_mission_lignes.ordre_mission_id', $ordreMissionId)
+            ->pluck('mission_tasks.id')
+            ->all();
+    }
+
+    private function centreCode(?int $ordreMissionId, ?int $bonCommandeId): ?string
+    {
+        $groupId = null;
+        if ($ordreMissionId) {
+            $groupId = OrdreMission::query()->whereKey($ordreMissionId)->value('lab_centre_group_id');
+        }
+        if (! $groupId && $bonCommandeId) {
+            $groupId = BonCommande::query()->whereKey($bonCommandeId)->value('lab_centre_group_id');
+        }
+        $code = $groupId ? LabCentreGroup::query()->whereKey($groupId)->value('code') : null;
+
+        return $code ? strtoupper(trim($code)) : null;
+    }
+
+    /**
+     * Calcule les morceaux de la référence (centre, initiales, groupe) à partir de la signalétique.
+     *
+     * @return array{centre: ?string, initiales: ?string, groupe: ?string}
+     */
+    private function referenceParts(?int $ordreMissionId, ?int $bonCommandeId, ?int $chargeId, ?int $jalonId, ?string $groupeOverride): array
+    {
+        $initiales = $chargeId ? RapportBC::initialesFromName(User::query()->whereKey($chargeId)->value('name')) : null;
+        $groupe = $groupeOverride ? strtoupper(trim($groupeOverride)) : null;
+        if (! $groupe && $jalonId) {
+            $g = Article::query()->whereKey($jalonId)->value('groupe_code');
+            $groupe = $g ? strtoupper(trim($g)) : null;
+        }
+
+        return [
+            'centre'    => $this->centreCode($ordreMissionId, $bonCommandeId),
+            'initiales' => $initiales ?: null,
+            'groupe'    => $groupe ?: null,
+        ];
+    }
+
+    /** Applique la signalétique et (re)génère la référence rapport quand tous ses éléments sont connus. */
+    private function applySignaletique(RapportBC $rapport, array $data): void
+    {
+        foreach (self::SIGNALETIQUE_FIELDS as $field) {
+            if (array_key_exists($field, $data)) {
+                $value = $data[$field];
+                $rapport->{$field} = is_string($value) ? (trim($value) === '' ? null : trim($value)) : $value;
+            }
+        }
+        if (array_key_exists('ref_groupe_code', $data)) {
+            $rapport->ref_groupe_code = $data['ref_groupe_code'] ? strtoupper(trim($data['ref_groupe_code'])) : null;
+        }
+
+        // Référence saisie à la main : on la garde telle quelle et on en retient le séquentiel.
+        $manual = array_key_exists('reference_rapport', $data) ? trim((string) $data['reference_rapport']) : null;
+        if ($manual !== null && $manual !== '' && $manual !== (string) $rapport->reference_rapport) {
+            $rapport->reference_rapport = $manual;
+            if ($parsed = RapportBC::parseReference($manual)) {
+                $rapport->ref_centre_code = $parsed['centre'];
+                $rapport->ref_initiales = $parsed['initiales'];
+                $rapport->ref_groupe_code = $parsed['groupe'];
+                $rapport->ref_sequence = $parsed['sequence'];
+                $rapport->ref_year = $parsed['year'];
+            }
+            $rapport->save();
+
+            return;
+        }
+
+        $parts = $this->referenceParts(
+            $rapport->ordre_mission_id,
+            $rapport->bon_commande_id,
+            $rapport->charge_affaires_id,
+            $rapport->jalon_article_id,
+            array_key_exists('ref_groupe_code', $data) ? $rapport->ref_groupe_code : null,
+        );
+        if (! $parts['groupe'] && $rapport->ref_groupe_code) {
+            // Jalon sans code de groupe : on garde le code saisi précédemment.
+            $parts['groupe'] = $rapport->ref_groupe_code;
+        }
+
+        if ($parts['centre'] && $parts['initiales'] && $parts['groupe']) {
+            $year = $rapport->ref_year ?: (int) now()->year;
+            $keepSequence = $rapport->ref_sequence
+                && $rapport->ref_groupe_code === $parts['groupe']
+                && (int) $rapport->ref_year === $year;
+            $sequence = $keepSequence
+                ? (int) $rapport->ref_sequence
+                : RapportBC::nextRefSequence($parts['groupe'], $year, $rapport->exists ? $rapport->id : null);
+
+            $rapport->ref_centre_code = $parts['centre'];
+            $rapport->ref_initiales = $parts['initiales'];
+            $rapport->ref_groupe_code = $parts['groupe'];
+            $rapport->ref_sequence = $sequence;
+            $rapport->ref_year = $year;
+            $rapport->reference_rapport = RapportBC::formatReference($parts['centre'], $parts['initiales'], $sequence, $parts['groupe'], $year);
+        }
+
+        $rapport->save();
+    }
+
+    /** Listes pour la fiche : ordres de mission, chargés d'affaires, types de page de garde. */
+    public function signaletiqueOptions(Request $request): JsonResponse
+    {
+        if (! $this->canRead($request)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        $centres = LabCentreGroup::query()->pluck('code', 'id');
+
+        $oms = OrdreMission::query()
+            ->whereNotNull('bon_commande_id')
+            ->with(['bonCommande:id,numero', 'client:id,name', 'site:id,name'])
+            ->orderByDesc('id')
+            ->limit(1000)
+            ->get(['id', 'numero', 'type', 'statut', 'bon_commande_id', 'client_id', 'site_id', 'lab_centre_group_id'])
+            ->map(fn (OrdreMission $om) => [
+                'id'           => $om->id,
+                'numero'       => $om->numero,
+                'type'         => $om->type,
+                'statut'       => $om->statut,
+                'bon_commande' => $om->bonCommande ? ['id' => $om->bonCommande->id, 'numero' => $om->bonCommande->numero] : null,
+                'client'       => $om->client ? ['id' => $om->client->id, 'name' => $om->client->name] : null,
+                'chantier'     => $om->site ? ['id' => $om->site->id, 'name' => $om->site->name] : null,
+                'centre_code'  => $om->lab_centre_group_id ? ($centres[$om->lab_centre_group_id] ?? null) : null,
+            ])->values();
+
+        $charges = User::query()
+            ->whereNotIn('role', ['client', 'site_contact'])
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'initiales' => RapportBC::initialesFromName($u->name)])
+            ->values();
+
+        $pageGarde = collect(RapportBC::PAGE_GARDE_TYPES)
+            ->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values();
+
+        return response()->json([
+            'ordres_mission'   => $oms,
+            'charges_affaires' => $charges,
+            'page_garde_types' => $pageGarde,
+        ]);
+    }
+
+    /** Jalons proposés : ceux dont les produits figurent dans les ordres de mission du BC, puis les autres. */
+    public function jalonOptions(Request $request): JsonResponse
+    {
+        if (! $this->canRead($request)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        $omId = $request->integer('ordre_mission_id') ?: null;
+        $bcId = $request->integer('bon_commande_id') ?: null;
+        if (! $bcId && $omId) {
+            $bcId = OrdreMission::query()->whereKey($omId)->value('bon_commande_id');
+        }
+
+        $suggested = [];
+        if ($bcId) {
+            $productIds = DB::table('ordre_mission_lignes')
+                ->join('ordres_mission', 'ordres_mission.id', '=', 'ordre_mission_lignes.ordre_mission_id')
+                ->where('ordres_mission.bon_commande_id', $bcId)
+                ->whereNotNull('ordre_mission_lignes.ref_article_id')
+                ->pluck('ordre_mission_lignes.ref_article_id')
+                ->unique()
+                ->all();
+            if ($productIds) {
+                $suggested = JalonProduct::query()
+                    ->whereIn('product_article_id', $productIds)
+                    ->pluck('jalon_article_id')
+                    ->unique()
+                    ->all();
+            }
+        }
+
+        $jalons = Article::query()
+            ->where('kind', 'jalon')
+            ->where('actif', true)
+            ->orderBy('libelle')
+            ->get(['id', 'code', 'libelle', 'groupe_code', 'groupe_libelle'])
+            ->map(fn (Article $a) => [
+                'id'             => $a->id,
+                'code'           => $a->code,
+                'libelle'        => $a->libelle,
+                'groupe_code'    => $a->groupe_code,
+                'groupe_libelle' => $a->groupe_libelle,
+                'suggested'      => in_array($a->id, $suggested, true),
+            ])
+            ->sortBy(fn ($j) => $j['suggested'] ? 0 : 1)
+            ->values();
+
+        return response()->json($jalons);
+    }
+
+    /** Aperçu de la référence qui sera attribuée (le numéro définitif est fixé à l'enregistrement). */
+    public function referencePreview(Request $request): JsonResponse
+    {
+        if (! $this->canRead($request)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        $rapportId = $request->integer('rapport_id') ?: null;
+        $rapport = $rapportId ? RapportBC::query()->find($rapportId) : null;
+        $omId = $request->integer('ordre_mission_id') ?: null;
+        $bcId = $request->integer('bon_commande_id') ?: ($rapport?->bon_commande_id);
+        if (! $bcId && $omId) {
+            $bcId = OrdreMission::query()->whereKey($omId)->value('bon_commande_id');
+        }
+
+        $parts = $this->referenceParts(
+            $omId,
+            $bcId,
+            $request->integer('charge_affaires_id') ?: null,
+            $request->integer('jalon_article_id') ?: null,
+            $request->string('ref_groupe_code')->toString() ?: null,
+        );
+
+        $missing = [];
+        if (! $parts['centre']) {
+            $missing[] = 'centre';
+        }
+        if (! $parts['initiales']) {
+            $missing[] = "chargé d'affaires";
+        }
+        if (! $parts['groupe']) {
+            $missing[] = "groupe d'articles (jalon)";
+        }
+
+        $reference = null;
+        if (! $missing) {
+            $year = $rapport?->ref_year ?: (int) now()->year;
+            $sequence = ($rapport && $rapport->ref_sequence && $rapport->ref_groupe_code === $parts['groupe'] && (int) $rapport->ref_year === $year)
+                ? (int) $rapport->ref_sequence
+                : RapportBC::nextRefSequence($parts['groupe'], $year, $rapport?->id);
+            $reference = RapportBC::formatReference($parts['centre'], $parts['initiales'], $sequence, $parts['groupe'], $year);
+        }
+
+        return response()->json([
+            'reference' => $reference,
+            'parts'     => $parts,
+            'missing'   => $missing,
+        ]);
     }
 
     // ── Liste globale des rapports ────────────────────────────────────────────
@@ -96,7 +393,10 @@ class RapportBCController extends Controller
         if ($q !== '') {
             $query->where(function ($sq) use ($q) {
                 $sq->where('numero', 'like', "%{$q}%")
-                   ->orWhere('titre', 'like', "%{$q}%");
+                   ->orWhere('titre', 'like', "%{$q}%")
+                   ->orWhere('reference_rapport', 'like', "%{$q}%")
+                   ->orWhere('numero_pv', 'like', "%{$q}%")
+                   ->orWhere('reference_labo', 'like', "%{$q}%");
             });
         }
         if ($statut !== '') {
@@ -109,6 +409,7 @@ class RapportBCController extends Controller
                 'id'              => $r->id,
                 'numero'          => $r->numero,
                 'titre'           => $r->titre,
+                'reference_rapport' => $r->reference_rapport,
                 'statut'          => $r->statut,
                 'bon_commande_id' => $r->bon_commande_id,
                 'bon_commande'    => $r->bonCommande ? ['id' => $r->bonCommande->id, 'numero' => $r->bonCommande->numero] : null,
@@ -248,7 +549,22 @@ class RapportBCController extends Controller
             'notes'      => 'nullable|string',
             'tache_ids'  => 'nullable|array',
             'tache_ids.*' => 'integer',
+            'ordre_mission_id'   => 'sometimes|nullable|integer|exists:ordres_mission,id',
+            'jalon_article_id'   => 'sometimes|nullable|integer|exists:ref_articles,id',
+            'numero_pv'          => 'sometimes|nullable|string|max:80',
+            'reference_labo'     => 'sometimes|nullable|string|max:80',
+            'charge_affaires_id' => 'sometimes|nullable|integer|exists:users,id',
+            'page_garde_type'    => 'sometimes|nullable|string|in:'.implode(',', array_keys(RapportBC::PAGE_GARDE_TYPES)),
+            'ref_groupe_code'    => 'sometimes|nullable|string|max:20|regex:/^[A-Za-z0-9]+$/',
+            'reference_rapport'  => 'sometimes|nullable|string|max:80',
         ]);
+
+        if (! empty($data['ordre_mission_id'])) {
+            $om = OrdreMission::query()->find($data['ordre_mission_id']);
+            if ($om && (int) $om->bon_commande_id !== (int) $bonCommande->id) {
+                return response()->json(['message' => "L'ordre de mission choisi n'appartient pas à ce bon de commande."], 422);
+            }
+        }
 
         $rapport = DB::transaction(function () use ($bonCommande, $data, $request) {
             $rapport = RapportBC::query()->create([
@@ -260,8 +576,13 @@ class RapportBCController extends Controller
                 'notes'           => $data['notes'] ?? null,
             ]);
 
+            $this->applySignaletique($rapport, $data);
+
             if (! empty($data['tache_ids'])) {
                 $rapport->taches()->sync($data['tache_ids']);
+            } elseif ($rapport->ordre_mission_id) {
+                // Rapport créé depuis un ordre de mission : ses tâches sont associées d'office.
+                $rapport->taches()->sync($this->ordreMissionTaskIds((int) $rapport->ordre_mission_id));
             }
 
             return $rapport;
@@ -299,7 +620,22 @@ class RapportBCController extends Controller
             'notes'      => 'sometimes|nullable|string',
             'tache_ids'  => 'sometimes|nullable|array',
             'tache_ids.*' => 'integer',
+            'ordre_mission_id'   => 'sometimes|nullable|integer|exists:ordres_mission,id',
+            'jalon_article_id'   => 'sometimes|nullable|integer|exists:ref_articles,id',
+            'numero_pv'          => 'sometimes|nullable|string|max:80',
+            'reference_labo'     => 'sometimes|nullable|string|max:80',
+            'charge_affaires_id' => 'sometimes|nullable|integer|exists:users,id',
+            'page_garde_type'    => 'sometimes|nullable|string|in:'.implode(',', array_keys(RapportBC::PAGE_GARDE_TYPES)),
+            'ref_groupe_code'    => 'sometimes|nullable|string|max:20|regex:/^[A-Za-z0-9]+$/',
+            'reference_rapport'  => 'sometimes|nullable|string|max:80',
         ]);
+
+        if (! empty($data['ordre_mission_id'])) {
+            $om = OrdreMission::query()->find($data['ordre_mission_id']);
+            if ($om && (int) $om->bon_commande_id !== (int) $rapportBC->bon_commande_id) {
+                return response()->json(['message' => "L'ordre de mission choisi n'appartient pas au bon de commande du rapport."], 422);
+            }
+        }
 
         $statutFrom = $rapportBC->statut;
 
@@ -309,6 +645,8 @@ class RapportBCController extends Controller
                 'statut' => $data['statut'] ?? $rapportBC->statut,
                 'notes'  => array_key_exists('notes', $data) ? $data['notes'] : $rapportBC->notes,
             ], fn ($v) => $v !== null));
+
+            $this->applySignaletique($rapportBC, $data);
 
             if (array_key_exists('tache_ids', $data)) {
                 $rapportBC->taches()->sync($data['tache_ids'] ?? []);

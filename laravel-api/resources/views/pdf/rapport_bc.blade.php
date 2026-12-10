@@ -38,9 +38,13 @@
         'archive'      => 'Archivé',
     ];
     $bc = $rapport->bonCommande;
-    $client = $bc?->client;
+    $om = $rapport->ordreMission;
+    $client = $om?->client ?? $bc?->client;
     $dossier = $bc?->dossier;
-    $site = $dossier?->site;
+    $site = $om?->site ?? $dossier?->site;
+    $jalon = $rapport->jalonArticle;
+    $chargeAffaires = $rapport->chargeAffaires;
+    $pageGardeLabel = $rapport->page_garde_type ? (\App\Models\RapportBC::PAGE_GARDE_TYPES[$rapport->page_garde_type] ?? $rapport->page_garde_type) : null;
     $createdBy = $rapport->createdBy;
 @endphp
 
@@ -50,7 +54,7 @@
 ])
 
 {{-- Titre --}}
-<h1>Rapport de mission — {{ $rapport->numero }}</h1>
+<h1>Rapport de mission — {{ $rapport->reference_rapport ?: $rapport->numero }}</h1>
 @if($rapport->titre)
 <p style="font-size:12px;color:#374151;margin:3px 0 8px;">{{ $rapport->titre }}</p>
 @endif
@@ -60,10 +64,28 @@
 <h2>Informations générales</h2>
 <div class="info-grid">
     <div class="info-col">
+        @if($rapport->reference_rapport)
+        <div class="info-row">
+            <div class="info-label">Référence rapport</div>
+            <div class="info-val">{{ $rapport->reference_rapport }}</div>
+        </div>
+        @endif
         <div class="info-row">
             <div class="info-label">Numéro de rapport</div>
             <div class="info-val">{{ $rapport->numero }}</div>
         </div>
+        @if($rapport->reference_labo)
+        <div class="info-row">
+            <div class="info-label">Référence laboratoire</div>
+            <div class="info-val">{{ $rapport->reference_labo }}</div>
+        </div>
+        @endif
+        @if($rapport->numero_pv)
+        <div class="info-row">
+            <div class="info-label">Numéro PV</div>
+            <div class="info-val">{{ $rapport->numero_pv }}</div>
+        </div>
+        @endif
         <div class="info-row">
             <div class="info-label">Date de création</div>
             <div class="info-val">{{ $rapport->created_at->format('d/m/Y') }}</div>
@@ -82,6 +104,30 @@
             <div class="info-label">Bon de commande</div>
             <div class="info-val">{{ $bc?->numero ?? '—' }}</div>
         </div>
+        @if($om)
+        <div class="info-row">
+            <div class="info-label">Ordre de mission</div>
+            <div class="info-val">{{ $om->numero }}</div>
+        </div>
+        @endif
+        @if($jalon)
+        <div class="info-row">
+            <div class="info-label">Jalon</div>
+            <div class="info-val">{{ $jalon->libelle }}{{ $jalon->groupe_libelle ? ' ('.$jalon->groupe_libelle.')' : '' }}</div>
+        </div>
+        @endif
+        @if($chargeAffaires)
+        <div class="info-row">
+            <div class="info-label">Chargé d'affaires</div>
+            <div class="info-val">{{ $chargeAffaires->name }}</div>
+        </div>
+        @endif
+        @if($pageGardeLabel)
+        <div class="info-row">
+            <div class="info-label">Type</div>
+            <div class="info-val">{{ $pageGardeLabel }}</div>
+        </div>
+        @endif
         <div class="info-row">
             <div class="info-label">Client</div>
             <div class="info-val">{{ $client?->name ?? '—' }}</div>

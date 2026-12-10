@@ -4585,6 +4585,58 @@ export type RapportBC = {
   latest_version?: RapportBCVersion | null
   created_at: string
   updated_at: string
+  /** Signalétique (rapport de mission) */
+  ordre_mission_id?: number | null
+  ordre_mission?: { id: number; numero: string; type: string } | null
+  jalon_article_id?: number | null
+  jalon?: { id: number; code: string; libelle: string; groupe_code: string | null; groupe_libelle: string | null } | null
+  numero_pv?: string | null
+  reference_labo?: string | null
+  charge_affaires_id?: number | null
+  charge_affaires?: { id: number; name: string } | null
+  page_garde_type?: string | null
+  reference_rapport?: string | null
+  ref_groupe_code?: string | null
+  client?: { id: number; name: string } | null
+  chantier?: { id: number; name: string } | null
+}
+
+/** Champs de signalétique modifiables d'un rapport de mission. */
+export type RapportBCSignaletique = {
+  ordre_mission_id?: number | null
+  jalon_article_id?: number | null
+  numero_pv?: string | null
+  reference_labo?: string | null
+  charge_affaires_id?: number | null
+  page_garde_type?: string | null
+  ref_groupe_code?: string | null
+  reference_rapport?: string | null
+}
+
+export type RapportBCOrdreMissionOption = {
+  id: number
+  numero: string
+  type: string
+  statut: string
+  bon_commande: { id: number; numero: string } | null
+  client: { id: number; name: string } | null
+  chantier: { id: number; name: string } | null
+  centre_code: string | null
+}
+
+export type RapportBCSignaletiqueOptions = {
+  ordres_mission: RapportBCOrdreMissionOption[]
+  charges_affaires: Array<{ id: number; name: string; initiales: string }>
+  page_garde_types: Array<{ value: string; label: string }>
+}
+
+export type RapportBCJalonOption = {
+  id: number
+  code: string
+  libelle: string
+  groupe_code: string | null
+  groupe_libelle: string | null
+  suggested: boolean
 }
 
 export type RapportBCTask = {
@@ -4632,10 +4684,31 @@ export const rapportBCApi = {
   listBCs: () => api<RapportBCBonCommande[]>('/rapport-bc/bons-commande'),
   bcTaches: (bcId: number) => api<RapportBCTask[]>(`/rapport-bc/bons-commande/${bcId}/taches`),
   listByBc: (bcId: number) => api<RapportBC[]>(`/rapport-bc/bons-commande/${bcId}`),
-  create: (bcId: number, body: { titre?: string; statut?: string; notes?: string; tache_ids?: number[] }) =>
+  create: (bcId: number, body: { titre?: string; statut?: string; notes?: string; tache_ids?: number[] } & RapportBCSignaletique) =>
     api<RapportBC>(`/rapport-bc/bons-commande/${bcId}`, { method: 'POST', body: JSON.stringify(body) }),
+  signaletiqueOptions: () => api<RapportBCSignaletiqueOptions>('/rapport-bc/signaletique-options'),
+  jalons: (params: { ordre_mission_id?: number | null; bon_commande_id?: number | null }) => {
+    const q = new URLSearchParams()
+    if (params.ordre_mission_id) q.set('ordre_mission_id', String(params.ordre_mission_id))
+    if (params.bon_commande_id) q.set('bon_commande_id', String(params.bon_commande_id))
+    return api<RapportBCJalonOption[]>(`/rapport-bc/jalons?${q.toString()}`)
+  },
+  referencePreview: (params: {
+    rapport_id?: number | null
+    bon_commande_id?: number | null
+    ordre_mission_id?: number | null
+    jalon_article_id?: number | null
+    charge_affaires_id?: number | null
+    ref_groupe_code?: string | null
+  }) => {
+    const q = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => { if (v !== null && v !== undefined && v !== '') q.set(k, String(v)) })
+    return api<{ reference: string | null; missing: string[]; parts: { centre: string | null; initiales: string | null; groupe: string | null } }>(
+      `/rapport-bc/reference-preview?${q.toString()}`,
+    )
+  },
   get: (id: number) => api<RapportBC>(`/rapport-bc/${id}`),
-  update: (id: number, body: { titre?: string; statut?: string; notes?: string; tache_ids?: number[] }) =>
+  update: (id: number, body: { titre?: string; statut?: string; notes?: string; tache_ids?: number[] } & RapportBCSignaletique) =>
     api<RapportBC>(`/rapport-bc/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   delete: (id: number) => api<void>(`/rapport-bc/${id}`, { method: 'DELETE' }),
   recap: (id: number) => api<{ rapport: RapportBC; bc_statuts: Record<string, number>; taches: RapportBCTask[] }>(`/rapport-bc/${id}/recap`),

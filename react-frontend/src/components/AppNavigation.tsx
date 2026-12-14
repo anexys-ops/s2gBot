@@ -186,6 +186,7 @@ export default function AppNavigation() {
         items: filterItems([
           { to: '/planning', label: 'Planning global' },
           ...(canOdm ? [{ to: '/ordres-mission', label: 'Ordres de missions' }] : []),
+          { to: '/planning/operations', label: 'Opérations' },
           { to: '/terrain/planning', label: 'Planning terrain', module: 'terrain' },
           { to: '/terrain/taches', label: 'Tâches terrain', module: 'terrain' },
           { to: '/labo/planning', label: 'Planning laboratoire', module: 'laboratoire' },

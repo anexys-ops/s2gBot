@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { bonsCommandeApi, bonsLivraisonApi, type BonCommande, type BonLivraison } from '../../api/client'
+import { bonsLivraisonApi, type BonLivraison } from '../../api/client'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import ClickableStatusBadge from '../../components/ds/ClickableStatusBadge'
 import StatusBadge, { bonLivraisonStatutBadgeProps, BON_LIVRAISON_STATUT_LABELS } from '../../components/ds/StatusBadge'
@@ -22,158 +22,6 @@ const STATUT_LABELS: Record<string, string> = BON_LIVRAISON_STATUT_LABELS
 
 const statusOptions = Object.entries(STATUT_LABELS).map(([value, label]) => ({ value, label }))
 
-const BC_STATUTS_FOR_BL = ['confirme', 'en_cours', 'livre'] as const
-
-function BonLivraisonCreateFromBcPanel() {
-  const navigate = useNavigate()
-  const qc = useQueryClient()
-  const [bcId, setBcId] = useState('')
-
-  const { data: bcOptions = [], isLoading } = useQuery({
-    queryKey: ['bons-commande', 'bl-source'],
-    queryFn: async () => {
-      const lists = await Promise.all(
-        BC_STATUTS_FOR_BL.map((statut) => bonsCommandeApi.list({ statut })),
-      )
-      const merged = lists.flat()
-      return merged.filter((bc, index, arr) => arr.findIndex((x) => x.id === bc.id) === index)
-    },
-  })
-
-  const selectedBc = useMemo(
-    () => bcOptions.find((bc) => String(bc.id) === bcId),
-    [bcOptions, bcId],
-  )
-
-  const createMut = useMutation({
-    mutationFn: (id: number) => bonsCommandeApi.transformerBl(id),
-    onSuccess: (bl) => {
-      void qc.invalidateQueries({ queryKey: ['bons-livraison'] })
-      setBcId('')
-      if (bl?.id) navigate(`/bons-livraison/${bl.id}`)
-    },
-  })
-
-  return (
-    <section className="card bc-from-devis-panel" aria-labelledby="bl-from-bc-title">
-      <header className="bc-from-devis-panel__header">
-        <h2 id="bl-from-bc-title" className="bc-from-devis-panel__title">
-          Créer depuis un bon de commande
-        </h2>
-        <p className="bc-from-devis-panel__intro text-muted">
-          Générez un bon de livraison (BLC) à partir d&apos;un BC <strong>confirmé</strong>,{' '}
-          <strong>en cours</strong> ou <strong>livré</strong>.
-        </p>
-      </header>
-
-      {isLoading ? (
-        <p className="text-muted bc-from-devis-panel__status">Chargement des bons de commande…</p>
-      ) : bcOptions.length === 0 ? (
-        <div className="bc-from-devis-panel__empty dossier-tab-empty">
-          <p>Aucun bon de commande éligible pour le moment.</p>
-          <p className="bc-from-devis-panel__empty-actions">
-            <Link to="/bons-commande" className="btn btn-secondary btn-sm">
-              Voir les bons de commande
-            </Link>
-          </p>
-        </div>
-      ) : (
-        <div className="bc-from-devis-panel__body">
-          <div className="bc-from-devis-panel__form">
-            <label className="form-group bc-from-devis-panel__field">
-              <span className="bc-from-devis-panel__label">Bon de commande source</span>
-              <select
-                value={bcId}
-                onChange={(e) => {
-                  setBcId(e.target.value)
-                  createMut.reset()
-                }}
-              >
-                <option value="">Sélectionner un BC…</option>
-                {bcOptions.map((bc) => (
-                  <option key={bc.id} value={bc.id}>
-                    {formatBcOptionLabel(bc)}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="bc-from-devis-panel__actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!bcId || createMut.isPending}
-                onClick={() => createMut.mutate(Number(bcId))}
-              >
-                {createMut.isPending ? 'Création en cours…' : 'Créer le BL'}
-              </button>
-              {bcId ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={createMut.isPending}
-                  onClick={() => {
-                    setBcId('')
-                    createMut.reset()
-                  }}
-                >
-                  Annuler
-                </button>
-              ) : null}
-            </div>
-
-            {createMut.isError ? (
-              <p className="error bc-from-devis-panel__error">{(createMut.error as Error).message}</p>
-            ) : null}
-          </div>
-
-          {selectedBc ? (
-            <aside className="bc-from-devis-panel__preview" aria-label="Aperçu du BC sélectionné">
-              <h3 className="bc-from-devis-panel__preview-title">BC sélectionné</h3>
-              <dl className="bc-from-devis-panel__meta">
-                <div>
-                  <dt>Numéro</dt>
-                  <dd>
-                    <Link to={`/bons-commande/${selectedBc.id}`} className="link-inline">
-                      <code className="code-badge">{selectedBc.numero}</code>
-                    </Link>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Client</dt>
-                  <dd>{selectedBc.client?.name ?? `Client #${selectedBc.client_id}`}</dd>
-                </div>
-                <div>
-                  <dt>Dossier</dt>
-                  <dd>
-                    <Link to={`/dossiers/${selectedBc.dossier_id}/bc-bl`} className="link-inline">
-                      {selectedBc.dossier?.reference ?? `#${selectedBc.dossier_id}`}
-                    </Link>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Date commande</dt>
-                  <dd>{formatAppDate(selectedBc.date_commande)}</dd>
-                </div>
-              </dl>
-            </aside>
-          ) : (
-            <aside className="bc-from-devis-panel__hint text-muted">
-              Sélectionnez un bon de commande pour afficher le détail avant création du BL.
-            </aside>
-          )}
-        </div>
-      )}
-    </section>
-  )
-}
-
-function formatBcOptionLabel(bc: BonCommande): string {
-  const client = bc.client?.name ?? `Client #${bc.client_id}`
-  const dossierRef = bc.dossier?.reference ?? `#${bc.dossier_id}`
-  return `${bc.numero} — ${client} — ${dossierRef}`
-}
-
 export default function BonsLivraisonListPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -187,13 +35,17 @@ export default function BonsLivraisonListPage() {
   const [deleteTarget, setDeleteTarget] = useState<BonLivraison | null>(null)
   const [statusModalBl, setStatusModalBl] = useState<{ id: number; numero: string; statut: string } | null>(null)
 
-  const { visible, toggle } = usePersistedColumnVisibility('bons-livraison', {
+  const { visible, toggle } = usePersistedColumnVisibility('bons-livraison-v8', {
     number: true,
-    dossier: true,
-    client: true,
-    bc: true,
     date: true,
+    bc: true,
     status: true,
+    client: true,
+    chantier: true,
+    adresse: true,
+    montant: true,
+    centre: true,
+    transmis: true,
     actions: true,
   })
 
@@ -257,7 +109,11 @@ export default function BonsLivraisonListPage() {
 
   return (
     <ModuleEntityShell {...shellProps}>
-      {isLab ? <BonLivraisonCreateFromBcPanel /> : null}
+      {isLab ? (
+        <p className="text-muted" style={{ margin: '0 0 0.75rem' }}>
+          Les BLC se créent depuis <Link to="/planning/operations" className="link-inline">Planification › Opérations</Link> (onglet Exécuté, « Transformer en BLC »).
+        </p>
+      ) : null}
 
       <ListTableToolbar
         searchValue={searchInput}
@@ -271,12 +127,16 @@ export default function BonsLivraisonListPage() {
         clientFilter={isLab}
         periodFilter
         columns={[
-          { id: 'number', label: 'Numéro' },
-          { id: 'dossier', label: 'Dossier' },
+          { id: 'number', label: 'Code BLC' },
+          { id: 'date', label: 'Date BLC' },
+          { id: 'bc', label: 'Code BCC' },
+          { id: 'status', label: 'Statut BLC' },
           { id: 'client', label: 'Client' },
-          { id: 'bc', label: 'BC source' },
-          { id: 'date', label: 'Date livraison' },
-          { id: 'status', label: 'Statut' },
+          { id: 'chantier', label: 'Chantier' },
+          { id: 'adresse', label: 'Adresse de livraison' },
+          { id: 'montant', label: 'Montant HT' },
+          { id: 'centre', label: 'Centre' },
+          { id: 'transmis', label: 'Transmis par' },
           { id: 'actions', label: 'Actions' },
         ]}
         visibleColumns={visible}
@@ -325,12 +185,16 @@ export default function BonsLivraisonListPage() {
             <table className="data-table data-table--compact">
               <thead>
                 <tr>
-                  {visible.number !== false && <th className="data-table__code">Numéro</th>}
-                  {visible.dossier !== false && <th className="data-table__reference">Dossier</th>}
+                  {visible.number !== false && <th className="data-table__code">Code BLC</th>}
+                  {visible.date !== false && <th>Date BLC</th>}
+                  {visible.bc !== false && <th className="data-table__code">Code BCC</th>}
+                  {visible.status !== false && <th>Statut BLC</th>}
                   {visible.client !== false && <th>Client</th>}
-                  {visible.bc !== false && <th className="data-table__code">BC source</th>}
-                  {visible.date !== false && <th>Date livraison</th>}
-                  {visible.status !== false && <th>Statut</th>}
+                  {visible.chantier !== false && <th>Chantier</th>}
+                  {visible.adresse !== false && <th>Adresse de livraison</th>}
+                  {visible.montant !== false && <th className="data-table__num">Montant HT</th>}
+                  {visible.centre !== false && <th>Centre</th>}
+                  {visible.transmis !== false && <th>Transmis par</th>}
                   {visible.actions !== false && isLab && <th className="data-table__actions">Actions</th>}
                 </tr>
               </thead>
@@ -358,24 +222,7 @@ export default function BonsLivraisonListPage() {
                           </Link>
                         </td>
                       )}
-                      {visible.dossier !== false && (
-                        <td className="data-table__reference">
-                          {bl.dossier ? (
-                            <Link
-                              to={`/dossiers/${bl.dossier_id}/bc-bl`}
-                              className="link-inline"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              {bl.dossier.reference ?? `#${bl.dossier_id}`}
-                            </Link>
-                          ) : (
-                            `#${bl.dossier_id}`
-                          )}
-                        </td>
-                      )}
-                      {visible.client !== false && (
-                        <td>{bl.dossier?.client?.name ?? bl.client?.name ?? '—'}</td>
-                      )}
+                      {visible.date !== false && <td>{formatAppDate(bl.date_livraison)}</td>}
                       {visible.bc !== false && (
                         <td className="data-table__code">
                           {bl.bon_commande_id ? (
@@ -391,7 +238,6 @@ export default function BonsLivraisonListPage() {
                           )}
                         </td>
                       )}
-                      {visible.date !== false && <td>{formatAppDate(bl.date_livraison)}</td>}
                       {visible.status !== false && (
                         <td className="data-table__status">
                           {canConfirmCommercialDocs(user) ? (
@@ -410,6 +256,18 @@ export default function BonsLivraisonListPage() {
                           )}
                         </td>
                       )}
+                      {visible.client !== false && (
+                        <td>{bl.dossier?.client?.name ?? bl.client?.name ?? '—'}</td>
+                      )}
+                      {visible.chantier !== false && <td>{bl.chantier?.name ?? '—'}</td>}
+                      {visible.adresse !== false && <td>{bl.adresse_livraison ?? '—'}</td>}
+                      {visible.montant !== false && (
+                        <td className="data-table__num">
+                          {bl.montant_ht != null ? `${Number(bl.montant_ht).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DH` : '—'}
+                        </td>
+                      )}
+                      {visible.centre !== false && <td>{bl.centre?.code ?? bl.centre_group?.code ?? '—'}</td>}
+                      {visible.transmis !== false && <td>{bl.transmis_par?.name ?? '—'}</td>}
                       {visible.actions !== false && isLab ? (
                         <td className="data-table__actions" onClick={(e) => e.stopPropagation()}>
                           {canDelete ? (

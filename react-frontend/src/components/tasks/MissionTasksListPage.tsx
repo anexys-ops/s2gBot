@@ -13,6 +13,7 @@ import { dateInputFromApi, formatAppDate } from '../../lib/appLocale'
 import { formatTechnicienOption } from '../../lib/userRolePresentation'
 import { sampleCountFromTaskForms, sampleNaturesFromTaskForms } from '../../lib/taskSampleCount'
 import TaskTestFormResults from './TaskTestFormResults'
+import TaskRapportSection, { isRapportTask } from './TaskRapportSection'
 
 /** Statuts qu'un technicien peut poser lui-même ; les autres (gel, replanification) sont réservés au responsable. */
 const MANAGER_FREE_STATUTS: string[] = ['todo', 'in_progress', 'paused', 'done', 'rejected']
@@ -667,6 +668,7 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
           </label>
         </div>
       ) : null}
+      {isRapportTask(task) ? <TaskRapportSection task={task} onDone={() => { setMessage('Rapport transmis en Référencement.'); void refresh() }} /> : null}
       {task.statut !== 'validated' && showValidatePanel ? (
         <div className="card" style={{ padding: '0.75rem 1rem', marginBottom: '1rem' }}>
           <h4 style={{ marginTop: 0 }}>Valider la tâche</h4>

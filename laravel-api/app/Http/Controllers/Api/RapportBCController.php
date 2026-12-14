@@ -96,6 +96,8 @@ class RapportBCController extends Controller
             'charge_affaires_id' => $rapport->charge_affaires_id,
             'charge_affaires' => $rapport->chargeAffaires ? ['id' => $rapport->chargeAffaires->id, 'name' => $rapport->chargeAffaires->name] : null,
             'page_garde_type' => $rapport->page_garde_type,
+            'jalon_label'    => $rapport->jalon_label,
+            'mission_task_id' => $rapport->mission_task_id,
             'reference_rapport' => $rapport->reference_rapport,
             'ref_groupe_code' => $rapport->ref_groupe_code,
             'client'         => $client ? ['id' => $client->id, 'name' => $client->name] : null,
@@ -108,6 +110,7 @@ class RapportBCController extends Controller
         return [
             'id'                => $v->id,
             'version_number'    => $v->version_number,
+            'kind'              => $v->kind ?? RapportBCVersion::KIND_UPLOAD,
             'original_filename' => $v->original_filename,
             'file_size'         => $v->file_size,
             'file_hash'         => $v->file_hash,
@@ -370,6 +373,182 @@ class RapportBCController extends Controller
             'reference' => $reference,
             'parts'     => $parts,
             'missing'   => $missing,
+        ]);
+    }
+
+    // ── Circuit du rapport (remarques V8) ─────────────────────────────────────
+
+    /** GET /rapport-bc/by-task/{task} — rapport de mission rattaché à une tâche Rapport. */
+    public function byTask(Request $request, MissionTask $task): JsonResponse
+    {
+        if (! $this->canRead($request)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $rapport = RapportBC::query()->where('mission_task_id', $task->id)->latest('id')->first();
+
+        return response()->json($rapport ? $this->formatRapport($rapport) : null);
+    }
+
+    /**
+     * POST /mission-tasks/{task}/referencement — le responsable (contrôle ou labo) joint le
+     * rapport à sa tâche Rapport et la transmet à l'assistante technique (statut Référencement).
+     */
+    public function sendToReferencement(Request $request, MissionTask $task, \App\Services\OperationsService $operations): JsonResponse
+    {
+        $user = $request->user();
+        if (! $this->canWrite($request) && (int) $task->assigned_user_id !== (int) $user?->id) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        $existing = RapportBC::query()->where('mission_task_id', $task->id)->latest('id')->first();
+        if ($existing && $existing->statut !== RapportBC::STATUT_REFERENCEMENT && $existing->reference_rapport) {
+            return response()->json(['message' => 'Ce rapport est déjà référencé ('.$existing->reference_rapport.').'], 422);
+        }
+        $hasSource = $existing?->versions()->where('kind', RapportBCVersion::KIND_SOURCE)->exists() ?? false;
+
+        $data = $request->validate([
+            'file'            => ($hasSource ? 'nullable' : 'required').'|file|max:51200',
+            'titre'           => 'nullable|string|max:255',
+            'numero_pv'       => 'nullable|string|max:80',
+            'reference_labo'  => 'nullable|string|max:80',
+            'page_garde_type' => 'nullable|string|in:'.implode(',', array_keys(RapportBC::PAGE_GARDE_TYPES)),
+        ]);
+
+        $task->loadMissing('ordreMissionLigne.ordreMission', 'ordreMissionLigne.bonCommandeLigne.bonCommande');
+        $omLine = $task->ordreMissionLigne;
+        $om = $omLine?->ordreMission;
+        $bcLine = $omLine?->bonCommandeLigne;
+        $bc = $bcLine?->bonCommande ?? ($om?->bon_commande_id ? BonCommande::query()->find($om->bon_commande_id) : null);
+        if (! $bc) {
+            return response()->json(['message' => "Cette tâche n'est rattachée à aucun bon de commande."], 422);
+        }
+        $jalon = $bcLine ? $operations->jalonForLigne($bc, $bcLine) : null;
+        $pvDefault = implode(', ', array_map('strval', $task->pv_numbers ?? [])) ?: null;
+        $isLabo = $om?->type === OrdreMission::TYPE_LABO;
+
+        $rapport = DB::transaction(function () use ($existing, $bc, $om, $task, $jalon, $data, $user, $pvDefault, $isLabo, $request) {
+            $rapport = $existing ?? new RapportBC([
+                'numero'          => RapportBC::nextNumero(),
+                'bon_commande_id' => $bc->id,
+                'created_by'      => $user?->id,
+            ]);
+            $rapport->fill([
+                'ordre_mission_id' => $om?->id,
+                'mission_task_id'  => $task->id,
+                'jalon_key'        => $jalon['key'] ?? null,
+                'jalon_label'      => $jalon['label'] ?? null,
+                'jalon_article_id' => $jalon['ref_article_id'] ?? $rapport->jalon_article_id,
+                'titre'            => ($data['titre'] ?? null) ?: ($rapport->titre ?: ($jalon['label'] ?? null)),
+                'numero_pv'        => ($data['numero_pv'] ?? null) ?: ($rapport->numero_pv ?: $pvDefault),
+                'reference_labo'   => ($data['reference_labo'] ?? null) ?: ($rapport->reference_labo ?: $task->lab_reference),
+                'page_garde_type'  => ($data['page_garde_type'] ?? null) ?: ($rapport->page_garde_type ?: ($isLabo ? 'laboratoire' : 'in_situ')),
+                'statut'           => RapportBC::STATUT_REFERENCEMENT,
+            ]);
+            if (! $rapport->jalon_article_id && ! empty($jalon['groupe_code']) && ! $rapport->ref_groupe_code) {
+                $rapport->ref_groupe_code = strtoupper((string) $jalon['groupe_code']);
+            }
+            $rapport->save();
+            $rapport->taches()->syncWithoutDetaching([$task->id]);
+
+            if ($request->hasFile('file')) {
+                $file = $request->file('file');
+                $last = $rapport->versions()->orderByDesc('version_number')->first();
+                RapportBCVersion::query()->create([
+                    'rapport_bc_id'     => $rapport->id,
+                    'version_number'    => ($last?->version_number ?? 0) + 1,
+                    'kind'              => RapportBCVersion::KIND_SOURCE,
+                    'file_path'         => $file->store("rapport-bc/{$rapport->id}", 'local'),
+                    'original_filename' => $file->getClientOriginalName(),
+                    'file_hash'         => md5_file($file->getRealPath()) ?: null,
+                    'file_size'         => $file->getSize(),
+                    'uploaded_by'       => $user?->id,
+                    'upload_notes'      => 'Rapport joint par le responsable',
+                    'created_at'        => now(),
+                ]);
+            }
+
+            if (! in_array($task->statut, [MissionTask::STATUT_DONE, MissionTask::STATUT_VALIDATED], true)) {
+                $task->update(['statut' => MissionTask::STATUT_DONE, 'completed_at' => $task->completed_at ?? now()]);
+                app(\App\Services\MissionTaskStatusService::class)->syncOrdreMissionFromTask($task);
+            }
+
+            $rapport->suivis()->create([
+                'user_id'     => $user?->id,
+                'type'        => 'statut_change',
+                'message'     => 'Rapport transmis en référencement depuis la tâche '.($task->unique_number ?? '#'.$task->id).'.',
+                'statut_from' => $existing?->statut,
+                'statut_to'   => RapportBC::STATUT_REFERENCEMENT,
+            ]);
+
+            return $rapport;
+        });
+
+        return response()->json($this->formatRapport($rapport->fresh()), $existing ? 200 : 201);
+    }
+
+    /**
+     * POST /rapport-bc/{id}/referencer — l'assistante technique choisit le chargé d'affaires :
+     * génération de la référence, de la page de garde et du document final (page de garde + rapport).
+     */
+    public function referencer(Request $request, RapportBC $rapportBC, \App\Services\RapportPageGardeService $pageGarde): JsonResponse
+    {
+        if (! $this->canWrite($request)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $data = $request->validate([
+            'charge_affaires_id' => 'required|integer|exists:users,id',
+            'page_garde_type'    => 'sometimes|nullable|string|in:'.implode(',', array_keys(RapportBC::PAGE_GARDE_TYPES)),
+            'ref_groupe_code'    => 'sometimes|nullable|string|max:20|regex:/^[A-Za-z0-9]+$/',
+            'reference_rapport'  => 'sometimes|nullable|string|max:80',
+        ]);
+
+        $statutFrom = $rapportBC->statut;
+        $this->applySignaletique($rapportBC, $data);
+        $rapportBC->refresh();
+        if (! $rapportBC->reference_rapport) {
+            $parts = $this->referenceParts($rapportBC->ordre_mission_id, $rapportBC->bon_commande_id, $rapportBC->charge_affaires_id, $rapportBC->jalon_article_id, $rapportBC->ref_groupe_code);
+            $missing = array_keys(array_filter(['centre' => ! $parts['centre'], "chargé d'affaires" => ! $parts['initiales'], "code du groupe d'articles" => ! $parts['groupe']]));
+
+            return response()->json(['message' => 'Référence impossible à générer, il manque : '.implode(', ', $missing).'.', 'missing' => $missing], 422);
+        }
+
+        $result = $pageGarde->buildFinal($rapportBC, $request->user()?->id);
+
+        DB::transaction(function () use ($rapportBC, $request, $statutFrom, $result) {
+            $rapportBC->update(['statut' => RapportBC::STATUT_VALIDE]);
+            $task = $rapportBC->missionTask;
+            if ($task && $task->statut !== MissionTask::STATUT_VALIDATED) {
+                $task->update(['statut' => MissionTask::STATUT_VALIDATED, 'validated_at' => now(), 'validated_by' => $request->user()?->id]);
+                app(\App\Services\MissionTaskStatusService::class)->syncOrdreMissionFromTask($task);
+            }
+            $rapportBC->suivis()->create([
+                'user_id'     => $request->user()?->id,
+                'type'        => 'validation',
+                'message'     => 'Référencé : '.$rapportBC->reference_rapport.($result['merged'] ? ' — page de garde fusionnée avec le rapport.' : ' — '.$result['message']),
+                'statut_from' => $statutFrom,
+                'statut_to'   => RapportBC::STATUT_VALIDE,
+            ]);
+        });
+
+        return response()->json([
+            'rapport' => $this->formatRapport($rapportBC->fresh()),
+            'merged'  => $result['merged'],
+            'message' => $result['message'],
+        ]);
+    }
+
+    /** GET /rapport-bc/{id}/page-garde — page de garde seule (selon le type choisi). */
+    public function pageGarde(Request $request, RapportBC $rapportBC, \App\Services\RapportPageGardeService $pageGarde)
+    {
+        if (! $this->canRead($request)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $pdf = $pageGarde->coverPdf($rapportBC);
+        $name = 'Page-de-garde-'.preg_replace('/[^A-Za-z0-9._-]+/', '-', (string) ($rapportBC->reference_rapport ?: $rapportBC->numero)).'.pdf';
+
+        return response($pdf, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$name.'"',
         ]);
     }
 

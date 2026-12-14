@@ -7,6 +7,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import Modal from '../../components/Modal'
 import { hasStaffCapability } from '../../lib/staffAccess'
 import StatusBadge, { rapportBcStatutBadgeProps, taskStatutBadgeProps } from '../../components/ds/StatusBadge'
+import ReferencerRapportModal from '../../components/rapport-bc/ReferencerRapportModal'
 import RapportSignaletiqueFields, {
   EMPTY_SIGNALETIQUE,
   signaletiquePayload,
@@ -49,6 +50,7 @@ export default function RapportBCDetailPage() {
   const [printTemplateId, setPrintTemplateId] = useState<number | ''>('')
   const [printLoading, setPrintLoading] = useState(false)
   const [showSignaletique, setShowSignaletique] = useState(false)
+  const [showReferencer, setShowReferencer] = useState(false)
   const [signaletique, setSignaletique] = useState<RapportSignaletiqueValue>(EMPTY_SIGNALETIQUE)
 
   const { data: rapport, isLoading } = useQuery({
@@ -340,7 +342,23 @@ export default function RapportBCDetailPage() {
       <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 16, marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 8 }}>
           <div style={{ fontWeight: 700 }}>Signalétique</div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={openSignaletique}>Modifier la signalétique</button>
+          <div className="crud-actions">
+            {rapport.statut === 'referencement' ? (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowReferencer(true)}>Référencer</button>
+            ) : null}
+            {(() => {
+              const finalV = rapport.versions?.find((v) => v.kind === 'final')
+              return finalV ? (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rapportBCApi.openFile(`/rapport-bc/${rapport.id}/versions/${finalV.id}/download`, finalV.original_filename ?? 'rapport.pdf')}>
+                  Télécharger le rapport final
+                </button>
+              ) : null
+            })()}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rapportBCApi.openFile(`/rapport-bc/${rapport.id}/page-garde`, 'page-de-garde.pdf', 'open')}>
+              Page de garde
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={openSignaletique}>Modifier la signalétique</button>
+          </div>
         </div>
         <div className="form-grid-2" style={{ fontSize: '0.85rem' }}>
           {signaletiqueRows.map(([label, val]) => (
@@ -351,6 +369,8 @@ export default function RapportBCDetailPage() {
           ))}
         </div>
       </div>
+
+      {showReferencer ? <ReferencerRapportModal rapport={rapport} onClose={() => setShowReferencer(false)} /> : null}
 
       {showSignaletique && (
         <Modal title="Signalétique du rapport" size="wide" onClose={() => setShowSignaletique(false)}>

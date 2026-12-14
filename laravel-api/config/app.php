@@ -52,4 +52,11 @@ return [
     'aliases' => Facade::defaultAliases()->merge([
         //
     ])->toArray(),
+
+    /*
+    | Remarques V8 : les BLC se créent uniquement depuis Planification › Opérations
+    | (jalons exécutés). La création directe depuis un BC reste disponible pour les tests.
+    */
+    'bl_from_bc_enabled' => (bool) env('BL_FROM_BC_ENABLED', false),
+
 ];

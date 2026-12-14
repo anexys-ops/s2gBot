@@ -456,6 +456,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('rapport-bc/signaletique-options', [RapportBCController::class, 'signaletiqueOptions']);
     Route::get('rapport-bc/jalons', [RapportBCController::class, 'jalonOptions']);
     Route::get('rapport-bc/reference-preview', [RapportBCController::class, 'referencePreview']);
+    Route::get('rapport-bc/by-task/{task}', [RapportBCController::class, 'byTask']);
+    Route::post('mission-tasks/{task}/referencement', [RapportBCController::class, 'sendToReferencement']);
+    Route::get('operations', [\App\Http\Controllers\Api\OperationsController::class, 'index']);
+    Route::post('operations/blc', [\App\Http\Controllers\Api\OperationsController::class, 'transformerEnBlc']);
     Route::get('rapport-bc/bons-commande/{bonCommande}/taches', [RapportBCController::class, 'bcTaches']);
     Route::get('rapport-bc/bons-commande/{bonCommande}', [RapportBCController::class, 'indexByBc']);
     Route::post('rapport-bc/bons-commande/{bonCommande}', [RapportBCController::class, 'store']);
@@ -463,6 +467,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('rapport-bc/{rapportBC}', [RapportBCController::class, 'update']);
     Route::delete('rapport-bc/{rapportBC}', [RapportBCController::class, 'destroy']);
     Route::get('rapport-bc/{rapportBC}/recap', [RapportBCController::class, 'recap']);
+    Route::post('rapport-bc/{rapportBC}/referencer', [RapportBCController::class, 'referencer']);
+    Route::get('rapport-bc/{rapportBC}/page-garde', [RapportBCController::class, 'pageGarde']);
     Route::get('rapport-bc/{rapportBC}/suivis', [RapportBCController::class, 'listSuivis']);
     Route::post('rapport-bc/{rapportBC}/suivis', [RapportBCController::class, 'addSuivi']);
     Route::post('rapport-bc/{rapportBC}/request-validation', [RapportBCController::class, 'requestValidation']);

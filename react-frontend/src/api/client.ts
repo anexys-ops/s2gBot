@@ -1069,6 +1069,12 @@ export type BonLivraison = {
   lab_centre_group_id?: number | null
   centre_group?: { id: number; code: string; name: string } | null
   rapport_bcs?: BonLivraisonRapport[]
+  /** Liste BLC (remarques V8) */
+  chantier?: { id: number; name: string } | null
+  adresse_livraison?: string | null
+  montant_ht?: number | null
+  centre?: { code: string; name: string } | null
+  transmis_par?: { id: number; name: string } | null
 }
 
 export const dossiersApi = {
@@ -4561,6 +4567,8 @@ export const agencesApi = {
 export type RapportBCVersion = {
   id: number
   version_number: number
+  /** upload (dépôt libre), source (rapport joint par le responsable), final (page de garde + rapport) */
+  kind?: 'upload' | 'source' | 'final'
   original_filename: string | null
   file_size: number | null
   file_hash: string | null
@@ -4599,6 +4607,8 @@ export type RapportBC = {
   ref_groupe_code?: string | null
   client?: { id: number; name: string } | null
   chantier?: { id: number; name: string } | null
+  jalon_label?: string | null
+  mission_task_id?: number | null
 }
 
 /** Champs de signalétique modifiables d'un rapport de mission. */
@@ -4707,6 +4717,52 @@ export const rapportBCApi = {
       `/rapport-bc/reference-preview?${q.toString()}`,
     )
   },
+  byTask: (taskId: number) => api<RapportBC | null>(`/rapport-bc/by-task/${taskId}`),
+  sendToReferencement: async (
+    taskId: number,
+    body: { file?: File | null; titre?: string; numero_pv?: string; reference_labo?: string; page_garde_type?: string },
+  ): Promise<RapportBC> => {
+    const token = getToken()
+    const fd = new FormData()
+    if (body.file) fd.append('file', body.file)
+    for (const k of ['titre', 'numero_pv', 'reference_labo', 'page_garde_type'] as const) {
+      const v = body[k]
+      if (v) fd.append(k, v)
+    }
+    const res = await fetch(`${API_BASE}/mission-tasks/${taskId}/referencement`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}`, Accept: 'application/json' } : { Accept: 'application/json' },
+      body: fd,
+    })
+    if (res.status === 401) handleApiUnauthorized(`/mission-tasks/${taskId}/referencement`, Boolean(token))
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error((data as { message?: string }).message || `Erreur ${res.status}`)
+    return data as RapportBC
+  },
+  referencer: (id: number, body: { charge_affaires_id: number; page_garde_type?: string | null; ref_groupe_code?: string | null }) =>
+    api<{ rapport: RapportBC; merged: boolean; message: string | null }>(`/rapport-bc/${id}/referencer`, { method: 'POST', body: JSON.stringify(body) }),
+  pageGardeUrl: (id: number) => `/api/rapport-bc/${id}/page-garde`,
+  /** Ouvre (PDF dans un nouvel onglet) ou télécharge un fichier du rapport avec le jeton de session. */
+  openFile: async (path: string, filename: string, mode: 'open' | 'download' = 'download') => {
+    const token = getToken()
+    const res = await fetch(`${API_BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    if (res.status === 401) handleApiUnauthorized(path, Boolean(token))
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}))
+      throw new Error((data as { message?: string }).message || `Erreur ${res.status}`)
+    }
+    const url = URL.createObjectURL(await res.blob())
+    if (mode === 'open') {
+      window.open(url, '_blank', 'noopener')
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      return
+    }
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+  },
   get: (id: number) => api<RapportBC>(`/rapport-bc/${id}`),
   update: (id: number, body: { titre?: string; statut?: string; notes?: string; tache_ids?: number[] } & RapportBCSignaletique) =>
     api<RapportBC>(`/rapport-bc/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
@@ -4735,6 +4791,52 @@ export const rapportBCApi = {
   addSuivi: (id: number, message: string) => api<RapportBCSuivi>(`/rapport-bc/${id}/suivis`, { method: 'POST', body: JSON.stringify({ message }) }),
   requestValidation: (id: number, body: { validator_id?: number; message?: string }) =>
     api<RapportBC>(`/rapport-bc/${id}/request-validation`, { method: 'POST', body: JSON.stringify(body) }),
+}
+
+/** Fenêtre Opérations (Planification) : un jalon planifié avec ses tâches, son rapport et son BLC. */
+export type OperationRow = {
+  key: string
+  jalon_key: string
+  jalon: { label: string; code: string | null; groupe_code: string | null }
+  quantite: number
+  unite: string | null
+  bon_commande: { id: number; numero: string; date_commande: string | null }
+  client: { id: number; name: string } | null
+  chantier: { id: number; name: string } | null
+  centre_code: string | null
+  date: string | null
+  taches_total: number
+  taches_validees: number
+  numero_pv: string | null
+  reference_labo: string | null
+  reference_rapport: string | null
+  rapport: {
+    id: number
+    numero: string
+    statut: string
+    reference_rapport: string | null
+    page_garde_type: string | null
+    download_version_id: number | null
+    has_final: boolean
+  } | null
+  bon_livraison: { id: number; numero: string; statut: string } | null
+  etat: 'execute' | 'en_cours' | 'cloture'
+  blc_ready: boolean
+  blc_blockers: string[]
+}
+
+export const operationsApi = {
+  list: (params: { client_id?: number | null; date_from?: string; date_to?: string; search?: string }) => {
+    const q = new URLSearchParams()
+    if (params.client_id) q.set('client_id', String(params.client_id))
+    if (params.date_from) q.set('date_from', params.date_from)
+    if (params.date_to) q.set('date_to', params.date_to)
+    if (params.search?.trim()) q.set('search', params.search.trim())
+    const s = q.toString()
+    return api<{ data: OperationRow[]; counts: Record<'execute' | 'en_cours' | 'cloture', number> }>(`/operations${s ? `?${s}` : ''}`)
+  },
+  transformerEnBlc: (keys: string[]) =>
+    api<{ id: number; numero: string }>('/operations/blc', { method: 'POST', body: JSON.stringify({ keys }) }),
 }
 
 /** Mesure saisie sur l'application mobile (formulaire de mesure d'une commande ou d'un chantier). */

@@ -15,10 +15,12 @@ import RapportSignaletiqueFields, {
   signaletiquePayload,
   type RapportSignaletiqueValue,
 } from '../../components/rapport-bc/RapportSignaletiqueFields'
+import ReferencerRapportModal from '../../components/rapport-bc/ReferencerRapportModal'
 
 /** Onglets et cartes : libellés et couleurs issus de rapportBcStatutBadgeProps (mêmes que les badges). */
 const TABS = [
   { key: '', label: 'Tous' },
+  { key: 'referencement', label: 'À référencer' },
   ...(['preliminaire', 'brouillon', 'valide', 'archive'] as const).map((key) => ({ key, label: rapportBcStatutBadgeProps(key).label })),
 ]
 
@@ -108,6 +110,8 @@ export default function RapportBCListPage() {
   const [signaletique, setSignaletique] = useState<RapportSignaletiqueValue>(EMPTY_SIGNALETIQUE)
   const [newBcId, setNewBcId] = useState<number | ''>('')
   const [showBcPicker, setShowBcPicker] = useState(false)
+  const [toReference, setToReference] = useState<RapportBC | null>(null)
+  const isQueue = statutFilter === 'referencement'
 
   // Fetch all rapports without filter (for stats)
   const { data: allRapports = [] } = useQuery({
@@ -293,6 +297,8 @@ export default function RapportBCListPage() {
         </Modal>
       )}
 
+      {toReference ? <ReferencerRapportModal rapport={toReference} onClose={() => setToReference(null)} /> : null}
+
       {/* Modal BC picker */}
       {showBcPicker && (
         <BcPickerModal
@@ -325,13 +331,23 @@ export default function RapportBCListPage() {
               <thead>
                 <tr>
                   <th>Numéro</th>
-                  <th>Référence</th>
-                  <th>Titre</th>
-                  <th>Statut</th>
-                  <th>BC</th>
-                  <th>Créé par</th>
-                  <th>Créé le</th>
-                  <th>Tâches</th>
+                  {isQueue ? <>
+                    <th>Client</th>
+                    <th>Chantier</th>
+                    <th>N° PV</th>
+                    <th>Réf. labo</th>
+                    <th>Jalon</th>
+                    <th>Titre</th>
+                    <th>Transmis le</th>
+                  </> : <>
+                    <th>Référence</th>
+                    <th>Titre</th>
+                    <th>Statut</th>
+                    <th>BC</th>
+                    <th>Créé par</th>
+                    <th>Créé le</th>
+                    <th>Tâches</th>
+                  </>}
                   <th className="data-table__actions">Actions</th>
                 </tr>
               </thead>
@@ -342,15 +358,28 @@ export default function RapportBCListPage() {
                       {r.numero}
                       {r.latest_version ? <span className="text-muted"> · v{r.latest_version.version_number}</span> : null}
                     </td>
-                    <td>{r.reference_rapport ?? '—'}</td>
-                    <td>{r.titre ?? '—'}</td>
-                    <td><StatutBadge statut={r.statut} /></td>
-                    <td>{r.bon_commande?.numero ?? '—'}</td>
-                    <td>{r.created_by?.name ?? '—'}</td>
-                    <td>{formatAppDate(r.created_at)}</td>
-                    <td>{r.taches_count ?? 0}</td>
+                    {isQueue ? <>
+                      <td>{r.client?.name ?? '—'}</td>
+                      <td>{r.chantier?.name ?? '—'}</td>
+                      <td>{r.numero_pv ?? '—'}</td>
+                      <td>{r.reference_labo ?? '—'}</td>
+                      <td>{r.jalon_label ?? '—'}</td>
+                      <td>{r.titre ?? '—'}</td>
+                      <td>{formatAppDate(r.updated_at ?? r.created_at)}</td>
+                    </> : <>
+                      <td>{r.reference_rapport ?? '—'}</td>
+                      <td>{r.titre ?? '—'}</td>
+                      <td><StatutBadge statut={r.statut} /></td>
+                      <td>{r.bon_commande?.numero ?? '—'}</td>
+                      <td>{r.created_by?.name ?? '—'}</td>
+                      <td>{formatAppDate(r.created_at)}</td>
+                      <td>{r.taches_count ?? 0}</td>
+                    </>}
                     <td className="data-table__actions" onClick={(e) => e.stopPropagation()}>
                       <div className="crud-actions">
+                        {r.statut === 'referencement' ? (
+                          <button type="button" className="btn btn-primary btn-sm" onClick={() => setToReference(r)}>Référencer</button>
+                        ) : null}
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate(`/rapport-bc/${r.id}`)}>Ouvrir</button>
                         <button
                           type="button"

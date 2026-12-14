@@ -455,6 +455,11 @@ class BonCommandeController extends Controller
         if (! AgencyAccess::userMayAccessBonCommande($request->user(), $bonCommande)) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
+        if (! config('app.bl_from_bc_enabled')) {
+            return response()->json([
+                'message' => 'Les BLC se créent depuis Planification › Opérations (jalons exécutés, rapports référencés et joints).',
+            ], 422);
+        }
 
         try {
             $bl = $this->workflow->createBonLivraisonFromBonCommande($bonCommande, $request->user());

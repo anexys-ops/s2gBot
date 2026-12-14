@@ -19,7 +19,15 @@ class BonLivraisonController extends Controller
     public function index(Request $request): JsonResponse
     {
         $q = BonLivraison::query()
-            ->with(['dossier', 'client', 'clientContact', 'lignes', 'bonCommande']);
+            ->with([
+                'dossier.site:id,name,address',
+                'client',
+                'clientContact',
+                'lignes.bonCommandeLigne:id,prix_unitaire_ht',
+                'bonCommande.quote.deliveryAddress',
+                'centreGroup:id,code,name',
+                'createur:id,name',
+            ]);
         ListQuery::sort($q, $request, [
             'created_at' => 'bons_livraison.created_at',
             'date' => 'bons_livraison.date_livraison',
@@ -46,15 +54,35 @@ class BonLivraisonController extends Controller
                     ->orWhereHas('bonCommande', fn ($bcq) => $bcq->where('numero', 'like', $like));
             });
         }
-        if ($request->user()->isLab()) {
-            return response()->json($q->get());
+        if (! $request->user()->isLab()) {
+            if (! $request->user()->client_id) {
+                return response()->json(['message' => 'Non autorisé'], 403);
+            }
+            $q->where('client_id', $request->user()->client_id);
         }
-        if (! $request->user()->client_id) {
-            return response()->json(['message' => 'Non autorisé'], 403);
-        }
-        $q->where('client_id', $request->user()->client_id);
 
-        return response()->json($q->get());
+        return response()->json($q->get()->map(fn (BonLivraison $bl) => $this->listRow($bl))->values());
+    }
+
+    /** Ligne de la liste BLC : chantier, adresse de livraison, montant HT, centre, transmis par. */
+    private function listRow(BonLivraison $bl): array
+    {
+        $row = $bl->toArray();
+        $address = $bl->bonCommande?->quote?->deliveryAddress;
+        $row['chantier'] = $bl->dossier?->site ? ['id' => $bl->dossier->site->id, 'name' => $bl->dossier->site->name] : null;
+        $row['adresse_livraison'] = $address ? $address->labelFormatted() : ($bl->dossier?->site?->address ?: null);
+        $row['montant_ht'] = round((float) $bl->lignes->sum(function ($l) {
+            if ($l->montant_ht !== null) {
+                return (float) $l->montant_ht;
+            }
+
+            return (float) ($l->bonCommandeLigne?->prix_unitaire_ht ?? 0) * (float) ($l->quantite_livree ?? 0);
+        }), 2);
+        $row['centre'] = $bl->centreGroup ? ['code' => $bl->centreGroup->code, 'name' => $bl->centreGroup->name] : null;
+        $row['bonCommande'] = $bl->bonCommande ? ['id' => $bl->bonCommande->id, 'numero' => $bl->bonCommande->numero] : null;
+        $row['transmis_par'] = $bl->createur ? ['id' => $bl->createur->id, 'name' => $bl->createur->name] : null;
+
+        return $row;
     }
 
     public function show(Request $request, BonLivraison $bonLivraison): JsonResponse

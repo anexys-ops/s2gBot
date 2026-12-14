@@ -13,6 +13,8 @@ class RapportBC extends Model
     protected $table = 'rapport_bcs';
 
     public const STATUT_BROUILLON    = 'brouillon';
+    /** Rapport joint par le responsable (contrôle ou labo), en attente de l'assistante technique. */
+    public const STATUT_REFERENCEMENT = 'referencement';
     public const STATUT_PRELIMINAIRE = 'preliminaire';
     public const STATUT_VALIDE       = 'valide';
     public const STATUT_ARCHIVE      = 'archive';
@@ -30,7 +32,10 @@ class RapportBC extends Model
         'statut',
         'bon_commande_id',
         'ordre_mission_id',
+        'mission_task_id',
         'jalon_article_id',
+        'jalon_key',
+        'jalon_label',
         'numero_pv',
         'reference_labo',
         'charge_affaires_id',
@@ -134,6 +139,11 @@ class RapportBC extends Model
     public function ordreMission(): BelongsTo
     {
         return $this->belongsTo(OrdreMission::class, 'ordre_mission_id');
+    }
+
+    public function missionTask(): BelongsTo
+    {
+        return $this->belongsTo(MissionTask::class, 'mission_task_id');
     }
 
     public function jalonArticle(): BelongsTo

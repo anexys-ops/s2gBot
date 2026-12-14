@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RapportBCVersion extends Model
 {
+    public const KIND_UPLOAD = 'upload';
+    public const KIND_SOURCE = 'source';
+    public const KIND_FINAL  = 'final';
+
     protected $table = 'rapport_bc_versions';
 
     public $timestamps = false;
@@ -14,6 +18,7 @@ class RapportBCVersion extends Model
     protected $fillable = [
         'rapport_bc_id',
         'version_number',
+        'kind',
         'file_path',
         'original_filename',
         'file_hash',

@@ -21,6 +21,13 @@ class BonCommandeWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Création BLC depuis un BC désactivée en production (remarques V8) : activée pour ces scénarios.
+        config(['app.bl_from_bc_enabled' => true]);
+    }
+
     public function test_quotes_index_includes_document_chain_from_bon_commande(): void
     {
         $client = Client::query()->create(['name' => 'Quote Chain Co']);

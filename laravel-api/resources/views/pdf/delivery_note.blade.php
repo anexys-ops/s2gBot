@@ -21,6 +21,78 @@
     $bc = $bonLivraison->bonCommande;
 @endphp
     @include('pdf.partials.branding-header', ['layoutConfig' => $layoutConfig ?? [], 'brandingLogoDataUri' => $brandingLogoDataUri ?? null])
+@php
+    $jalonLines = $bonLivraison->lignes->filter(fn ($l) => !empty($l->jalon_key));
+@endphp
+@if($jalonLines->isNotEmpty())
+@php
+    $dossier = $bonLivraison->dossier;
+    $client = $bonLivraison->client;
+    $affaire = $dossier?->site?->name ?: ($dossier?->titre ?: '—');
+    $centre = $bonLivraison->centreGroup?->name;
+    $livrables = $jalonLines->groupBy(fn ($l) => trim((string) $l->libelle))->map(function ($lines, $libelle) {
+        $qty = $lines->sum(fn ($l) => (float) $l->quantite_livree);
+        $refs = $lines->map(function ($l) {
+            $q = (float) $l->quantite_livree;
+            $u = $l->unite ?: 'U';
+            return trim(($l->reference ?: '—').'..'.(fmod($q, 1.0) == 0.0 ? (int) $q : $q).$u);
+        })->implode(' / ');
+        return ['libelle' => $libelle, 'refs' => $refs, 'qty' => fmod($qty, 1.0) == 0.0 ? (int) $qty : $qty];
+    });
+@endphp
+    <style>
+        .blc td, .blc th { border: 1px solid #333; padding: 7px; font-size: 10.5px; vertical-align: top; }
+        .blc th { background: #d1d5db; text-align: center; }
+        .box { border: 1px solid #333; padding: 10px; margin-top: 12px; }
+        .lbl { font-weight: bold; }
+    </style>
+    <table style="margin-top: 8px; border: none;">
+        <tr>
+            <td style="border: 1px solid #333; width: 55%; font-size: 15px; font-weight: bold; padding: 12px;">BON DE LIVRAISON N° {{ $bonLivraison->numero }}</td>
+            <td style="border: none; padding-left: 20px;">{{ $centre ? $centre.', le' : 'Le' }} <strong>{{ $bonLivraison->date_livraison?->format('d/m/Y') ?? now()->format('d/m/Y') }}</strong></td>
+        </tr>
+    </table>
+    <table style="border: none; margin-top: 10px;">
+        <tr>
+            <td style="border: none; width: 40%;"></td>
+            <td style="border: 1px solid #333; text-align: center; padding: 18px; font-weight: bold;">{{ $client?->name ?? '—' }}</td>
+        </tr>
+    </table>
+    <table class="blc">
+        <tr><td colspan="2"><span class="lbl">Affaire :</span> {{ $affaire }}</td></tr>
+        <tr>
+            <td style="width: 50%;"><span class="lbl">Code client :</span> {{ $client?->prolab_code ?: ($client?->id ? 'CL-'.$client->id : '—') }}</td>
+            <td><span class="lbl">Service émetteur :</span> {{ $centre ?? '' }}</td>
+        </tr>
+        <tr>
+            <td><span class="lbl">Commande N° :</span> {{ $bc?->numero ?? '—' }}</td>
+            <td><span class="lbl">Initiateur :</span> {{ $bonLivraison->createur?->name ?? '—' }}</td>
+        </tr>
+    </table>
+    <table class="blc">
+        <thead><tr><th style="width: 34%;">Livrables</th><th>Références</th><th style="width: 14%;">Quantité</th></tr></thead>
+        <tbody>
+        @foreach($livrables as $l)
+            <tr><td>{{ $l['libelle'] }}</td><td>{{ $l['refs'] }}</td><td style="text-align: center;">{{ $l['qty'] }}</td></tr>
+        @endforeach
+        </tbody>
+    </table>
+    <table class="blc">
+        <tr>
+            <td style="width: 50%;"><span class="lbl">Transmis par :</span> {{ $bonLivraison->createur?->name ?? '' }}</td>
+            <td><span class="lbl">Accusé par :</span></td>
+        </tr>
+        <tr>
+            <td><span class="lbl">Date d'envoi :</span> {{ $bonLivraison->date_livraison?->format('d/m/Y') ?? '' }}</td>
+            <td><span class="lbl">Date réception :</span></td>
+        </tr>
+        <tr>
+            <td style="height: 70px; text-align: center; font-weight: bold;">Visa Laboratoire</td>
+            <td style="text-align: center; font-weight: bold;">Visa client</td>
+        </tr>
+    </table>
+    <div class="box" style="min-height: 40px;"><span class="lbl">Observation :</span> {{ $bonLivraison->notes }}</div>
+@else
     <h1>Bon de livraison n° {{ $bonLivraison->numero }}</h1>
     <p class="meta">Date livraison : {{ $bonLivraison->date_livraison?->format('d/m/Y') ?? '—' }}</p>
     @if($showClientName)
@@ -85,5 +157,6 @@
         @endif
     </div>
     @endif
+@endif
 </body>
 </html>

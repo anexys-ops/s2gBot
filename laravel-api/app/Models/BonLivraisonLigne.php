@@ -13,10 +13,20 @@ class BonLivraisonLigne extends Model
     protected $fillable = [
         'bon_livraison_id',
         'bon_commande_ligne_id',
+        'rapport_bc_id',
+        'jalon_key',
         'ref_article_id',
         'libelle',
+        'reference',
         'quantite_livree',
+        'unite',
+        'montant_ht',
     ];
+
+    public function rapportBc(): BelongsTo
+    {
+        return $this->belongsTo(RapportBC::class, 'rapport_bc_id');
+    }
 
     public function bonLivraison(): BelongsTo
     {

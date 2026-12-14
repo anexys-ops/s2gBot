@@ -1,0 +1,268 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\BonCommande;
+use App\Models\BonCommandeLigne;
+use App\Models\BonLivraisonLigne;
+use App\Models\Catalogue\Article;
+use App\Models\MissionTask;
+use App\Models\RapportBC;
+use App\Models\RapportBCVersion;
+use Illuminate\Support\Collection;
+
+/**
+ * Fenêtre « Opérations » (remarques V8) : un jalon planifié = un jalon du devis d'un BC
+ * (ou une ligne de BC hors jalon), avec ses tâches, son rapport de mission et son BLC.
+ *
+ * - executes : toutes les tâches du jalon sont validées et il n'est pas encore dans un BLC ;
+ * - en_cours : au moins une tâche n'est pas validée ;
+ * - clotures : le jalon figure dans un BLC (rapport livré au client).
+ */
+class OperationsService
+{
+    public const ETAT_EXECUTE = 'execute';
+
+    public const ETAT_EN_COURS = 'en_cours';
+
+    public const ETAT_CLOTURE = 'cloture';
+
+    /** Statuts de tâche ignorés pour l'avancement (annulées). */
+    private const IGNORED_TASK_STATUTS = [MissionTask::STATUT_REJECTED];
+
+    public function __construct(private readonly DevisJalonResolver $jalonResolver) {}
+
+    /**
+     * Jalon d'une ligne de BC : clé stable, libellé, code, groupe d'articles, quantité.
+     *
+     * @return array{key: string, label: string, code: ?string, ref_article_id: ?int, groupe_code: ?string, quantite: float, unite: ?string, montant_ht: ?float}
+     */
+    public function jalonForLigne(BonCommande $bc, BonCommandeLigne $ligne): array
+    {
+        $bc->loadMissing('quote:id,meta');
+        $match = $this->jalonResolver->jalonsForLigne($bc, $ligne)[0] ?? null;
+        if ($match !== null && $match['id'] !== '') {
+            $meta = collect($bc->quote?->meta['devis_jalons'] ?? [])->firstWhere('id', $match['id']) ?? [];
+            $refArticleId = isset($meta['ref_article_id']) ? (int) $meta['ref_article_id'] : null;
+
+            return [
+                'key' => 'j:'.$match['id'],
+                'label' => $match['label'] !== '' ? $match['label'] : (string) $ligne->libelle,
+                'code' => $match['code'] ?? null,
+                'ref_article_id' => $refArticleId ?: null,
+                'groupe_code' => $refArticleId ? Article::query()->whereKey($refArticleId)->value('groupe_code') : null,
+                'quantite' => (float) ($meta['quantity'] ?? 1),
+                'unite' => $meta['unite'] ?? null,
+                'montant_ht' => isset($meta['montant_ht']) ? (float) $meta['montant_ht'] : null,
+            ];
+        }
+
+        $article = $ligne->ref_article_id ? Article::query()->find($ligne->ref_article_id, ['id', 'code', 'groupe_code', 'unite']) : null;
+
+        return [
+            'key' => 'l:'.$ligne->id,
+            'label' => (string) $ligne->libelle,
+            'code' => $article?->code,
+            'ref_article_id' => null,
+            'groupe_code' => $article?->groupe_code,
+            'quantite' => (float) $ligne->quantite,
+            'unite' => $article?->unite,
+            'montant_ht' => $ligne->montant_ht !== null ? (float) $ligne->montant_ht : null,
+        ];
+    }
+
+    /**
+     * @param  array{client_id?: ?int, date_from?: ?string, date_to?: ?string, search?: ?string}  $filters
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function list(array $filters = []): Collection
+    {
+        $tasks = MissionTask::query()
+            ->select('mission_tasks.*')
+            ->join('ordre_mission_lignes', 'ordre_mission_lignes.id', '=', 'mission_tasks.ordre_mission_ligne_id')
+            ->join('bons_commande_lignes', 'bons_commande_lignes.id', '=', 'ordre_mission_lignes.bon_commande_ligne_id')
+            ->join('bons_commande', 'bons_commande.id', '=', 'bons_commande_lignes.bon_commande_id')
+            ->whereNull('bons_commande.deleted_at')
+            ->when($filters['client_id'] ?? null, fn ($q, $clientId) => $q->where('bons_commande.client_id', $clientId))
+            ->with([
+                'ordreMissionLigne:id,ordre_mission_id,bon_commande_ligne_id,libelle',
+                'ordreMissionLigne.bonCommandeLigne:id,bon_commande_id,ref_article_id,libelle,quantite,montant_ht',
+            ])
+            ->get();
+
+        $bcIds = $tasks->map(fn (MissionTask $t) => $t->ordreMissionLigne?->bonCommandeLigne?->bon_commande_id)->filter()->unique()->values();
+        $bcs = BonCommande::query()
+            ->whereIn('id', $bcIds)
+            ->with(['quote:id,meta', 'client:id,name', 'dossier:id,reference,titre,site_id', 'dossier.site:id,name', 'centreGroup:id,code'])
+            ->get()
+            ->keyBy('id');
+
+        $groups = [];
+        $jalonCache = [];
+        foreach ($tasks as $task) {
+            $ligne = $task->ordreMissionLigne?->bonCommandeLigne;
+            $bc = $ligne ? $bcs->get($ligne->bon_commande_id) : null;
+            if (! $ligne || ! $bc) {
+                continue;
+            }
+            $jalon = $jalonCache[$ligne->id] ??= $this->jalonForLigne($bc, $ligne);
+            $gk = $bc->id.'|'.$jalon['key'];
+
+            if (! isset($groups[$gk])) {
+                $groups[$gk] = [
+                    'key' => $gk,
+                    'jalon_key' => $jalon['key'],
+                    'jalon' => [
+                        'label' => $jalon['label'],
+                        'code' => $jalon['code'],
+                        'groupe_code' => $jalon['groupe_code'],
+                    ],
+                    'quantite' => $jalon['quantite'],
+                    'unite' => $jalon['unite'],
+                    'montant_ht' => $jalon['montant_ht'],
+                    'bon_commande' => ['id' => $bc->id, 'numero' => $bc->numero, 'date_commande' => $bc->date_commande?->format('Y-m-d')],
+                    'client' => $bc->client ? ['id' => $bc->client->id, 'name' => $bc->client->name] : null,
+                    'chantier' => $bc->dossier?->site ? ['id' => $bc->dossier->site->id, 'name' => $bc->dossier->site->name] : null,
+                    'centre_code' => $bc->centreGroup?->code,
+                    'pv_numbers' => [],
+                    'lab_references' => [],
+                    'taches_total' => 0,
+                    'taches_validees' => 0,
+                    'date' => null,
+                ];
+            }
+
+            $g = &$groups[$gk];
+            if (! in_array($task->statut, self::IGNORED_TASK_STATUTS, true)) {
+                $g['taches_total']++;
+                if ($task->statut === MissionTask::STATUT_VALIDATED) {
+                    $g['taches_validees']++;
+                }
+            }
+            foreach ($task->pv_numbers ?? [] as $pv) {
+                $g['pv_numbers'][] = (string) $pv;
+            }
+            if ($task->lab_reference) {
+                $g['lab_references'][] = (string) $task->lab_reference;
+            }
+            $d = $task->planned_date?->format('Y-m-d') ?? $task->due_date?->format('Y-m-d');
+            if ($d !== null && ($g['date'] === null || $d < $g['date'])) {
+                $g['date'] = $d;
+            }
+            unset($g);
+        }
+
+        if ($groups === []) {
+            return collect();
+        }
+
+        // Rapports de mission par jalon (le plus récent avec référence en priorité).
+        $rapports = RapportBC::query()
+            ->whereIn('bon_commande_id', $bcIds)
+            ->whereNotNull('jalon_key')
+            ->with(['versions' => fn ($q) => $q->orderByDesc('version_number')])
+            ->orderByRaw('reference_rapport is null')
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy(fn (RapportBC $r) => $r->bon_commande_id.'|'.$r->jalon_key)
+            ->map(fn (Collection $c) => $c->first());
+
+        // Jalons déjà livrés (BLC).
+        $blLines = BonLivraisonLigne::query()
+            ->whereNotNull('jalon_key')
+            ->whereHas('bonLivraison', fn ($q) => $q->whereIn('bon_commande_id', $bcIds))
+            ->with('bonLivraison:id,numero,bon_commande_id,statut,date_livraison')
+            ->get()
+            ->keyBy(fn (BonLivraisonLigne $l) => $l->bonLivraison?->bon_commande_id.'|'.$l->jalon_key);
+
+        $search = trim((string) ($filters['search'] ?? ''));
+
+        return collect($groups)
+            ->map(function (array $g) use ($rapports, $blLines) {
+                $rapport = $rapports->get($g['key']);
+                $bl = $blLines->get($g['key'])?->bonLivraison;
+                $g['pv_numbers'] = array_values(array_unique($g['pv_numbers']));
+                $g['lab_references'] = array_values(array_unique($g['lab_references']));
+                $g['date'] ??= $g['bon_commande']['date_commande'];
+
+                $final = $rapport?->versions->firstWhere('kind', RapportBCVersion::KIND_FINAL);
+                $downloadable = $final ?? $rapport?->versions->first(fn (RapportBCVersion $v) => (bool) $v->file_path);
+
+                $g['rapport'] = $rapport ? [
+                    'id' => $rapport->id,
+                    'numero' => $rapport->numero,
+                    'statut' => $rapport->statut,
+                    'reference_rapport' => $rapport->reference_rapport,
+                    'numero_pv' => $rapport->numero_pv,
+                    'reference_labo' => $rapport->reference_labo,
+                    'page_garde_type' => $rapport->page_garde_type,
+                    'download_version_id' => $downloadable?->id,
+                    'has_final' => (bool) $final,
+                ] : null;
+                $g['numero_pv'] = $rapport?->numero_pv ?: (implode(', ', $g['pv_numbers']) ?: null);
+                $g['reference_labo'] = $rapport?->reference_labo ?: (implode(', ', $g['lab_references']) ?: null);
+                $g['reference_rapport'] = $rapport?->reference_rapport;
+                $g['bon_livraison'] = $bl ? ['id' => $bl->id, 'numero' => $bl->numero, 'statut' => $bl->statut] : null;
+
+                $allValidated = $g['taches_total'] > 0 && $g['taches_validees'] === $g['taches_total'];
+                $g['etat'] = $bl ? self::ETAT_CLOTURE : ($allValidated ? self::ETAT_EXECUTE : self::ETAT_EN_COURS);
+                $g['blc_ready'] = $g['etat'] === self::ETAT_EXECUTE
+                    && $rapport?->reference_rapport
+                    && $downloadable !== null;
+                $g['blc_blockers'] = $this->blockers($g, $rapport, $downloadable);
+                unset($g['lab_references']);
+
+                return $g;
+            })
+            ->filter(fn (array $g) => $this->inPeriod($g['date'], $filters['date_from'] ?? null, $filters['date_to'] ?? null))
+            ->filter(fn (array $g) => $search === '' || $this->matches($g, $search))
+            ->sortByDesc('date')
+            ->values();
+    }
+
+    /** @return list<string> */
+    private function blockers(array $g, ?RapportBC $rapport, ?RapportBCVersion $downloadable): array
+    {
+        $out = [];
+        if ($g['taches_total'] === 0 || $g['taches_validees'] < $g['taches_total']) {
+            $out[] = 'tâches non toutes validées';
+        }
+        if (! $rapport?->reference_rapport) {
+            $out[] = 'référence rapport non générée';
+        }
+        if ($downloadable === null) {
+            $out[] = 'rapport non joint';
+        }
+
+        return $out;
+    }
+
+    private function inPeriod(?string $date, ?string $from, ?string $to): bool
+    {
+        if (! $from && ! $to) {
+            return true;
+        }
+        if ($date === null) {
+            return false;
+        }
+
+        return (! $from || $date >= $from) && (! $to || $date <= $to);
+    }
+
+    private function matches(array $g, string $search): bool
+    {
+        $haystack = implode(' ', array_filter([
+            $g['client']['name'] ?? null,
+            $g['chantier']['name'] ?? null,
+            $g['bon_commande']['numero'] ?? null,
+            $g['jalon']['label'] ?? null,
+            $g['jalon']['code'] ?? null,
+            $g['numero_pv'] ?? null,
+            $g['reference_labo'] ?? null,
+            $g['reference_rapport'] ?? null,
+            $g['bon_livraison']['numero'] ?? null,
+        ]));
+
+        return mb_stripos($haystack, $search) !== false;
+    }
+}

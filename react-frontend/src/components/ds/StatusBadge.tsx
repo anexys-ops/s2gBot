@@ -216,6 +216,7 @@ export function rapportBcStatutBadgeProps(
 ): Pick<StatusBadgeProps, 'variant' | 'children'> & { label: string } {
   const map: Record<string, { label: string; variant: StatusBadgeVariant }> = {
     brouillon: { label: 'Brouillon', variant: 'neutral' },
+    referencement: { label: 'Référencement', variant: 'info' },
     preliminaire: { label: 'Préliminaire', variant: 'warning' },
     valide: { label: 'Validé', variant: 'success' },
     archive: { label: 'Archivé', variant: 'neutral' },
@@ -292,7 +293,7 @@ export const SAMPLE_STATUT_KEYS = ['en_transit', 'receptionne', 'imprime', 'stoc
 export const SAMPLE_STATUT_LABELS = labelsOf(sampleStatutBadgeProps, SAMPLE_STATUT_KEYS)
 export const EXPENSE_REPORT_STATUT_LABELS = labelsOf(expenseReportStatutBadgeProps, ['brouillon', 'soumis', 'valide', 'rembourse', 'rejete'])
 export const LAB_REPORT_STATUT_LABELS = labelsOf(labReportStatutBadgeProps, ['brouillon', 'en_validation', 'valide', 'signe', 'emis'])
-export const RAPPORT_BC_STATUT_LABELS = labelsOf(rapportBcStatutBadgeProps, ['brouillon', 'preliminaire', 'valide', 'archive'])
+export const RAPPORT_BC_STATUT_LABELS = labelsOf(rapportBcStatutBadgeProps, ['brouillon', 'referencement', 'preliminaire', 'valide', 'archive'])
 export const ESSAY_FORM_STATUT_LABELS = labelsOf(essayFormStatutBadgeProps, ['not_started', 'draft', 'submitted', 'correction_requested', 'validated'])
 
 /** Résultat d'un étalonnage / d'une vérification d'équipement : ok | ok_with_reserve | failed */

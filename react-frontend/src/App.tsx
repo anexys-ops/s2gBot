@@ -58,6 +58,7 @@ const FichesTechniquesPage = lazy(() => import('./pages/labo/FichesTechniquesPag
 const TerrainTasksPage = lazy(() => import('./pages/terrain/TerrainTasksPage'))
 const ExpenseReportsPage = lazy(() => import('./pages/terrain/ExpenseReportsPage'))
 const PlanningGlobalPage = lazy(() => import('./pages/planning/PlanningGlobalPage'))
+const OperationsPage = lazy(() => import('./pages/planning/OperationsPage'))
 const ReportsLayout = lazy(() => import('./pages/reports/ReportsLayout'))
 const HelpOpenApiPage = lazy(() => import('./pages/HelpOpenApiPage'))
 const HelpCenterPage = lazy(() => import('./pages/HelpCenterPage'))
@@ -338,6 +339,7 @@ function AppRoutes() {
         <Route path="notes-de-frais" element={<ExpenseReportsPage />} />
         <Route path="notes-de-frais/:id" element={<ExpenseReportsPage />} />
         <Route path="planning" element={<PlanningGlobalPage />} />
+        <Route path="planning/operations" element={<OperationsPage />} />
         <Route path="aide" element={<HelpCenterPage />} />
         <Route path="aide/api" element={<HelpOpenApiPage />} />
         <Route path="orders" element={<Orders />} />

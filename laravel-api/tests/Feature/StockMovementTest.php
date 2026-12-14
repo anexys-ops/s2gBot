@@ -18,6 +18,13 @@ class StockMovementTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Création BLC depuis un BC désactivée en production (remarques V8) : activée pour ces scénarios.
+        config(['app.bl_from_bc_enabled' => true]);
+    }
+
     public function test_validating_bl_decrements_tracked_product_stock_once(): void
     {
         $client = Client::query()->create(['name' => 'Stock Co']);

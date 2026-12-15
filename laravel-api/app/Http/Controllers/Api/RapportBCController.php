@@ -897,6 +897,13 @@ class RapportBCController extends Controller
         if (! $this->canPublish($request)) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
+        // Rapport déjà livré dans un BLC : le supprimer désalignerait le BLC et les Opérations.
+        $bl = \App\Models\BonLivraisonLigne::query()->where('rapport_bc_id', $rapportBC->id)->with('bonLivraison:id,numero')->first();
+        if ($bl) {
+            return response()->json([
+                'message' => 'Ce rapport figure dans le BLC '.($bl->bonLivraison?->numero ?? '').' : supprimez d\'abord ce BLC (brouillon) ou archivez le rapport.',
+            ], 422);
+        }
 
         foreach ($rapportBC->versions as $version) {
             if ($version->file_path) {

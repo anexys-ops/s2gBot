@@ -88,6 +88,9 @@ class OperationsService
             ->join('ordres_mission', 'ordres_mission.id', '=', 'ordre_mission_lignes.ordre_mission_id')
             ->whereNull('bons_commande.deleted_at')
             ->whereNull('ordres_mission.deleted_at')
+            // BC ou OM annulé : plus d'opération à suivre ni à livrer.
+            ->where('bons_commande.statut', '!=', BonCommande::STATUT_ANNULE)
+            ->where('ordres_mission.statut', '!=', \App\Models\OrdreMission::STATUT_ANNULE)
             ->when($filters['client_id'] ?? null, fn ($q, $clientId) => $q->where('bons_commande.client_id', $clientId))
             ->with([
                 'ordreMissionLigne:id,ordre_mission_id,bon_commande_ligne_id,libelle',
@@ -213,6 +216,11 @@ class OperationsService
             if ($r->ordre_mission_id && isset($groupByOm[$r->bon_commande_id.'|'.$r->jalon_key.'|'.$r->ordre_mission_id])) {
                 return $groupByOm[$r->bon_commande_id.'|'.$r->jalon_key.'|'.$r->ordre_mission_id];
             }
+            // Rapport lié à une tâche ou à un ordre de mission absents de ces opérations (OM supprimé,
+            // autre planification) : jamais recollé ailleurs (ex. RAP-2026-0007 de l'OM-T-2026-0113 supprimé).
+            if ($r->mission_task_id || $r->ordre_mission_id) {
+                return null;
+            }
             $candidates = $groupsByBcJalon[$r->bon_commande_id.'|'.$r->jalon_key] ?? [];
 
             if (count($candidates) === 1) {
@@ -313,6 +321,7 @@ class OperationsService
                 $allValidated = $g['taches_total'] > 0 && $g['taches_validees'] === $g['taches_total'];
                 $g['etat'] = $bl ? self::ETAT_CLOTURE : ($allValidated ? self::ETAT_EXECUTE : self::ETAT_EN_COURS);
                 $g['blc_ready'] = $g['etat'] === self::ETAT_EXECUTE
+                    && in_array($rapport?->statut, [RapportBC::STATUT_VALIDE, RapportBC::STATUT_ARCHIVE], true)
                     && $rapport?->reference_rapport
                     && $downloadable !== null;
                 $g['blc_blockers'] = $this->blockers($g, $rapport, $downloadable);
@@ -335,6 +344,8 @@ class OperationsService
         }
         if (! $rapport?->reference_rapport) {
             $out[] = 'référence rapport non générée';
+        } elseif (! in_array($rapport->statut, [RapportBC::STATUT_VALIDE, RapportBC::STATUT_ARCHIVE], true)) {
+            $out[] = 'rapport non validé';
         }
         if ($downloadable === null) {
             $out[] = 'rapport non joint';

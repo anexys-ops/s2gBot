@@ -139,7 +139,10 @@ class RapportTaskSyncService
 
         // Rapport de mission de la tâche : compléter le PV / la réf. labo restés vides.
         $pvText = implode(', ', $rapportTask->pv_numbers ?? []) ?: null;
-        RapportBC::query()->where('mission_task_id', $rapportTask->id)->get()
+        // Rapport validé ou archivé : son PDF est déjà généré, la signalétique n'est plus réécrite.
+        RapportBC::query()->where('mission_task_id', $rapportTask->id)
+            ->whereNotIn('statut', [RapportBC::STATUT_VALIDE, RapportBC::STATUT_ARCHIVE])
+            ->get()
             ->each(function (RapportBC $rapport) use ($pvText, $rapportTask, $oldPvText, $oldLabRef) {
                 // Vide, ou encore égal à la valeur reprise automatiquement : suit la tâche.
                 // Une valeur saisie à la main dans le rapport n'est jamais écrasée.

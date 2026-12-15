@@ -289,8 +289,13 @@ class OrdreMissionController extends Controller
                 $validated['date_fin'] = now();
             }
         }
+        $wasCancelled = $ordreMission->statut === OrdreMission::STATUT_ANNULE;
         $ordreMission->update($validated);
-        $ordreMission->syncMissionTasksFromLignes();
+        if (! $wasCancelled && $ordreMission->statut === OrdreMission::STATUT_ANNULE) {
+            \App\Services\DocumentCancellationService::cancelOrdreMission($ordreMission);
+        } else {
+            $ordreMission->syncMissionTasksFromLignes();
+        }
 
         return response()->json($ordreMission->fresh()->load(self::WITH));
     }

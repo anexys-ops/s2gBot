@@ -548,6 +548,11 @@ class MissionTaskController extends Controller
         PlanningHuman::query()->where('mission_task_id', $task->id)->delete();
         PlanningEquipment::query()->where('mission_task_id', $task->id)->delete();
         $task->delete();
+        // La ligne d'OM suit (annulée) et l'OM est recalculé : la tâche n'est pas recréée.
+        if ($ligne = $task->ordreMissionLigne) {
+            $ligne->update(['statut' => 'annule']);
+            app(\App\Services\MissionTaskStatusService::class)->syncOrdreMissionStatus($ligne->ordreMission);
+        }
 
         return response()->json(null, 204);
     }

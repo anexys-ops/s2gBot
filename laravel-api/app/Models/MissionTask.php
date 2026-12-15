@@ -97,8 +97,22 @@ class MissionTask extends Model
         });
 
         // Remarque V9 n° 1 : le PV et la réf. labo suivent jusqu'à la tâche « Rapport » de l'opération.
+        // Tâche rejetée, réactivée ou supprimée : ses PV / réf. labo sortent (ou reviennent) dans la tâche Rapport.
+        static::deleted(function (self $model) {
+            try {
+                if (! \App\Services\OperationChainService::isRapportTask($model) && (! empty($model->pv_numbers) || $model->lab_reference)) {
+                    app(\App\Services\RapportTaskSyncService::class)->afterTaskChanged($model);
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
+
         static::saved(function (self $model) {
-            if (! $model->wasChanged(['pv_numbers', 'lab_reference']) && ! $model->wasRecentlyCreated) {
+            $statutToggled = $model->wasChanged('statut')
+                && in_array(self::STATUT_REJECTED, [$model->statut, $model->getOriginal('statut')], true)
+                && (! empty($model->pv_numbers) || $model->lab_reference);
+            if (! $statutToggled && ! $model->wasChanged(['pv_numbers', 'lab_reference']) && ! $model->wasRecentlyCreated) {
                 return;
             }
             try {

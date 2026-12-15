@@ -115,6 +115,10 @@ class MissionTaskStatusService
         if (! $ordreMission) {
             return;
         }
+        // OM annulé (à la main ou par l'annulation du BC) : une mise à jour de tâche ne le réactive pas.
+        if ($ordreMission->statut === OrdreMission::STATUT_ANNULE) {
+            return;
+        }
 
         $lignes = $ordreMission->lignes()->get();
         if ($lignes->isEmpty()) {

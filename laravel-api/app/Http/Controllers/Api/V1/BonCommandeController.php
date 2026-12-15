@@ -179,8 +179,12 @@ class BonCommandeController extends Controller
             $data['bc_client_recu_le'] = $data['bc_client_en_attente'] ? null : now()->toDateString();
         }
         if ($data !== []) {
+            $wasCancelled = $bonCommande->statut === BonCommande::STATUT_ANNULE;
             $bonCommande->update($data);
             $bonCommande->refresh();
+            if (! $wasCancelled && $bonCommande->statut === BonCommande::STATUT_ANNULE) {
+                \App\Services\DocumentCancellationService::cancelBonCommande($bonCommande);
+            }
             ClientContactDocument::assertBelongsToClient($bonCommande->contact_id, (int) $bonCommande->client_id);
         }
 

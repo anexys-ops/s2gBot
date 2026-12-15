@@ -125,6 +125,43 @@ class RemarquesV9Test extends TestCase
         $rows = collect($this->getJson('/api/operations')->json('data'));
         $this->assertSame('cloture', $rows->firstWhere('chain_ordre_mission_id', $s['omT']->id)['etat']);
         $this->assertEquals(0, $rows->firstWhere('chain_ordre_mission_id', $s['omT2']->id)['montant_ht']);
+
+        // Le BLC des Opérations (ligne de jalon, sans ligne de BC) peut être validé « Livré ».
+        $blId = \App\Models\BonLivraison::query()->latest('id')->value('id');
+        $this->postJson("/api/v1/bons-livraison/{$blId}/valider")->assertOk()->assertJsonPath('statut', 'livre');
+
+        // Un rapport livré dans un BLC ne peut plus être supprimé (BLC et Opérations resteraient désalignés).
+        $this->deleteJson("/api/rapport-bc/{$rid}")->assertStatus(422);
+    }
+
+    public function test_statuts_alignes_entre_documents(): void
+    {
+        $s = $this->seedV9();
+        $this->actingAs($s['admin'], 'sanctum');
+        $s['deplacement']->update(['pv_numbers' => ['CC1600']]);
+        $this->assertSame(['CC1600'], $s['rapport']->fresh()->pv_numbers);
+
+        // Tâche rejetée : son PV sort de la tâche Rapport ; réactivée : il revient.
+        $s['deplacement']->update(['statut' => MissionTask::STATUT_REJECTED]);
+        $this->assertSame([], $s['rapport']->fresh()->pv_numbers ?? []);
+        $s['deplacement']->update(['statut' => MissionTask::STATUT_IN_PROGRESS]);
+        $this->assertSame(['CC1600'], $s['rapport']->fresh()->pv_numbers);
+
+        // Tâche supprimée : ligne d'OM annulée, jamais recréée à l'ouverture des listes.
+        $laboTask = $s['laboB'][1];
+        $this->deleteJson('/api/mission-tasks/'.$laboTask->id)->assertNoContent();
+        $this->assertSame('annule', $laboTask->ordreMissionLigne->fresh()->statut);
+        \App\Models\OrdreMissionLigne::syncMissingMissionTasks(['labo', 'technicien', 'ingenieur']);
+        $s['omB']->fresh()->syncMissionTasksFromLignes();
+        $this->assertSame(0, MissionTask::query()->where('ordre_mission_ligne_id', $laboTask->ordre_mission_ligne_id)->count());
+
+        // BC annulé : OM annulés, tâches non validées rejetées, plus aucune opération ; une tâche ne réactive pas l'OM.
+        $this->putJson('/api/v1/bons-commande/'.$s['bc']->id, ['statut' => 'annule'])->assertOk();
+        $this->assertSame(OrdreMission::STATUT_ANNULE, $s['omT']->fresh()->statut);
+        $this->assertSame(MissionTask::STATUT_REJECTED, $s['laboA'][0]->fresh()->statut);
+        $this->assertCount(0, $this->getJson('/api/operations')->json('data'));
+        app(\App\Services\MissionTaskStatusService::class)->syncOrdreMissionStatus($s['omT']->fresh());
+        $this->assertSame(OrdreMission::STATUT_ANNULE, $s['omT']->fresh()->statut);
     }
 
     /** @return array<string, mixed> */

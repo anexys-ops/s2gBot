@@ -123,6 +123,10 @@ class OrdreMissionLigne extends Model
             ->orderBy('id')
             ->each(function (self $ligne) use (&$created) {
                 $hadTask = $ligne->missionTasks()->exists();
+                // Tâche supprimée volontairement (ligne annulée) : ne pas la recréer.
+                if (! $hadTask && ($ligne->statut === 'annule' || $ligne->missionTasks()->onlyTrashed()->exists())) {
+                    return;
+                }
                 $ligne->ensureTaskExists();
                 if (! $hadTask) {
                     $created++;

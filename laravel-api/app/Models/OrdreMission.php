@@ -111,6 +111,10 @@ class OrdreMission extends Model
 
         foreach ($this->lignes as $ligne) {
             $hadTask = $ligne->missionTasks()->exists();
+            // Tâche supprimée volontairement (ligne annulée) : ne pas la recréer.
+            if (! $hadTask && ($ligne->statut === 'annule' || $ligne->missionTasks()->onlyTrashed()->exists())) {
+                continue;
+            }
             $ligne->ensureTaskExists();
             if (! $hadTask) {
                 $created++;

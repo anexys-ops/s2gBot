@@ -86,6 +86,12 @@ class BonLivraisonDeliveryService
 
     public function remainingQtyForBlLigne(BonLivraisonLigne $ligne, int $excludeBlId): float
     {
+        // Ligne de jalon de devis (BLC des Opérations) : pas de ligne de BC à décompter.
+        // Sa quantité est déjà bornée à la création (OperationsService : reste du jalon).
+        if ($ligne->bon_commande_ligne_id === null && $ligne->jalon_key) {
+            return (float) $ligne->quantite_livree;
+        }
+
         $commandee = (float) ($ligne->bonCommandeLigne?->quantite ?? 0);
         $dejaLivree = $ligne->bon_commande_ligne_id
             ? $this->deliveredQtyForBcLigne((int) $ligne->bon_commande_ligne_id, $excludeBlId)

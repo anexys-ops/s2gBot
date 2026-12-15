@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { rapportBCApi, type MissionTask } from '../../api/client'
@@ -26,10 +26,17 @@ export default function TaskRapportSection({ task, onDone }: { task: MissionTask
   const [refLabo, setRefLabo] = useState(task.lab_reference ?? '')
   const [pageGarde, setPageGarde] = useState(isLabo ? 'laboratoire' : 'in_situ')
 
-  const { data: rapport, isLoading } = useQuery({
+  const { data: byTask, isLoading } = useQuery({
     queryKey: ['rapport-bc-by-task', task.id],
     queryFn: () => rapportBCApi.byTask(task.id),
   })
+  const rapport = byTask?.rapport ?? null
+  // PV et réf. labo de l'opération (mission terrain / tâches labo), si non saisis.
+  useEffect(() => {
+    if (!byTask) return
+    if (byTask.numero_pv) setNumeroPv((v) => v || byTask.numero_pv || '')
+    if (byTask.reference_labo) setRefLabo((v) => v || byTask.reference_labo || '')
+  }, [byTask])
 
   const send = useMutation({
     mutationFn: () => rapportBCApi.sendToReferencement(task.id, {

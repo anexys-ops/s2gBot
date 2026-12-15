@@ -30,7 +30,10 @@ class OperationsService
     /** Statuts de tâche ignorés pour l'avancement (annulées). */
     private const IGNORED_TASK_STATUTS = [MissionTask::STATUT_REJECTED];
 
-    public function __construct(private readonly DevisJalonResolver $jalonResolver) {}
+    public function __construct(
+        private readonly DevisJalonResolver $jalonResolver,
+        private readonly OperationChainService $chains,
+    ) {}
 
     /**
      * Jalon d'une ligne de BC : clé stable, libellé, code, groupe d'articles, quantité.
@@ -82,7 +85,9 @@ class OperationsService
             ->join('ordre_mission_lignes', 'ordre_mission_lignes.id', '=', 'mission_tasks.ordre_mission_ligne_id')
             ->join('bons_commande_lignes', 'bons_commande_lignes.id', '=', 'ordre_mission_lignes.bon_commande_ligne_id')
             ->join('bons_commande', 'bons_commande.id', '=', 'bons_commande_lignes.bon_commande_id')
+            ->join('ordres_mission', 'ordres_mission.id', '=', 'ordre_mission_lignes.ordre_mission_id')
             ->whereNull('bons_commande.deleted_at')
+            ->whereNull('ordres_mission.deleted_at')
             ->when($filters['client_id'] ?? null, fn ($q, $clientId) => $q->where('bons_commande.client_id', $clientId))
             ->with([
                 'ordreMissionLigne:id,ordre_mission_id,bon_commande_ligne_id,libelle',
@@ -97,21 +102,41 @@ class OperationsService
             ->get()
             ->keyBy('id');
 
-        $groups = [];
+        // Jalon de chaque tâche, puis ordre de mission porteur (une planification = une opération).
         $jalonCache = [];
+        $jalonByTask = [];
+        $jalonKeyByTask = [];
         foreach ($tasks as $task) {
             $ligne = $task->ordreMissionLigne?->bonCommandeLigne;
             $bc = $ligne ? $bcs->get($ligne->bon_commande_id) : null;
             if (! $ligne || ! $bc) {
                 continue;
             }
-            $jalon = $jalonCache[$ligne->id] ??= $this->jalonForLigne($bc, $ligne);
-            $gk = $bc->id.'|'.$jalon['key'];
+            $jalonByTask[$task->id] = $jalonCache[$ligne->id] ??= $this->jalonForLigne($bc, $ligne);
+            $jalonKeyByTask[$task->id] = $jalonByTask[$task->id]['key'];
+        }
+        $chainByTask = $this->chains->chainOmIds($tasks->filter(fn (MissionTask $t) => isset($jalonByTask[$t->id]))->values(), $jalonKeyByTask);
+        $omNumeros = \App\Models\OrdreMission::withTrashed()
+            ->whereIn('id', collect($chainByTask)->values()->merge($tasks->map(fn (MissionTask $t) => $t->ordreMissionLigne?->ordre_mission_id))->filter()->unique())
+            ->pluck('numero', 'id');
+
+        $groups = [];
+        foreach ($tasks as $task) {
+            if (! isset($jalonByTask[$task->id])) {
+                continue;
+            }
+            $ligne = $task->ordreMissionLigne->bonCommandeLigne;
+            $bc = $bcs->get($ligne->bon_commande_id);
+            $jalon = $jalonByTask[$task->id];
+            $chainOmId = $chainByTask[$task->id] ?? (int) $task->ordreMissionLigne->ordre_mission_id;
+            $gk = $bc->id.'|'.$jalon['key'].'|'.$chainOmId;
 
             if (! isset($groups[$gk])) {
                 $groups[$gk] = [
                     'key' => $gk,
                     'jalon_key' => $jalon['key'],
+                    'chain_ordre_mission_id' => $chainOmId,
+                    'ordres_mission' => [],
                     'jalon' => [
                         'label' => $jalon['label'],
                         'code' => $jalon['code'],
@@ -126,11 +151,15 @@ class OperationsService
                     'centre_code' => $bc->centreGroup?->code,
                     'pv_numbers' => [],
                     'lab_references' => [],
+                    'task_ids' => [],
                     'taches_total' => 0,
                     'taches_validees' => 0,
                     'date' => null,
                 ];
             }
+            $omId = (int) $task->ordreMissionLigne->ordre_mission_id;
+            $groups[$gk]['ordres_mission'][$omId] = $omNumeros[$omId] ?? null;
+            $groups[$gk]['task_ids'][] = $task->id;
 
             $g = &$groups[$gk];
             if (! in_array($task->statut, self::IGNORED_TASK_STATUTS, true)) {
@@ -156,24 +185,68 @@ class OperationsService
             return collect();
         }
 
-        // Rapports de mission par jalon (le plus récent avec référence en priorité).
+        // Rapports de mission : rattachés à l'opération de leur tâche Rapport (ou de leur ordre de mission).
+        $groupByTask = [];
+        $groupsByBcJalon = [];
+        $groupByOm = [];
+        foreach ($groups as $gk => $g) {
+            foreach ($g['task_ids'] as $tid) {
+                $groupByTask[$tid] = $gk;
+            }
+            $groupsByBcJalon[$g['bon_commande']['id'].'|'.$g['jalon_key']][] = $gk;
+            foreach (array_keys($g['ordres_mission']) as $omId) {
+                $groupByOm[$g['bon_commande']['id'].'|'.$g['jalon_key'].'|'.$omId] = $gk;
+            }
+        }
+        $groupForRapport = function (RapportBC $r) use ($groupByTask, $groupsByBcJalon, $groupByOm): ?string {
+            if ($r->mission_task_id && isset($groupByTask[$r->mission_task_id])) {
+                return $groupByTask[$r->mission_task_id];
+            }
+            if ($r->ordre_mission_id && isset($groupByOm[$r->bon_commande_id.'|'.$r->jalon_key.'|'.$r->ordre_mission_id])) {
+                return $groupByOm[$r->bon_commande_id.'|'.$r->jalon_key.'|'.$r->ordre_mission_id];
+            }
+            $candidates = $groupsByBcJalon[$r->bon_commande_id.'|'.$r->jalon_key] ?? [];
+
+            return count($candidates) === 1 ? $candidates[0] : null;
+        };
+
         $rapports = RapportBC::query()
             ->whereIn('bon_commande_id', $bcIds)
             ->whereNotNull('jalon_key')
             ->with(['versions' => fn ($q) => $q->orderByDesc('version_number')])
             ->orderByRaw('reference_rapport is null')
             ->orderByDesc('id')
-            ->get()
-            ->groupBy(fn (RapportBC $r) => $r->bon_commande_id.'|'.$r->jalon_key)
-            ->map(fn (Collection $c) => $c->first());
+            ->get();
+        $rapportByGroup = [];
+        $groupByRapportId = [];
+        foreach ($rapports as $r) {
+            $gk = $groupForRapport($r);
+            if ($gk === null) {
+                continue;
+            }
+            $rapportByGroup[$gk] ??= $r;
+            $groupByRapportId[$r->id] = $gk;
+        }
+        $rapports = collect($rapportByGroup);
 
-        // Jalons déjà livrés (BLC).
-        $blLines = BonLivraisonLigne::query()
+        // Jalons déjà livrés (BLC) : par le rapport livré, sinon par le jalon s'il n'a qu'une opération.
+        $blLines = [];
+        $lines = BonLivraisonLigne::query()
             ->whereNotNull('jalon_key')
             ->whereHas('bonLivraison', fn ($q) => $q->whereIn('bon_commande_id', $bcIds))
             ->with('bonLivraison:id,numero,bon_commande_id,statut,date_livraison')
-            ->get()
-            ->keyBy(fn (BonLivraisonLigne $l) => $l->bonLivraison?->bon_commande_id.'|'.$l->jalon_key);
+            ->get();
+        foreach ($lines as $line) {
+            $gk = $line->rapport_bc_id ? ($groupByRapportId[$line->rapport_bc_id] ?? null) : null;
+            if ($gk === null) {
+                $candidates = $groupsByBcJalon[$line->bonLivraison?->bon_commande_id.'|'.$line->jalon_key] ?? [];
+                $gk = count($candidates) === 1 ? $candidates[0] : null;
+            }
+            if ($gk !== null) {
+                $blLines[$gk] ??= $line;
+            }
+        }
+        $blLines = collect($blLines);
 
         $search = trim((string) ($filters['search'] ?? ''));
 
@@ -184,6 +257,10 @@ class OperationsService
                 $g['pv_numbers'] = array_values(array_unique($g['pv_numbers']));
                 $g['lab_references'] = array_values(array_unique($g['lab_references']));
                 $g['date'] ??= $g['bon_commande']['date_commande'];
+                $g['ordres_mission'] = collect($g['ordres_mission'])
+                    ->map(fn ($numero, $id) => ['id' => (int) $id, 'numero' => $numero])
+                    ->values()->all();
+                unset($g['task_ids']);
 
                 $final = $rapport?->versions->firstWhere('kind', RapportBCVersion::KIND_FINAL);
                 $downloadable = $final ?? $rapport?->versions->first(fn (RapportBCVersion $v) => (bool) $v->file_path);

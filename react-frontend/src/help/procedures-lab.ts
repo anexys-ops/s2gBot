@@ -15,7 +15,7 @@ export const LAB_PROCEDURES: HelpProcedure[] = [
     ],
     steps: [
       'Étiquettes déjà en transit : onglet « En transit », bouton « Réceptionner » sur le FOLD, renseignez l’« État » puis validez.',
-      'Sinon, dans « Produits attendus », cliquez sur « Réception » sur la ligne.',
+      'La vue d’ensemble des échantillons FOLD est la liste principale : choisissez l’onglet de statut, scannez ou cherchez le FOLD / Transco. La colonne « Réf. labo » affiche la référence par groupe d’articles (ex. 0005/CC/2026).',
       'Saisissez le « Nombre d’échantillons / étiquettes » (50 maximum par lot).',
       'Pour chaque échantillon : Type, Nature, État (Bon état, Endommagé, Quantité insuffisante), Remis par, Stockage, Poids, Notes, Photo. « Appliquer échantillon 1 à tous » recopie les valeurs.',
       'Cliquez sur « Réceptionner N échantillon(s) ».',

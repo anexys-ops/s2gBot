@@ -1992,6 +1992,9 @@ export type LabReceptionAttendusResponse = {
 
 export type ReceptionSample = {
   id: number
+  /** Tâches labo qui traitent le FOLD (avec leur réf. labo par groupe d'articles). */
+  lab_tasks?: { id: number; unique_number?: string | null; lab_reference?: string | null }[]
+  labTasks?: { id: number; unique_number?: string | null; lab_reference?: string | null }[]
   task_id?: number | null
   fold_number?: string | null
   transco_number?: string | null
@@ -3659,6 +3662,7 @@ export interface OrdreMissionReceptionGroupe {
   folds: string[]
   numeros_transco: string[]
   pv_numbers: string[]
+  lab_references?: string[]
   derniere_reception_at: string | null
 }
 
@@ -3671,6 +3675,8 @@ export interface OrdreMissionReception {
   jalons_en_attente_reception?: number
   pv_numbers: string[]
   numeros_reception: string[]
+  /** Réf. labo par groupe d'articles (ex. 0005/CC/2026). */
+  lab_references?: string[]
   groupes: OrdreMissionReceptionGroupe[]
 }
 
@@ -4717,7 +4723,9 @@ export const rapportBCApi = {
       `/rapport-bc/reference-preview?${q.toString()}`,
     )
   },
-  byTask: (taskId: number) => api<RapportBC | null>(`/rapport-bc/by-task/${taskId}`),
+  /** Rapport de la tâche + n° PV et réf. labo repris des autres tâches de l'opération. */
+  byTask: (taskId: number) =>
+    api<{ rapport: RapportBC | null; numero_pv: string | null; reference_labo: string | null }>(`/rapport-bc/by-task/${taskId}`),
   sendToReferencement: async (
     taskId: number,
     body: { file?: File | null; titre?: string; numero_pv?: string; reference_labo?: string; page_garde_type?: string },
@@ -4743,26 +4751,58 @@ export const rapportBCApi = {
     api<{ rapport: RapportBC; merged: boolean; message: string | null }>(`/rapport-bc/${id}/referencer`, { method: 'POST', body: JSON.stringify(body) }),
   pageGardeUrl: (id: number) => `/api/rapport-bc/${id}/page-garde`,
   /** Ouvre (PDF dans un nouvel onglet) ou télécharge un fichier du rapport avec le jeton de session. */
-  openFile: async (path: string, filename: string, mode: 'open' | 'download' = 'download') => {
-    const token = getToken()
-    const res = await fetch(`${API_BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
-    if (res.status === 401) handleApiUnauthorized(path, Boolean(token))
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}))
-      throw new Error((data as { message?: string }).message || `Erreur ${res.status}`)
+  /**
+   * Ouvre (nouvel onglet), télécharge ou imprime un fichier du rapport avec le jeton de session.
+   * L'onglet est ouvert dès le clic (sinon le navigateur le bloque comme popup) ; l'URL du fichier
+   * n'est libérée qu'après coup (la libérer tout de suite annule le téléchargement).
+   */
+  openFile: async (path: string, filename: string, mode: 'open' | 'download' | 'print' = 'download') => {
+    const win = mode === 'open' ? window.open('', '_blank') : null
+    try {
+      const token = getToken()
+      const res = await fetch(`${API_BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      if (res.status === 401) handleApiUnauthorized(path, Boolean(token))
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error((data as { message?: string }).message || `Erreur ${res.status}`)
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: 'application/pdf' }))
+      setTimeout(() => URL.revokeObjectURL(url), 120_000)
+      if (mode === 'open' && win) {
+        win.location.href = url
+        return
+      }
+      if (mode === 'print') {
+        const frame = document.createElement('iframe')
+        frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;'
+        frame.src = url
+        frame.onload = () => {
+          try {
+            frame.contentWindow?.focus()
+            frame.contentWindow?.print()
+          } catch {
+            window.open(url, '_blank')
+          }
+          setTimeout(() => frame.remove(), 120_000)
+        }
+        document.body.appendChild(frame)
+        return
+      }
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      a.style.display = 'none'
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+    } catch (e) {
+      win?.close()
+      window.alert(e instanceof Error ? e.message : 'Fichier indisponible.')
     }
-    const url = URL.createObjectURL(await res.blob())
-    if (mode === 'open') {
-      window.open(url, '_blank', 'noopener')
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      return
-    }
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    a.click()
-    URL.revokeObjectURL(url)
   },
+  /** Document complet : page de garde du type choisi + rapport joint, fusionnés (généré à la volée). */
+  finalPdfPath: (id: number) => `/rapport-bc/${id}/final-pdf`,
   get: (id: number) => api<RapportBC>(`/rapport-bc/${id}`),
   update: (id: number, body: { titre?: string; statut?: string; notes?: string; tache_ids?: number[] } & RapportBCSignaletique) =>
     api<RapportBC>(`/rapport-bc/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
@@ -4797,6 +4837,9 @@ export const rapportBCApi = {
 export type OperationRow = {
   key: string
   jalon_key: string
+  /** Opération = jalon × chaîne d'ordres de mission (OM terrain + OM labo liés par le FOLD). */
+  chain_ordre_mission_id?: number
+  ordres_mission?: { id: number; numero: string | null }[]
   jalon: { label: string; code: string | null; groupe_code: string | null }
   quantite: number
   unite: string | null

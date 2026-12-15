@@ -73,16 +73,15 @@ export default function OperationsPage() {
     toBlc.mutate()
   }
 
+  // Rapport final = page de garde + rapport joint, fusionnés à la volée (remarque V9 n° 2).
   const download = (row: OperationRow) => {
     const r = row.rapport
     if (!r?.download_version_id) return
-    void rapportBCApi.openFile(`/rapport-bc/${r.id}/versions/${r.download_version_id}/download`, `Rapport-${(r.reference_rapport ?? r.numero).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf`)
-      .catch((e: Error) => setActionError(e.message))
+    void rapportBCApi.openFile(rapportBCApi.finalPdfPath(r.id), `Rapport-${(r.reference_rapport ?? r.numero).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf`)
   }
   const pageGarde = (row: OperationRow) => {
     if (!row.rapport) return
-    void rapportBCApi.openFile(`/rapport-bc/${row.rapport.id}/page-garde`, 'page-de-garde.pdf', 'open')
-      .catch((e: Error) => setActionError(e.message))
+    void rapportBCApi.openFile(`/rapport-bc/${row.rapport.id}/page-garde`, 'page-de-garde.pdf', 'print')
   }
 
   const showActions = tab !== 'en_cours'
@@ -210,7 +209,14 @@ export default function OperationsPage() {
                       </td>
                     ) : null}
                     {tab === 'en_cours' ? <td>{row.taches_validees}/{row.taches_total} tâches validées</td> : null}
-                    <td>{row.bon_commande.numero}</td>
+                    <td>
+                      {row.bon_commande.numero}
+                      {(row.ordres_mission ?? []).length ? (
+                        <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                          {(row.ordres_mission ?? []).map((o) => o.numero).filter(Boolean).join(', ')}
+                        </div>
+                      ) : null}
+                    </td>
                     <td>{row.date ? formatAppDate(row.date) : '—'}</td>
                     {showActions ? (
                       <td className="data-table__actions">

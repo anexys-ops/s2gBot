@@ -1,14 +1,13 @@
 /**
- * Réception Laboratoire — produits attendus depuis les BC confirmés
- * et échantillons FOLD (création, réception, étiquettes QR / code-barres).
+ * Réception Laboratoire — échantillons FOLD (réception, étiquettes QR / code-barres).
+ * La liste « Produits attendus » a été retirée (remarque V9 n° 6) ; les compteurs restent en tête.
  */
-import { Fragment, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   labReceptionApi,
   samplesReceptionApi,
-  type LabReceptionAttendu,
   type ReceptionSample,
   type SampleLabelData,
   type SampleStatusLog,
@@ -24,8 +23,6 @@ import SampleEditModal from '../../components/labo/SampleEditModal'
 import SampleLabelPrint, { type LabelFormat } from '../../components/labo/SampleLabelPrint'
 import { parseSampleQrContent } from '../../lib/sampleQr'
 
-type AttenduFilter = 'all' | 'pending' | 'complete'
-
 /** Onglets de statut : libellés et couleurs issus de sampleStatutBadgeProps (mêmes que les badges). */
 const STATUS_TABS: { key: string; label: string; color: string; bg: string }[] = SAMPLE_STATUT_KEYS.map((key) => {
   const st = sampleStatutBadgeProps(key)
@@ -40,10 +37,6 @@ const CHANGEABLE_STATUSES = ['imprime', 'stocke', 'perdu', 'archive']
 /** Cibles acceptées par POST samples/{id}/change-status (SampleReceptionController::changeStatus). */
 const STATUS_CHANGE_TARGETS = ['imprime', 'en_essai', 'termine', 'stocke', 'perdu', 'archive']
 
-function formatQty(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1)
-}
-
 function formatDateTime(iso?: string | null): string {
   if (!iso) return '—'
   const d = new Date(iso.includes('T') ? iso : iso.replace(' ', 'T'))
@@ -51,68 +44,22 @@ function formatDateTime(iso?: string | null): string {
   return d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 }
 
-function ProgressCell({ row }: { row: LabReceptionAttendu }) {
-  const { quantite_recue, quantite_en_transit, quantite_attendue, quantite_manquante } = row
-  const done = quantite_recue + quantite_en_transit
-  const pct = quantite_attendue > 0 ? Math.min(100, Math.round((done / quantite_attendue) * 100)) : 0
-
-  return (
-    <div>
-      <div style={{ fontWeight: 600 }}>
-        {formatQty(quantite_recue)}
-        {quantite_en_transit > 0 && (
-          <span style={{ color: '#d97706', fontWeight: 500 }}>
-            {' '}
-            + {formatQty(quantite_en_transit)} en transit
-          </span>
-        )}
-        <span style={{ color: '#6b7280', fontWeight: 400 }}> / {formatQty(quantite_attendue)}</span>
-      </div>
-      <div
-        style={{
-          marginTop: 4,
-          height: 4,
-          borderRadius: 2,
-          background: '#e5e7eb',
-          overflow: 'hidden',
-        }}
-      >
-        <div
-          style={{
-            width: `${pct}%`,
-            height: '100%',
-            background: row.reception_complete ? '#10b981' : '#3b82f6',
-          }}
-        />
-      </div>
-      {quantite_manquante > 0 && !row.reception_complete && (
-        <div style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: 2 }}>
-          {formatQty(quantite_manquante)} manquant(s)
-        </div>
-      )}
-    </div>
-  )
-}
-
 export default function LaboReceptionPage() {
   const qc = useQueryClient()
-  const [search, setSearch] = useState('')
   const [foldSearch, setFoldSearch] = useState('')
-  const [attenduFilter, setAttenduFilter] = useState<AttenduFilter>('pending')
   const [selectedTab, setSelectedTab] = useState('en_transit')
   const [receptionMode, setReceptionMode] = useState<ReceptionMode | null>(null)
   const [labelData, setLabelData] = useState<SampleLabelData | null>(null)
   const [labelQueue, setLabelQueue] = useState<SampleLabelData[]>([])
   const [labelIndex, setLabelIndex] = useState(0)
   const [labelFormat, setLabelFormat] = useState<LabelFormat>('etiquette')
-  const [expandedLineId, setExpandedLineId] = useState<number | null>(null)
   const [editSample, setEditSample] = useState<ReceptionSample | null>(null)
   const [historyTarget, setHistoryTarget] = useState<ReceptionSample | null>(null)
   const [showChangeStatus, setShowChangeStatus] = useState<ReceptionSample | null>(null)
 
-  const { data: attendusRes, isLoading: loadingAttendus } = useQuery({
-    queryKey: ['lab-reception', 'attendus', search],
-    queryFn: () => labReceptionApi.attendus({ search: search || undefined }),
+  const { data: attendusRes } = useQuery({
+    queryKey: ['lab-reception', 'attendus'],
+    queryFn: () => labReceptionApi.attendus({}),
     staleTime: 30_000,
   })
 
@@ -145,17 +92,9 @@ export default function LaboReceptionPage() {
     },
   })
 
-  const attendus = attendusRes?.data ?? []
   const stats = attendusRes?.stats
   const tabSamples = tabSamplesRes?.data ?? []
 
-  const filteredAttendus = useMemo(() => {
-    return attendus.filter((row) => {
-      if (attenduFilter === 'pending') return !row.reception_complete
-      if (attenduFilter === 'complete') return row.reception_complete
-      return true
-    })
-  }, [attendus, attenduFilter])
 
   const invalidateAll = () => {
     void qc.invalidateQueries({ queryKey: ['lab-reception'] })
@@ -224,138 +163,8 @@ export default function LaboReceptionPage() {
         </div>
       )}
 
-      <ListTableToolbar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="BC, chantier, dossier, produit, technicien…"
-        statusValue={attenduFilter === 'all' ? '' : attenduFilter}
-        onStatusChange={(v) => setAttenduFilter((v || 'all') as AttenduFilter)}
-        statusOptions={[
-          { value: 'pending', label: 'En attente de réception' },
-          { value: 'complete', label: 'Réception complète' },
-        ]}
-      />
-
-      <h2 className="card__title">Produits attendus</h2>
-      {loadingAttendus && <p>Chargement…</p>}
-      {!loadingAttendus && (
-        <div className="card card--flush" style={{ marginBottom: '2rem' }}>
-          <div className="table-wrap">
-            <table className="data-table data-table--compact">
-              <thead>
-                <tr>
-                  <th>Produit / Essai</th>
-                  <th className="data-table__code">Dossier</th>
-                  <th className="data-table__reference">Chantier / BC</th>
-                  <th>Tâche / Étiquettes</th>
-                  <th>Technicien</th>
-                  <th className="data-table__num">Réception</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredAttendus.length === 0 && (
-                  <tr>
-                    <td colSpan={7} style={{ padding: '1.5rem', textAlign: 'center', color: '#6b7280' }}>
-                      Aucun produit en attente de réception.
-                    </td>
-                  </tr>
-                )}
-                {filteredAttendus.map((row) => (
-                  <Fragment key={row.id}>
-                    <tr>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>{row.libelle}</div>
-                        {row.article && (
-                          <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>[{row.article.code}]</div>
-                        )}
-                      </td>
-                      <td className="data-table__code">
-                        {row.dossier ? (
-                          <Link to={`/dossiers/${row.dossier.id}`} className="link-inline">
-                            {row.dossier.reference}
-                          </Link>
-                        ) : (
-                          <span className="text-muted">—</span>
-                        )}
-                        {row.client && (
-                          <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>{row.client.name}</div>
-                        )}
-                      </td>
-                      <td className="data-table__reference">
-                        {row.chantier?.name ? (
-                          <span title={row.chantier.name}>
-                            {row.chantier.name.length > 32 ? `${row.chantier.name.slice(0, 32)}…` : row.chantier.name}
-                          </span>
-                        ) : <span className="text-muted">—</span>}
-                        {row.bon_commande && (
-                          <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>
-                            <Link to={`/bons-commande/${row.bon_commande.id}`} className="link-inline">{row.bon_commande.numero}</Link>
-                          </div>
-                        )}
-                      </td>
-                      <td>
-                        {(row.tasks ?? []).length > 0 ? row.tasks.map((task) => (
-                          <div key={task.id} style={{ marginBottom: '0.25rem' }}>
-                            <Link to={`/terrain/taches?task=${task.id}`} className="link-inline">
-                              {task.unique_number ?? `Tâche ${task.id}`}
-                            </Link>
-                            <div style={{ fontSize: '0.78rem', color: '#d97706', fontWeight: 600 }}>
-                              {task.pending_labels > 0
-                                ? `${task.pending_labels} étiquette${task.pending_labels === 1 ? '' : 's'} en attente`
-                                : 'Réception traitée'}
-                            </div>
-                            <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
-                              PV : {task.pv_numbers?.length ? task.pv_numbers.join(', ') : '—'}
-                            </div>
-                          </div>
-                        )) : <span className="text-muted">Non générée</span>}
-                      </td>
-                      <td style={{ fontSize: '0.88rem' }}>
-                        {row.tasks?.[0]?.assigned_user?.name ?? row.technicien?.name ?? '—'}
-                      </td>
-                      <td className="data-table__num">
-                        <ProgressCell row={row} />
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                          {!row.reception_complete && (
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              onClick={() => setReceptionMode({ kind: 'from_line', line: row })}
-                            >
-                              Réception
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => setExpandedLineId(expandedLineId === row.id ? null : row.id)}
-                          >
-                            {expandedLineId === row.id ? 'Masquer' : 'Historique'}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                    {expandedLineId === row.id && (
-                      <tr>
-                        <td colSpan={7} style={{ background: '#f9fafb', padding: '0.75rem 1rem' }}>
-                          <LineSamplesHistory
-                            lineId={row.id}
-                            onPrintLabel={(id) => void openLabel(id)}
-                            onEdit={setEditSample}
-                          />
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      {/* Remarque V9 n° 6 : la liste « Produits attendus » est retirée ; la réception se fait
+          depuis la vue d'ensemble des échantillons FOLD ci-dessous. */}
 
       {/* ── Stat cards par statut ── */}
       {sampleStats && (
@@ -419,6 +228,7 @@ export default function LaboReceptionPage() {
                 <tr>
                   <th className="data-table__code">FOLD</th>
                   <th className="data-table__code">Transco</th>
+                  <th className="data-table__code">Réf. labo</th>
                   <th>Produit / Essai</th>
                   <th>Dossier</th>
                   <th style={{ whiteSpace: 'nowrap' }}>Date / Statut</th>
@@ -428,7 +238,7 @@ export default function LaboReceptionPage() {
               <tbody>
                 {tabSamples.length === 0 && (
                   <tr>
-                    <td colSpan={6} style={{ padding: '1.5rem', textAlign: 'center', color: '#6b7280' }}>
+                    <td colSpan={7} style={{ padding: '1.5rem', textAlign: 'center', color: '#6b7280' }}>
                       Aucun échantillon avec ce statut.
                     </td>
                   </tr>
@@ -442,6 +252,9 @@ export default function LaboReceptionPage() {
                       </td>
                       <td className="data-table__code" style={{ fontFamily: 'monospace' }}>
                         {sample.transco_number ?? '—'}
+                      </td>
+                      <td className="data-table__code" style={{ fontFamily: 'monospace' }}>
+                        {Array.from(new Set((sample.lab_tasks ?? sample.labTasks ?? []).map((t) => t.lab_reference).filter(Boolean))).join(', ') || '—'}
                       </td>
                       <td>
                         <div>{sample.product?.libelle ?? sample.bon_commande_ligne?.libelle ?? '—'}</div>
@@ -629,147 +442,6 @@ export default function LaboReceptionPage() {
         />
       )}
     </ModuleEntityShell>
-  )
-}
-
-function LineSamplesHistory({
-  lineId,
-  onPrintLabel,
-  onEdit,
-}: {
-  lineId: number
-  onPrintLabel: (id: number) => void
-  onEdit: (sample: ReceptionSample) => void
-}) {
-  const qc = useQueryClient()
-  const { data, isLoading } = useQuery({
-    queryKey: ['lab-reception', 'line-samples', lineId],
-    queryFn: () =>
-      samplesReceptionApi.list({
-        bon_commande_ligne_id: lineId,
-        per_page: 50,
-        include_cancelled: true,
-      }),
-  })
-  const { data: cancellationsRes } = useQuery({
-    queryKey: ['lab-reception', 'line-cancellations', lineId],
-    queryFn: () => samplesReceptionApi.listCancellations(lineId),
-  })
-  const cancelMut = useMutation({
-    mutationFn: ({ id, reason }: { id: number; reason?: string }) =>
-      samplesReceptionApi.cancel(id, { reason }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['lab-reception'] }),
-  })
-  const deleteMut = useMutation({
-    mutationFn: (id: number) => samplesReceptionApi.delete(id),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['lab-reception'] }),
-  })
-  const samples = data?.data ?? []
-  const cancellations = cancellationsRes?.data ?? []
-
-  if (isLoading) return <p className="text-muted">Chargement…</p>
-  if (samples.length === 0 && cancellations.length === 0) {
-    return <p className="text-muted">Aucun échantillon pour cette ligne.</p>
-  }
-
-  const statusLabel = (status: string) => {
-    if (status === 'annule') return 'Annulé'
-    if (status === 'receptionne') return 'En attente d’impression'
-    if (status === 'en_transit') return 'En transit'
-    return status
-  }
-
-  return (
-    <>
-      {cancellations.length > 0 && (
-        <p className="text-muted" style={{ fontSize: '0.82rem', marginBottom: '0.5rem' }}>
-          Étiquettes annulées avant réception :{' '}
-          {cancellations
-            .map((c) => `${c.reception_index}/${c.reception_batch_total}`)
-            .join(', ')}
-        </p>
-      )}
-      <table className="data-table data-table--compact" style={{ fontSize: '0.85rem' }}>
-        <thead>
-          <tr>
-            <th>N°</th>
-            <th>FOLD</th>
-            <th>Transco</th>
-            <th>N° PV</th>
-            <th>Statut</th>
-            <th>Réception</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {samples.map((s) => (
-            <tr key={s.id} style={s.status === 'annule' ? { opacity: 0.65 } : undefined}>
-              <td>
-                {s.reception_index && s.reception_batch_total
-                  ? `${s.reception_index}/${s.reception_batch_total}`
-                  : '—'}
-              </td>
-              <td style={{ fontFamily: 'monospace' }}>{s.fold_number ?? '—'}</td>
-              <td style={{ fontFamily: 'monospace' }}>{s.transco_number ?? '—'}</td>
-              <td>{s.task?.pv_numbers?.length ? s.task.pv_numbers.join(', ') : '—'}</td>
-              <td>{statusLabel(s.status)}</td>
-              <td>{formatDateTime(s.received_at)}</td>
-              <td>
-                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                  {s.status !== 'annule' && (
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(s)}>
-                      Modifier
-                    </button>
-                  )}
-                  {s.transco_number && s.status !== 'annule' && (
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => onPrintLabel(s.id)}>
-                      Étiquette
-                    </button>
-                  )}
-                  {s.status === 'en_transit' && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      disabled={deleteMut.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Supprimer ${s.fold_number} ?`)) deleteMut.mutate(s.id)
-                      }}
-                    >
-                      Suppr.
-                    </button>
-                  )}
-                  {s.status === 'receptionne' && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      disabled={cancelMut.isPending}
-                      onClick={() => {
-                        const reason = window.prompt(`Motif d'annulation de ${s.fold_number} :`)
-                        if (reason === null) return
-                        cancelMut.mutate({ id: s.id, reason: reason.trim() || undefined })
-                      }}
-                    >
-                      Annuler
-                    </button>
-                  )}
-                </div>
-              </td>
-            </tr>
-          ))}
-          {cancellations.map((c) => (
-            <tr key={`cancel-${c.id}`} style={{ opacity: 0.65 }}>
-              <td>{c.reception_index}/{c.reception_batch_total}</td>
-              <td colSpan={2} className="text-muted">— (non créé)</td>
-              <td>Annulé avant réception</td>
-              <td>{formatDateTime(c.created_at)}</td>
-              <td className="text-muted" style={{ fontSize: '0.8rem' }}>
-                {c.reason ?? '—'}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </>
   )
 }
 

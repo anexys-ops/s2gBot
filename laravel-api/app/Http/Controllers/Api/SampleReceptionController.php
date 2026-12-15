@@ -41,6 +41,8 @@ class SampleReceptionController extends Controller
         'collectedBy:id,name,role',
         'receivedBy:id,name,role',
         'cancelledBy:id,name,role',
+        // Réf. labo par groupe d'articles des tâches labo qui traitent le FOLD (V9 n° 1).
+        'labTasks:id,unique_number,lab_reference',
     ];
 
     public function __construct(

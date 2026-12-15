@@ -47,6 +47,10 @@ class QuotePdfGenerator
             $pdfContext = $this->presentation->buildContext($quote);
             $itemRows = $this->presentation->buildItemRows($quote, $layoutConfig);
             $amountInWords = FrenchAmountInWords::format($pdfContext['total_ttc']);
+            // Taux affiché dans « TVA 20 % EN SUS » (modèles HT / sans total) : taux des lignes, 20 % par défaut.
+            $rates = $quote->quoteLines->map(fn ($l) => (float) $l->tva_rate)->filter(fn (float $r) => $r > 0)->countBy(fn (float $r) => (string) $r);
+            $tvaEnSusRate = $rates->isNotEmpty() ? (float) $rates->sortDesc()->keys()->first() : 20.0;
+            $tvaEnSusRate = rtrim(rtrim(number_format($tvaEnSusRate, 2, ',', ''), '0'), ',');
 
             $html = view($view, [
                 'quote' => $quote,
@@ -57,6 +61,7 @@ class QuotePdfGenerator
                 'pdfContext' => $pdfContext,
                 'itemRows' => $itemRows,
                 'amountInWords' => $amountInWords,
+                'tvaEnSusRate' => $tvaEnSusRate,
                 'currencyLabel' => \App\Support\MoneyFormat::currencyLabel($quote->currency_code),
             ])->render();
 

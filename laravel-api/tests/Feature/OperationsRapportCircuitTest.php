@@ -62,7 +62,8 @@ class OperationsRapportCircuitTest extends TestCase
         $this->get("/api/rapport-bc/{$rapportId}/page-garde")->assertOk()->assertHeader('Content-Type', 'application/pdf');
 
         // Tâche d'essai pas encore validée : pas de BLC possible.
-        $key = $bc->id.'|j:j-1';
+        $key = $this->getJson('/api/operations')->json('data.0.key');
+        $this->assertStringStartsWith($bc->id.'|j:j-1|', $key);
         $this->postJson('/api/operations/blc', ['keys' => [$key]])->assertStatus(422);
 
         $essai->update(['statut' => MissionTask::STATUT_VALIDATED]);

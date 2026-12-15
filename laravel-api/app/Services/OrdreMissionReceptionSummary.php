@@ -36,8 +36,9 @@ class OrdreMissionReceptionSummary
                 'samples:'.$sampleCols,
                 'samples.task:id,pv_numbers',
                 'ownSamples:'.$sampleCols,
+                'ownSamples.labTasks:id,lab_reference',
             ])
-            ->get(['id', 'ordre_mission_ligne_id', 'statut', 'pv_numbers'])
+            ->get(['id', 'ordre_mission_ligne_id', 'statut', 'pv_numbers', 'lab_reference'])
             ->groupBy(fn (MissionTask $t) => $t->ordreMissionLigne?->ordre_mission_id);
 
         $bcs = BonCommande::query()
@@ -68,6 +69,8 @@ class OrdreMissionReceptionSummary
                     'folds' => [],
                     'numeros_transco' => [],
                     'pv_numbers' => [],
+                    // Réf. labo par groupe d'articles (remarque V6 n° 2), affichée avec le Transco (V9 n° 1).
+                    'lab_references' => [],
                     'derniere_reception_at' => null,
                 ];
                 $g = &$groups[$key];
@@ -98,6 +101,18 @@ class OrdreMissionReceptionSummary
                 foreach ($task->pv_numbers ?? [] as $pv) {
                     $g['pv_numbers'][] = (string) $pv;
                 }
+                if ($task->lab_reference) {
+                    $g['lab_references'][] = (string) $task->lab_reference;
+                }
+                if ($order->type !== OrdreMission::TYPE_LABO) {
+                    foreach ($samples as $sample) {
+                        foreach ($sample->labTasks as $labTask) {
+                            if ($labTask->lab_reference) {
+                                $g['lab_references'][] = (string) $labTask->lab_reference;
+                            }
+                        }
+                    }
+                }
                 foreach ($samples as $sample) {
                     foreach ($sample->task?->pv_numbers ?? [] as $pv) {
                         $g['pv_numbers'][] = (string) $pv;
@@ -107,7 +122,7 @@ class OrdreMissionReceptionSummary
             }
 
             $groups = array_values(array_map(function (array $g) {
-                foreach (['folds', 'numeros_transco', 'pv_numbers'] as $k) {
+                foreach (['folds', 'numeros_transco', 'pv_numbers', 'lab_references'] as $k) {
                     $g[$k] = array_values(array_unique($g[$k]));
                 }
                 $g['en_attente_reception'] = $g['en_attente_reception'] && ! $g['recu'];
@@ -124,6 +139,7 @@ class OrdreMissionReceptionSummary
                 'jalons_en_attente_reception' => count(array_filter($groups, fn (array $g) => $g['en_attente_reception'])),
                 'pv_numbers' => array_values(array_unique(array_merge([], ...array_column($groups, 'pv_numbers')))),
                 'numeros_reception' => array_values(array_unique(array_merge([], ...array_column($received, 'numeros_transco')))),
+                'lab_references' => array_values(array_unique(array_merge([], ...array_column($groups, 'lab_references')))),
                 'groupes' => $groups,
             ]);
         }

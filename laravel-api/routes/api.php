@@ -469,6 +469,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('rapport-bc/{rapportBC}/recap', [RapportBCController::class, 'recap']);
     Route::post('rapport-bc/{rapportBC}/referencer', [RapportBCController::class, 'referencer']);
     Route::get('rapport-bc/{rapportBC}/page-garde', [RapportBCController::class, 'pageGarde']);
+    Route::get('rapport-bc/{rapportBC}/final-pdf', [RapportBCController::class, 'finalPdf']);
     Route::get('rapport-bc/{rapportBC}/suivis', [RapportBCController::class, 'listSuivis']);
     Route::post('rapport-bc/{rapportBC}/suivis', [RapportBCController::class, 'addSuivi']);
     Route::post('rapport-bc/{rapportBC}/request-validation', [RapportBCController::class, 'requestValidation']);

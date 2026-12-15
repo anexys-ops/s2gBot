@@ -95,6 +95,25 @@ class MissionTask extends Model
                 $model->unique_number = Sequence::next('TSK');
             }
         });
+
+        // Remarque V9 n° 1 : le PV et la réf. labo suivent jusqu'à la tâche « Rapport » de l'opération.
+        static::saved(function (self $model) {
+            if (! $model->wasChanged(['pv_numbers', 'lab_reference']) && ! $model->wasRecentlyCreated) {
+                return;
+            }
+            try {
+                $sync = app(\App\Services\RapportTaskSyncService::class);
+                if (! \App\Services\OperationChainService::isRapportTask($model)) {
+                    if (! empty($model->pv_numbers) || $model->lab_reference) {
+                        $sync->afterTaskChanged($model);
+                    }
+                } elseif ($model->wasRecentlyCreated) {
+                    $sync->syncRapportTask($model);
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
     }
 
     public function ordreMissionLigne(): BelongsTo

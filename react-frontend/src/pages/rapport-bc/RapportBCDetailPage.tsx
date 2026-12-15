@@ -282,7 +282,8 @@ export default function RapportBCDetailPage() {
             </>
           )}
           <button
-            onClick={() => { setPrintTemplateId(pdfTemplates.find((t) => t.is_default)?.id ?? pdfTemplates[0]?.id ?? ''); setShowPrintModal(true) }}
+            onClick={() => void rapportBCApi.openFile(rapportBCApi.finalPdfPath(rapport.id), 'rapport.pdf', 'print')}
+            title="Imprime le document complet : page de garde + rapport"
             style={{ padding: '7px 14px', background: '#f3f4f6', border: '1px solid #d1d5db', borderRadius: 6, cursor: 'pointer', fontWeight: 600 }}
           >
             🖨 Imprimer PDF
@@ -346,16 +347,12 @@ export default function RapportBCDetailPage() {
             {rapport.statut === 'referencement' ? (
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowReferencer(true)}>Référencer</button>
             ) : null}
-            {(() => {
-              const finalV = rapport.versions?.find((v) => v.kind === 'final')
-              return finalV ? (
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rapportBCApi.openFile(`/rapport-bc/${rapport.id}/versions/${finalV.id}/download`, finalV.original_filename ?? 'rapport.pdf')}>
-                  Télécharger le rapport final
-                </button>
-              ) : null
-            })()}
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rapportBCApi.openFile(`/rapport-bc/${rapport.id}/page-garde`, 'page-de-garde.pdf', 'open')}>
-              Page de garde
+            {/* V9 n° 2 : un seul PDF, page de garde du type choisi + rapport joint. */}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rapportBCApi.openFile(rapportBCApi.finalPdfPath(rapport.id), `Rapport-${(rapport.reference_rapport ?? rapport.numero).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf`)}>
+              Télécharger le rapport final
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rapportBCApi.openFile(`/rapport-bc/${rapport.id}/page-garde`, `Page-de-garde-${(rapport.reference_rapport ?? rapport.numero).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf`)}>
+              Télécharger la page de garde
             </button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={openSignaletique}>Modifier la signalétique</button>
           </div>
@@ -438,13 +435,14 @@ export default function RapportBCDetailPage() {
                 </div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {v.has_file && (
-                    <a
-                      href={rapportBCApi.downloadVersionUrl(rapportId, v.id)}
-                      download={v.original_filename ?? undefined}
-                      style={{ fontSize: '0.75rem', padding: '3px 8px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 5, color: '#2563eb', textDecoration: 'none' }}
+                    <button
+                      type="button"
+                      title="Télécharger"
+                      onClick={() => void rapportBCApi.openFile(`/rapport-bc/${rapportId}/versions/${v.id}/download`, v.original_filename ?? 'rapport.pdf')}
+                      style={{ fontSize: '0.75rem', padding: '3px 8px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 5, color: '#2563eb', cursor: 'pointer' }}
                     >
                       ↓
-                    </a>
+                    </button>
                   )}
                   {canPublish && (
                     <button

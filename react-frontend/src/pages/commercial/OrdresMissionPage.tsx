@@ -105,6 +105,11 @@ function ReceptionCell({ om }: { om: OrdreMission }) {
           {abbreviatedList(recus.map((g) => g.libelle))}
         </div>
       ) : null}
+      {(r.lab_references ?? []).length > 0 ? (
+        <div className="om-reception-cell__line" title={(r.lab_references ?? []).join(', ')}>
+          Réf. labo <strong>{abbreviatedList(r.lab_references ?? [])}</strong>
+        </div>
+      ) : null}
       {r.numeros_reception.length > 0 ? (
         <div className="text-muted om-reception-cell__line" title={r.numeros_reception.join(', ')}>
           Transco {abbreviatedList(r.numeros_reception)}

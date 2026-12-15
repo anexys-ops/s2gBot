@@ -34,6 +34,8 @@ final class CommercialPdfCache
     public function keyForDocument(string $type, int $id, ?int $templateId, int $sourceUpdatedAt, int $templateUpdatedAt = 0): string
     {
         return implode('|', [
+            // Une nouvelle version de l'application régénère les PDF (corrections de gabarit).
+            \App\Support\AppVersion::resolve(),
             $type,
             (string) $id,
             (string) ($templateId ?? 0),

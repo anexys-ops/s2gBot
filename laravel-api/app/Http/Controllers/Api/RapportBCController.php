@@ -384,9 +384,15 @@ class RapportBCController extends Controller
         if (! $this->canRead($request)) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
+        // V9 n° 1 : PV et réf. labo repris des autres tâches de l'opération.
+        app(\App\Services\RapportTaskSyncService::class)->syncRapportTask($task);
         $rapport = RapportBC::query()->where('mission_task_id', $task->id)->latest('id')->first();
 
-        return response()->json($rapport ? $this->formatRapport($rapport) : null);
+        return response()->json([
+            'rapport' => $rapport ? $this->formatRapport($rapport) : null,
+            'numero_pv' => implode(', ', array_map('strval', $task->pv_numbers ?? [])) ?: null,
+            'reference_labo' => $task->lab_reference,
+        ]);
     }
 
     /**
@@ -423,6 +429,7 @@ class RapportBCController extends Controller
             return response()->json(['message' => "Cette tâche n'est rattachée à aucun bon de commande."], 422);
         }
         $jalon = $bcLine ? $operations->jalonForLigne($bc, $bcLine) : null;
+        app(\App\Services\RapportTaskSyncService::class)->syncRapportTask($task);
         $pvDefault = implode(', ', array_map('strval', $task->pv_numbers ?? [])) ?: null;
         $isLabo = $om?->type === OrdreMission::TYPE_LABO;
 
@@ -552,6 +559,26 @@ class RapportBCController extends Controller
         ]);
     }
 
+    /**
+     * GET /rapport-bc/{id}/final-pdf — document complet généré à la volée : page de garde du type
+     * choisi + rapport joint, en un seul PDF (téléchargement et impression, remarque V9 n° 2).
+     */
+    public function finalPdf(Request $request, RapportBC $rapportBC, \App\Services\RapportPageGardeService $pageGarde)
+    {
+        if (! $this->canRead($request)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $result = $pageGarde->finalPdf($rapportBC);
+        $name = $pageGarde->finalFilename($rapportBC);
+        $disposition = $request->query('disposition') === 'attachment' ? 'attachment' : 'inline';
+
+        return response($result['bytes'], 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => $disposition.'; filename="'.$name.'"',
+            'X-Rapport-Merged'    => $result['merged'] ? '1' : '0',
+        ]);
+    }
+
     // ── Liste globale des rapports ────────────────────────────────────────────
 
     public function index(Request $request): JsonResponse
@@ -564,7 +591,15 @@ class RapportBCController extends Controller
         $statut = (string) $request->get('statut', '');
 
         $query = RapportBC::with([
-            'bonCommande:id,numero',
+            'bonCommande:id,numero,client_id,dossier_id',
+            'bonCommande.client:id,name',
+            'bonCommande.dossier:id,site_id',
+            'bonCommande.dossier.site:id,name',
+            'ordreMission:id,numero,client_id,site_id',
+            'ordreMission.client:id,name',
+            'ordreMission.site:id,name',
+            'jalonArticle:id,libelle',
+            'missionTask:id,pv_numbers,lab_reference',
             'createdBy:id,name',
             'versions' => fn ($q) => $q->orderByDesc('version_number')->limit(1),
         ])->withCount('taches');
@@ -584,6 +619,10 @@ class RapportBCController extends Controller
 
         $rows = $query->latest()->get()->map(function (RapportBC $r) {
             $latest = $r->versions->first();
+            $client = $r->ordreMission?->client ?? $r->bonCommande?->client;
+            $site = $r->ordreMission?->site ?? $r->bonCommande?->dossier?->site;
+            $taskPv = implode(', ', array_map('strval', $r->missionTask?->pv_numbers ?? [])) ?: null;
+
             return [
                 'id'              => $r->id,
                 'numero'          => $r->numero,
@@ -594,6 +633,14 @@ class RapportBCController extends Controller
                 'bon_commande'    => $r->bonCommande ? ['id' => $r->bonCommande->id, 'numero' => $r->bonCommande->numero] : null,
                 'created_by'      => $r->createdBy ? ['id' => $r->createdBy->id, 'name' => $r->createdBy->name] : null,
                 'taches_count'    => $r->taches_count ?? 0,
+                // File « À référencer » (V9 n° 2) : informations reprises des tâches et de l'OM.
+                'client'          => $client ? ['id' => $client->id, 'name' => $client->name] : null,
+                'chantier'        => $site ? ['id' => $site->id, 'name' => $site->name] : null,
+                'numero_pv'       => $r->numero_pv ?: $taskPv,
+                'reference_labo'  => $r->reference_labo ?: $r->missionTask?->lab_reference,
+                'jalon_label'     => $r->jalon_label ?: $r->jalonArticle?->libelle,
+                'ordre_mission'   => $r->ordreMission ? ['id' => $r->ordreMission->id, 'numero' => $r->ordreMission->numero] : null,
+                'page_garde_type' => $r->page_garde_type,
                 'latest_version'  => $latest ? $this->formatVersion($latest) : null,
                 'created_at'      => $r->created_at?->toIso8601String(),
                 'updated_at'      => $r->updated_at?->toIso8601String(),

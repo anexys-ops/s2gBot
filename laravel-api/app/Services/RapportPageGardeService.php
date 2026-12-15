@@ -56,73 +56,98 @@ class RapportPageGardeService
     }
 
     /**
-     * Génère la version finale : page de garde + rapport source (si PDF et qpdf disponible).
+     * Document final à la volée : page de garde (type actuellement choisi) + dernier rapport joint,
+     * fusionnés en un seul PDF (remarque V9 n° 2 : téléchargement et impression).
      *
-     * @return array{version: RapportBCVersion, merged: bool, message: ?string}
+     * @return array{bytes: string, merged: bool, message: ?string}
      */
-    public function buildFinal(RapportBC $rapport, ?int $userId): array
+    public function finalPdf(RapportBC $rapport): array
     {
         $source = $rapport->versions()
             ->where('kind', RapportBCVersion::KIND_SOURCE)
             ->orderByDesc('version_number')
             ->first()
-            ?? $rapport->versions()->whereNotNull('file_path')->orderByDesc('version_number')->first();
+            ?? $rapport->versions()
+                ->where(fn ($q) => $q->whereNull('kind')->orWhere('kind', '!=', RapportBCVersion::KIND_FINAL))
+                ->whereNotNull('file_path')
+                ->orderByDesc('version_number')
+                ->first();
 
         $disk = Storage::disk('local');
         $sourcePath = $source?->file_path && $disk->exists($source->file_path) ? $disk->path($source->file_path) : null;
         $sourceIsPdf = $sourcePath && str_starts_with((string) file_get_contents($sourcePath, false, null, 0, 5), '%PDF');
 
-        $merged = false;
-        $message = null;
         $sourcePages = ($sourceIsPdf && self::qpdfAvailable()) ? $this->pageCount($sourcePath) : null;
         $cover = $this->coverPdf($rapport, $sourcePages !== null ? $sourcePages + 1 : null);
 
-        $dir = "rapport-bc/{$rapport->id}";
-        $disk->makeDirectory($dir);
-        $finalRel = $dir.'/final-'.now()->format('YmdHis').'.pdf';
-
         if ($sourceIsPdf && self::qpdfAvailable()) {
             $coverTmp = tempnam(sys_get_temp_dir(), 'pg').'.pdf';
+            $out = tempnam(sys_get_temp_dir(), 'rf').'.pdf';
             file_put_contents($coverTmp, $cover);
-            $out = $disk->path($finalRel);
             $p = new Process(['qpdf', '--empty', '--pages', $coverTmp, $sourcePath, '--', $out]);
             $p->setTimeout(120);
             $p->run();
             @unlink($coverTmp);
             // qpdf renvoie 3 pour de simples avertissements : le fichier est produit.
             if (in_array($p->getExitCode(), [0, 3], true) && is_file($out) && filesize($out) > 0) {
-                $merged = true;
-            } else {
-                $message = 'Fusion impossible avec le rapport joint : seule la page de garde a été générée.';
-                $disk->put($finalRel, $cover);
+                $bytes = (string) file_get_contents($out);
+                @unlink($out);
+
+                return ['bytes' => $bytes, 'merged' => true, 'message' => null];
             }
-        } else {
-            $disk->put($finalRel, $cover);
-            $message = $source === null
+            @unlink($out);
+
+            return ['bytes' => $cover, 'merged' => false, 'message' => 'Fusion impossible avec le rapport joint : seule la page de garde a été générée.'];
+        }
+
+        return [
+            'bytes' => $cover,
+            'merged' => false,
+            'message' => $source === null
                 ? 'Aucun rapport joint : seule la page de garde a été générée.'
                 : ($sourceIsPdf
                     ? 'Fusion indisponible sur ce serveur : seule la page de garde a été générée.'
-                    : 'Le rapport joint n’est pas un PDF : seule la page de garde a été générée.');
-        }
+                    : 'Le rapport joint n’est pas un PDF : seule la page de garde a été générée.'),
+        ];
+    }
+
+    /**
+     * Génère et conserve la version finale : page de garde + rapport source.
+     *
+     * @return array{version: RapportBCVersion, merged: bool, message: ?string}
+     */
+    public function buildFinal(RapportBC $rapport, ?int $userId): array
+    {
+        $result = $this->finalPdf($rapport);
+
+        $disk = Storage::disk('local');
+        $dir = "rapport-bc/{$rapport->id}";
+        $disk->makeDirectory($dir);
+        $finalRel = $dir.'/final-'.now()->format('YmdHis').'.pdf';
+        $disk->put($finalRel, $result['bytes']);
 
         $last = $rapport->versions()->orderByDesc('version_number')->first();
         $absolute = $disk->path($finalRel);
-        $filename = 'Rapport-'.preg_replace('/[^A-Za-z0-9._-]+/', '-', (string) ($rapport->reference_rapport ?: $rapport->numero)).'.pdf';
 
         $version = RapportBCVersion::query()->create([
             'rapport_bc_id' => $rapport->id,
             'version_number' => ($last?->version_number ?? 0) + 1,
             'kind' => RapportBCVersion::KIND_FINAL,
             'file_path' => $finalRel,
-            'original_filename' => $filename,
+            'original_filename' => $this->finalFilename($rapport),
             'file_hash' => md5_file($absolute) ?: null,
             'file_size' => filesize($absolute) ?: null,
             'uploaded_by' => $userId,
-            'upload_notes' => $merged ? 'Page de garde + rapport joint' : 'Page de garde',
+            'upload_notes' => $result['merged'] ? 'Page de garde + rapport joint' : 'Page de garde',
             'created_at' => now(),
         ]);
 
-        return ['version' => $version, 'merged' => $merged, 'message' => $message];
+        return ['version' => $version, 'merged' => $result['merged'], 'message' => $result['message']];
+    }
+
+    public function finalFilename(RapportBC $rapport): string
+    {
+        return 'Rapport-'.preg_replace('/[^A-Za-z0-9._-]+/', '-', (string) ($rapport->reference_rapport ?: $rapport->numero)).'.pdf';
     }
 
     private function pageCount(string $path): ?int

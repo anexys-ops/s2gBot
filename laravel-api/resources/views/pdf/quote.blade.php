@@ -240,7 +240,7 @@
             </tr>
             @endif
             <tr>
-                <td style="border:1px solid {{ $BORDER }};padding:5px 8px;font-weight:bold;">{{ $hasDiscount ? 'Total' : '&nbsp;' }}</td>
+                <td style="border:1px solid {{ $BORDER }};padding:5px 8px;font-weight:bold;">{!! $hasDiscount ? 'Total' : '&nbsp;' !!}</td>
                 @if($showTotalHt)
                 <td style="border:1px solid {{ $BORDER }};padding:5px 8px;text-align:center;font-weight:bold;">{{ $fmt($totalHt) }}</td>
                 @endif
@@ -280,9 +280,16 @@
     </table>
     @endif
 
+    @if($showTotalTtc)
     <p style="font-size:8.5pt;margin:0 0 4px;">
         Arrêtée le présent devis à la somme de <strong>{{ $amountInWords ?? '' }}</strong> toute taxe comprise.
     </p>
+    @else
+    {{-- Modèles HT et sans total (remarque V9 n° 4) : pas de montant TTC en lettres. --}}
+    <p style="font-size:8.5pt;margin:0 0 4px;font-weight:bold;text-decoration:underline;">
+        TVA {{ $tvaEnSusRate ?? 20 }} % EN SUS
+    </p>
+    @endif
     <p style="font-size:8.5pt;margin:0 0 12px;">
         <strong>Validité de l'offre :</strong>&nbsp;&nbsp;{{ $ctx['validite_label'] ?? '2 mois à compter de la date d\'envoi de la présente offre' }}
     </p>

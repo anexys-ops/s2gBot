@@ -266,6 +266,7 @@ function OmJalonsReceptionnes({ om }: { om: OrdreMission }) {
             <thead>
               <tr>
                 <th>Jalon</th>
+                <th>Réf. labo</th>
                 <th>N° transco</th>
                 <th>N° PV client</th>
                 <th>FOLD</th>
@@ -279,6 +280,7 @@ function OmJalonsReceptionnes({ om }: { om: OrdreMission }) {
               {recus.map((g) => (
                 <tr key={g.key}>
                   <td><strong>{g.libelle}</strong></td>
+                  <td>{(g.lab_references ?? []).join(', ') || '—'}</td>
                   <td>{g.numeros_transco.join(', ') || '—'}</td>
                   <td>{g.pv_numbers.join(', ') || '—'}</td>
                   <td>{g.folds.join(', ') || '—'}</td>

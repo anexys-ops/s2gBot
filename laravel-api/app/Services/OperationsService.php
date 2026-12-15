@@ -185,15 +185,10 @@ class OperationsService
             return collect();
         }
 
-        // Jalon planifié en plusieurs opérations : quantité et montant répartis pour ne pas facturer deux fois.
+        // Nombre d'opérations du jalon (un même jalon peut être planifié plusieurs fois).
         $opsPerJalon = array_count_values(array_map(fn (array $g) => $g['bon_commande']['id'].'|'.$g['jalon_key'], $groups));
         foreach ($groups as &$g) {
-            $n = $opsPerJalon[$g['bon_commande']['id'].'|'.$g['jalon_key']] ?? 1;
-            $g['operations_jalon'] = $n;
-            if ($n > 1) {
-                $g['quantite'] = $g['quantite'] !== null ? round((float) $g['quantite'] / $n, 3) : null;
-                $g['montant_ht'] = $g['montant_ht'] !== null ? round((float) $g['montant_ht'] / $n, 2) : null;
-            }
+            $g['operations_jalon'] = $opsPerJalon[$g['bon_commande']['id'].'|'.$g['jalon_key']] ?? 1;
         }
         unset($g);
 
@@ -260,6 +255,13 @@ class OperationsService
             ->whereHas('bonLivraison', fn ($q) => $q->whereIn('bon_commande_id', $bcIds))
             ->with('bonLivraison:id,numero,bon_commande_id,statut,date_livraison')
             ->get();
+        // Déjà livré par jalon : une opération suivante ne facture que le reste (pas de double facturation).
+        $deliveredByJalon = [];
+        foreach ($lines as $line) {
+            $jk = $line->bonLivraison?->bon_commande_id.'|'.$line->jalon_key;
+            $deliveredByJalon[$jk]['quantite'] = ($deliveredByJalon[$jk]['quantite'] ?? 0) + (float) $line->quantite_livree;
+            $deliveredByJalon[$jk]['montant_ht'] = ($deliveredByJalon[$jk]['montant_ht'] ?? 0) + (float) $line->montant_ht;
+        }
         foreach ($lines as $line) {
             $gk = $line->rapport_bc_id ? ($groupByRapportId[$line->rapport_bc_id] ?? null) : null;
             // BLC antérieur aux opérations par OM (sans rapport) : il couvrait tout le jalon.
@@ -273,9 +275,14 @@ class OperationsService
         $search = trim((string) ($filters['search'] ?? ''));
 
         return collect($groups)
-            ->map(function (array $g) use ($rapports, $blLines) {
+            ->map(function (array $g) use ($rapports, $blLines, $deliveredByJalon) {
                 $rapport = $rapports->get($g['key']);
                 $bl = $blLines->get($g['key'])?->bonLivraison;
+                $delivered = $deliveredByJalon[$g['bon_commande']['id'].'|'.$g['jalon_key']] ?? null;
+                if (! $bl && $delivered !== null) {
+                    $g['quantite'] = $g['quantite'] !== null ? max(0, round((float) $g['quantite'] - $delivered['quantite'], 3)) : null;
+                    $g['montant_ht'] = $g['montant_ht'] !== null ? max(0, round((float) $g['montant_ht'] - $delivered['montant_ht'], 2)) : null;
+                }
                 $g['pv_numbers'] = array_values(array_unique($g['pv_numbers']));
                 $g['lab_references'] = array_values(array_unique($g['lab_references']));
                 $g['date'] ??= $g['bon_commande']['date_commande'];

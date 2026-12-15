@@ -75,9 +75,8 @@ class OperationChainService
         $out = [];
         $byOmJalon = [];
         $byOm = [];
-        // Ordres de mission terrain par BC + jalon : repli quand le FOLD n'est pas encore relié.
-        $terrainByBcJalon = [];
-        $bcJalonKey = fn (MissionTask $t): string => ($oms[$t->ordreMissionLigne?->ordre_mission_id]?->bon_commande_id ?? 0).'|'.($jalonKeyByTask[$t->id] ?? '');
+        // Pas de rattachement « par défaut » à la mission terrain : un OM labo sans FOLD relié
+        // reste une opération à part (remarque V9 n° 3, ex. OM-L-2026-0066).
         foreach ($tasks as $task) {
             $omId = (int) ($task->ordreMissionLigne?->ordre_mission_id ?? 0);
             if (isset($terrainOmByLabo[$task->id])) {
@@ -87,7 +86,6 @@ class OperationChainService
                 $byOm[$omId][] = $chain;
             } elseif (! $laboTaskIds->contains($task->id)) {
                 $out[$task->id] = $omId;
-                $terrainByBcJalon[$bcJalonKey($task)][$omId] = true;
             }
         }
 
@@ -103,11 +101,8 @@ class OperationChainService
             }
             $omId = (int) ($task->ordreMissionLigne?->ordre_mission_id ?? 0);
             $sameJalon = $byOmJalon[$omId.'|'.($jalonKeyByTask[$task->id] ?? '')] ?? [];
-            $terrainOms = array_keys($terrainByBcJalon[$bcJalonKey($task)] ?? []);
             $out[$task->id] = match (true) {
                 $sameJalon !== [] => $mostCommon($sameJalon),
-                // Une seule mission terrain sur ce jalon : la tâche labo en fait partie (FOLD pas encore reçu).
-                count($terrainOms) === 1 => (int) $terrainOms[0],
                 ($byOm[$omId] ?? []) !== [] => $mostCommon($byOm[$omId]),
                 default => $omId,
             };

@@ -80,16 +80,17 @@ class RemarquesV9Test extends TestCase
             $t->update(['statut' => MissionTask::STATUT_VALIDATED]);
         }
         $rows = collect($this->getJson('/api/operations')->assertOk()->json('data'));
-        $this->assertCount(2, $rows);
+        $this->assertCount(3, $rows);
+        $this->assertSame(1, $rows->firstWhere('chain_ordre_mission_id', $s['omC']->id)['taches_total']);
         $chain = $rows->firstWhere('chain_ordre_mission_id', $s['omT']->id);
         $this->assertSame(4, $chain['taches_total']);
         $this->assertSame(3, $chain['taches_validees']);
         $other = $rows->firstWhere('chain_ordre_mission_id', $s['omT2']->id);
         $this->assertSame(3, $other['taches_total']);
         $this->assertContains('OM-L-V9-B', array_column($other['ordres_mission'], 'numero'));
-        // Jalon planifié deux fois : quantité et montant répartis (pas de double facturation au BLC).
-        $this->assertEquals(95, $chain['montant_ht']);
-        $this->assertEquals(95, $other['montant_ht']);
+        // Jalon planifié plusieurs fois : chaque opération affiche le jalon tant que rien n'est livré.
+        $this->assertEquals(190, $chain['montant_ht']);
+        $this->assertSame(3, $chain['operations_jalon']);
 
         // Le responsable joint le rapport : PV et réf. labo repris automatiquement.
         $pdf = UploadedFile::fake()->createWithContent('rapport.pdf', "%PDF-1.4\n%%EOF");
@@ -115,6 +116,15 @@ class RemarquesV9Test extends TestCase
         $rows = collect($this->getJson('/api/operations')->json('data'));
         $this->assertSame('execute', $rows->firstWhere('chain_ordre_mission_id', $s['omT']->id)['etat']);
         $this->assertSame('en_cours', $rows->firstWhere('chain_ordre_mission_id', $s['omT2']->id)['etat']);
+
+        // BLC de la première opération : le jalon est facturé une seule fois.
+        $charge = User::factory()->create(['role' => User::ROLE_LAB_TECHNICIAN, 'name' => 'Ali Benali']);
+        $this->postJson("/api/rapport-bc/{$rid}/referencer", ['charge_affaires_id' => $charge->id])->assertOk();
+        $key = collect($this->getJson('/api/operations')->json('data'))->firstWhere('chain_ordre_mission_id', $s['omT']->id)['key'];
+        $this->postJson('/api/operations/blc', ['keys' => [$key]])->assertCreated()->assertJsonPath('lignes.0.montant_ht', 190);
+        $rows = collect($this->getJson('/api/operations')->json('data'));
+        $this->assertSame('cloture', $rows->firstWhere('chain_ordre_mission_id', $s['omT']->id)['etat']);
+        $this->assertEquals(0, $rows->firstWhere('chain_ordre_mission_id', $s['omT2']->id)['montant_ht']);
     }
 
     /** @return array<string, mixed> */
@@ -208,6 +218,10 @@ class RemarquesV9Test extends TestCase
             $t->samples()->attach($sample2->id, ['forced' => false]);
         }
 
-        return compact('admin', 'bc', 'omT', 'omT2', 'omA', 'omB', 'deplacement', 'rapport', 'laboA', 'laboB');
+        // OM labo sans FOLD relié (cas OM-L-2026-0066) : opération à part, jamais fondue dans la mission terrain.
+        $omC = $om('OM-L-V9-C', OrdreMission::TYPE_LABO);
+        $task($omC, $densite, 0);
+
+        return compact('admin', 'bc', 'omT', 'omT2', 'omA', 'omB', 'omC', 'deplacement', 'rapport', 'laboA', 'laboB');
     }
 }

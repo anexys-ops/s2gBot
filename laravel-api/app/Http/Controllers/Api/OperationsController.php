@@ -113,8 +113,16 @@ class OperationsController extends Controller
                 'created_by'          => $user->id,
             ]);
 
+            $billed = [];
             foreach ($selected as $row) {
                 $jalonKey = $row['jalon_key'];
+                // Deux opérations du même jalon dans ce BLC : la seconde ne refacture pas le jalon.
+                $quantite = $row['quantite'] !== null ? max(0, (float) $row['quantite'] - ($billed[$jalonKey]['quantite'] ?? 0)) : null;
+                $montant = $row['montant_ht'] !== null ? max(0, (float) $row['montant_ht'] - ($billed[$jalonKey]['montant_ht'] ?? 0)) : null;
+                $billed[$jalonKey] = [
+                    'quantite' => ($billed[$jalonKey]['quantite'] ?? 0) + (float) $quantite,
+                    'montant_ht' => ($billed[$jalonKey]['montant_ht'] ?? 0) + (float) $montant,
+                ];
                 $bcLigneId = str_starts_with($jalonKey, 'l:') ? (int) substr($jalonKey, 2) : null;
                 BonLivraisonLigne::query()->create([
                     'bon_livraison_id'      => $bl->id,
@@ -123,9 +131,9 @@ class OperationsController extends Controller
                     'jalon_key'             => $jalonKey,
                     'libelle'               => $row['jalon']['label'],
                     'reference'             => $row['reference_rapport'],
-                    'quantite_livree'       => $row['quantite'],
+                    'quantite_livree'       => $quantite,
                     'unite'                 => $row['unite'],
-                    'montant_ht'            => $row['montant_ht'],
+                    'montant_ht'            => $montant,
                 ]);
                 $bl->rapportBcs()->syncWithoutDetaching([$row['rapport']['id'] => ['notes' => null]]);
             }

@@ -185,6 +185,18 @@ class OperationsService
             return collect();
         }
 
+        // Jalon planifié en plusieurs opérations : quantité et montant répartis pour ne pas facturer deux fois.
+        $opsPerJalon = array_count_values(array_map(fn (array $g) => $g['bon_commande']['id'].'|'.$g['jalon_key'], $groups));
+        foreach ($groups as &$g) {
+            $n = $opsPerJalon[$g['bon_commande']['id'].'|'.$g['jalon_key']] ?? 1;
+            $g['operations_jalon'] = $n;
+            if ($n > 1) {
+                $g['quantite'] = $g['quantite'] !== null ? round((float) $g['quantite'] / $n, 3) : null;
+                $g['montant_ht'] = $g['montant_ht'] !== null ? round((float) $g['montant_ht'] / $n, 2) : null;
+            }
+        }
+        unset($g);
+
         // Rapports de mission : rattachés à l'opération de leur tâche Rapport (ou de leur ordre de mission).
         $groupByTask = [];
         $groupsByBcJalon = [];
@@ -198,7 +210,8 @@ class OperationsService
                 $groupByOm[$g['bon_commande']['id'].'|'.$g['jalon_key'].'|'.$omId] = $gk;
             }
         }
-        $groupForRapport = function (RapportBC $r) use ($groupByTask, $groupsByBcJalon, $groupByOm): ?string {
+        $claimed = [];
+        $groupForRapport = function (RapportBC $r) use ($groupByTask, $groupsByBcJalon, $groupByOm, &$claimed): ?string {
             if ($r->mission_task_id && isset($groupByTask[$r->mission_task_id])) {
                 return $groupByTask[$r->mission_task_id];
             }
@@ -207,7 +220,17 @@ class OperationsService
             }
             $candidates = $groupsByBcJalon[$r->bon_commande_id.'|'.$r->jalon_key] ?? [];
 
-            return count($candidates) === 1 ? $candidates[0] : null;
+            if (count($candidates) === 1) {
+                return $candidates[0];
+            }
+            // Rapport ancien sans tâche ni OM : rattaché à la première opération du jalon qui n'a pas encore de rapport.
+            foreach ($candidates as $candidate) {
+                if (! isset($claimed[$candidate])) {
+                    return $candidate;
+                }
+            }
+
+            return null;
         };
 
         $rapports = RapportBC::query()
@@ -225,6 +248,7 @@ class OperationsService
                 continue;
             }
             $rapportByGroup[$gk] ??= $r;
+            $claimed[$gk] = true;
             $groupByRapportId[$r->id] = $gk;
         }
         $rapports = collect($rapportByGroup);
@@ -238,12 +262,10 @@ class OperationsService
             ->get();
         foreach ($lines as $line) {
             $gk = $line->rapport_bc_id ? ($groupByRapportId[$line->rapport_bc_id] ?? null) : null;
-            if ($gk === null) {
-                $candidates = $groupsByBcJalon[$line->bonLivraison?->bon_commande_id.'|'.$line->jalon_key] ?? [];
-                $gk = count($candidates) === 1 ? $candidates[0] : null;
-            }
-            if ($gk !== null) {
-                $blLines[$gk] ??= $line;
+            // BLC antérieur aux opérations par OM (sans rapport) : il couvrait tout le jalon.
+            $targets = $gk !== null ? [$gk] : ($groupsByBcJalon[$line->bonLivraison?->bon_commande_id.'|'.$line->jalon_key] ?? []);
+            foreach ($targets as $target) {
+                $blLines[$target] ??= $line;
             }
         }
         $blLines = collect($blLines);

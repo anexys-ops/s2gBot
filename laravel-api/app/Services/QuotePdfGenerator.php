@@ -49,8 +49,10 @@ class QuotePdfGenerator
             $amountInWords = FrenchAmountInWords::format($pdfContext['total_ttc']);
             // Taux affiché dans « TVA 20 % EN SUS » (modèles HT / sans total) : taux des lignes, 20 % par défaut.
             $rates = $quote->quoteLines->map(fn ($l) => (float) $l->tva_rate)->filter(fn (float $r) => $r > 0)->countBy(fn (float $r) => (string) $r);
-            $tvaEnSusRate = $rates->isNotEmpty() ? (float) $rates->sortDesc()->keys()->first() : 20.0;
-            $tvaEnSusRate = rtrim(rtrim(number_format($tvaEnSusRate, 2, ',', ''), '0'), ',');
+            // Devis exonéré (toutes les lignes à 0 %) : aucune mention de TVA.
+            $exonere = $quote->quoteLines->isNotEmpty() && $rates->isEmpty();
+            $tvaEnSusRate = $rates->isNotEmpty() ? (float) $rates->sortDesc()->keys()->first() : ((float) ($quote->tva_rate ?? 0) > 0 ? (float) $quote->tva_rate : 20.0);
+            $tvaEnSusRate = $exonere ? null : rtrim(rtrim(number_format($tvaEnSusRate, 2, ',', ''), '0'), ',');
 
             $html = view($view, [
                 'quote' => $quote,

@@ -63,15 +63,12 @@ class RapportPageGardeService
      */
     public function finalPdf(RapportBC $rapport): array
     {
+        // Dernier rapport joint (source ou version déposée ensuite), jamais un document final déjà fusionné.
         $source = $rapport->versions()
-            ->where('kind', RapportBCVersion::KIND_SOURCE)
+            ->where(fn ($q) => $q->whereNull('kind')->orWhere('kind', '!=', RapportBCVersion::KIND_FINAL))
+            ->whereNotNull('file_path')
             ->orderByDesc('version_number')
-            ->first()
-            ?? $rapport->versions()
-                ->where(fn ($q) => $q->whereNull('kind')->orWhere('kind', '!=', RapportBCVersion::KIND_FINAL))
-                ->whereNotNull('file_path')
-                ->orderByDesc('version_number')
-                ->first();
+            ->first();
 
         $disk = Storage::disk('local');
         $sourcePath = $source?->file_path && $disk->exists($source->file_path) ? $disk->path($source->file_path) : null;

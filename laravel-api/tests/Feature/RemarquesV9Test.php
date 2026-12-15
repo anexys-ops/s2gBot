@@ -52,6 +52,13 @@ class RemarquesV9Test extends TestCase
         // Le technicien saisit son PV : la tâche Rapport le reprend.
         $deplacement->update(['pv_numbers' => ['CC1512']]);
         $this->assertSame(['CC1512'], $rapport->fresh()->pv_numbers);
+        // Faute de frappe corrigée : la tâche Rapport suit (PV supprimé puis ressaisi).
+        $deplacement->update(['pv_numbers' => ['CC1521']]);
+        $this->assertSame(['CC1521'], $rapport->fresh()->pv_numbers);
+        $deplacement->update(['pv_numbers' => []]);
+        $this->assertSame([], $rapport->fresh()->pv_numbers ?? []);
+        $deplacement->update(['pv_numbers' => ['CC1512']]);
+        $this->assertSame(['CC1512'], $rapport->fresh()->pv_numbers);
 
         // Réception : les tâches labo du FOLD reçoivent leur réf. labo → reprise sur la tâche Rapport.
         foreach ($s['laboA'] as $t) {
@@ -77,8 +84,12 @@ class RemarquesV9Test extends TestCase
         $chain = $rows->firstWhere('chain_ordre_mission_id', $s['omT']->id);
         $this->assertSame(4, $chain['taches_total']);
         $this->assertSame(3, $chain['taches_validees']);
-        $other = $rows->firstWhere('chain_ordre_mission_id', $s['omB']->id);
-        $this->assertSame(2, $other['taches_total']);
+        $other = $rows->firstWhere('chain_ordre_mission_id', $s['omT2']->id);
+        $this->assertSame(3, $other['taches_total']);
+        $this->assertContains('OM-L-V9-B', array_column($other['ordres_mission'], 'numero'));
+        // Jalon planifié deux fois : quantité et montant répartis (pas de double facturation au BLC).
+        $this->assertEquals(95, $chain['montant_ht']);
+        $this->assertEquals(95, $other['montant_ht']);
 
         // Le responsable joint le rapport : PV et réf. labo repris automatiquement.
         $pdf = UploadedFile::fake()->createWithContent('rapport.pdf', "%PDF-1.4\n%%EOF");
@@ -103,7 +114,7 @@ class RemarquesV9Test extends TestCase
         $rapport->update(['statut' => MissionTask::STATUT_VALIDATED]);
         $rows = collect($this->getJson('/api/operations')->json('data'));
         $this->assertSame('execute', $rows->firstWhere('chain_ordre_mission_id', $s['omT']->id)['etat']);
-        $this->assertSame('en_cours', $rows->firstWhere('chain_ordre_mission_id', $s['omB']->id)['etat']);
+        $this->assertSame('en_cours', $rows->firstWhere('chain_ordre_mission_id', $s['omT2']->id)['etat']);
     }
 
     /** @return array<string, mixed> */
@@ -185,6 +196,18 @@ class RemarquesV9Test extends TestCase
             $t->samples()->attach($sample->id, ['forced' => false]);
         }
 
-        return compact('admin', 'bc', 'omT', 'omA', 'omB', 'deplacement', 'rapport', 'laboA', 'laboB');
+        // Seconde planification du même jalon : autre mission terrain, FOLD traité par l'OM labo B.
+        $omT2 = $om('OM-T-V9-2', OrdreMission::TYPE_TECHNICIEN);
+        $deplacement2 = $task($omT2, $depl, 0);
+        $sample2 = Sample::query()->create([
+            'order_item_id' => $itemId, 'reference' => 'REF-V9-2', 'task_id' => $deplacement2->id,
+            'bon_commande_ligne_id' => $bcl[$depl->id]->id, 'sample_type' => 'sol',
+            'status' => Sample::STATUS_RECEPTIONNE, 'received_at' => '2026-12-15',
+        ]);
+        foreach ($laboB as $t) {
+            $t->samples()->attach($sample2->id, ['forced' => false]);
+        }
+
+        return compact('admin', 'bc', 'omT', 'omT2', 'omA', 'omB', 'deplacement', 'rapport', 'laboA', 'laboB');
     }
 }

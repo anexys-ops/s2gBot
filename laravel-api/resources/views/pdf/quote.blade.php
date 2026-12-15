@@ -284,10 +284,10 @@
     <p style="font-size:8.5pt;margin:0 0 4px;">
         Arrêtée le présent devis à la somme de <strong>{{ $amountInWords ?? '' }}</strong> toute taxe comprise.
     </p>
-    @else
+    @elseif(!empty($tvaEnSusRate))
     {{-- Modèles HT et sans total (remarque V9 n° 4) : pas de montant TTC en lettres. --}}
     <p style="font-size:8.5pt;margin:0 0 4px;font-weight:bold;text-decoration:underline;">
-        TVA {{ $tvaEnSusRate ?? 20 }} % EN SUS
+        TVA {{ $tvaEnSusRate }} % EN SUS
     </p>
     @endif
     <p style="font-size:8.5pt;margin:0 0 12px;">

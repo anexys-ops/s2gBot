@@ -104,7 +104,8 @@ class MissionTask extends Model
             try {
                 $sync = app(\App\Services\RapportTaskSyncService::class);
                 if (! \App\Services\OperationChainService::isRapportTask($model)) {
-                    if (! empty($model->pv_numbers) || $model->lab_reference) {
+                    // Ajout, correction ou suppression d'un PV / d'une réf. labo : la tâche Rapport suit.
+                    if (! $model->wasRecentlyCreated || ! empty($model->pv_numbers) || $model->lab_reference) {
                         $sync->afterTaskChanged($model);
                     }
                 } elseif ($model->wasRecentlyCreated) {

@@ -156,6 +156,10 @@ class LabReferenceService
             ->whereHas('ordreMissionLigne', fn ($q) => $q->where('ordre_mission_id', $omId))
             ->get();
         foreach ($siblings as $sibling) {
+            // La tâche Rapport porte une réf. agrégée (« A, B ») : jamais reprise comme réf. de groupe.
+            if (OperationChainService::isRapportTask($sibling)) {
+                continue;
+            }
             $context = $this->context($sibling);
             if ($context !== null && $context[1] === $jalonKey) {
                 return $sibling->lab_reference;

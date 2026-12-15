@@ -25,7 +25,7 @@ class RapportTaskSyncService
     {
         foreach ($this->operationTasks($task) as [$rapportTasks, $others]) {
             foreach ($rapportTasks as $rapportTask) {
-                $this->apply($rapportTask, $others);
+                $this->apply($rapportTask, $others, true);
             }
         }
     }
@@ -113,18 +113,24 @@ class RapportTaskSyncService
     }
 
     /** @param  Collection<int, MissionTask>  $others */
-    private function apply(MissionTask $rapportTask, Collection $others): void
+    /**
+     * @param  bool  $exact  true après un changement sur une tâche de l'opération : la tâche Rapport
+     *                       reprend exactement l'état courant (un PV supprimé disparaît aussi).
+     */
+    private function apply(MissionTask $rapportTask, Collection $others, bool $exact = false): void
     {
+        $oldPvText = implode(', ', $rapportTask->pv_numbers ?? []) ?: null;
+        $oldLabRef = $rapportTask->lab_reference;
         $pvs = $others->flatMap(fn (MissionTask $t) => $t->pv_numbers ?? [])
             ->map(fn ($pv) => trim((string) $pv))->filter()->unique()->values()->all();
         $refs = $others->pluck('lab_reference')->map(fn ($r) => trim((string) $r))->filter()->unique()->values()->all();
-        $labRef = $refs !== [] ? mb_substr(implode(', ', $refs), 0, 40) : null;
+        $labRef = $refs !== [] ? mb_substr(implode(', ', $refs), 0, 191) : null;
 
         $updates = [];
-        if ($pvs !== [] && $pvs !== array_values($rapportTask->pv_numbers ?? [])) {
+        if (($pvs !== [] || $exact) && $pvs !== array_values($rapportTask->pv_numbers ?? [])) {
             $updates['pv_numbers'] = $pvs;
         }
-        if ($labRef !== null && $labRef !== $rapportTask->lab_reference) {
+        if (($labRef !== null || $exact) && $labRef !== $rapportTask->lab_reference) {
             $updates['lab_reference'] = $labRef;
         }
         if ($updates !== []) {
@@ -134,11 +140,17 @@ class RapportTaskSyncService
         // Rapport de mission de la tâche : compléter le PV / la réf. labo restés vides.
         $pvText = implode(', ', $rapportTask->pv_numbers ?? []) ?: null;
         RapportBC::query()->where('mission_task_id', $rapportTask->id)->get()
-            ->each(function (RapportBC $rapport) use ($pvText, $rapportTask) {
-                $fill = array_filter([
-                    'numero_pv' => ! $rapport->numero_pv ? $pvText : null,
-                    'reference_labo' => ! $rapport->reference_labo ? $rapportTask->lab_reference : null,
-                ]);
+            ->each(function (RapportBC $rapport) use ($pvText, $rapportTask, $oldPvText, $oldLabRef) {
+                // Vide, ou encore égal à la valeur reprise automatiquement : suit la tâche.
+                // Une valeur saisie à la main dans le rapport n'est jamais écrasée.
+                $fill = [];
+                if (! $rapport->numero_pv || ($oldPvText !== null && $rapport->numero_pv === $oldPvText)) {
+                    $fill['numero_pv'] = $pvText;
+                }
+                if (! $rapport->reference_labo || ($oldLabRef !== null && $rapport->reference_labo === $oldLabRef)) {
+                    $fill['reference_labo'] = $rapportTask->lab_reference;
+                }
+                $fill = array_filter($fill, fn ($v, $k) => $v !== $rapport->{$k}, ARRAY_FILTER_USE_BOTH);
                 if ($fill !== []) {
                     $rapport->forceFill($fill)->saveQuietly();
                 }

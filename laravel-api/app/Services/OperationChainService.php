@@ -48,7 +48,8 @@ class OperationChainService
             return [];
         }
         $omIds = $tasks->map(fn (MissionTask $t) => $t->ordreMissionLigne?->ordre_mission_id)->filter()->unique()->values();
-        $omTypes = OrdreMission::query()->whereIn('id', $omIds)->pluck('type', 'id');
+        $oms = OrdreMission::query()->whereIn('id', $omIds)->get(['id', 'type', 'bon_commande_id'])->keyBy('id');
+        $omTypes = $oms->map(fn (OrdreMission $om) => $om->type);
 
         $laboTaskIds = $tasks
             ->filter(fn (MissionTask $t) => ($omTypes[$t->ordreMissionLigne?->ordre_mission_id] ?? null) === OrdreMission::TYPE_LABO)
@@ -64,6 +65,7 @@ class OperationChainService
                 ->whereIn('mission_task_samples.mission_task_id', $chunk->all())
                 ->whereNull('origin.deleted_at')
                 ->select('mission_task_samples.mission_task_id as lab_task_id', 'oml.ordre_mission_id as om_id')
+                ->orderBy('samples.id')
                 ->get();
             foreach ($rows as $row) {
                 $terrainOmByLabo[(int) $row->lab_task_id] ??= (int) $row->om_id;
@@ -73,6 +75,9 @@ class OperationChainService
         $out = [];
         $byOmJalon = [];
         $byOm = [];
+        // Ordres de mission terrain par BC + jalon : repli quand le FOLD n'est pas encore relié.
+        $terrainByBcJalon = [];
+        $bcJalonKey = fn (MissionTask $t): string => ($oms[$t->ordreMissionLigne?->ordre_mission_id]?->bon_commande_id ?? 0).'|'.($jalonKeyByTask[$t->id] ?? '');
         foreach ($tasks as $task) {
             $omId = (int) ($task->ordreMissionLigne?->ordre_mission_id ?? 0);
             if (isset($terrainOmByLabo[$task->id])) {
@@ -82,6 +87,7 @@ class OperationChainService
                 $byOm[$omId][] = $chain;
             } elseif (! $laboTaskIds->contains($task->id)) {
                 $out[$task->id] = $omId;
+                $terrainByBcJalon[$bcJalonKey($task)][$omId] = true;
             }
         }
 
@@ -97,8 +103,14 @@ class OperationChainService
             }
             $omId = (int) ($task->ordreMissionLigne?->ordre_mission_id ?? 0);
             $sameJalon = $byOmJalon[$omId.'|'.($jalonKeyByTask[$task->id] ?? '')] ?? [];
-            $out[$task->id] = $sameJalon !== [] ? $mostCommon($sameJalon)
-                : (($byOm[$omId] ?? []) !== [] ? $mostCommon($byOm[$omId]) : $omId);
+            $terrainOms = array_keys($terrainByBcJalon[$bcJalonKey($task)] ?? []);
+            $out[$task->id] = match (true) {
+                $sameJalon !== [] => $mostCommon($sameJalon),
+                // Une seule mission terrain sur ce jalon : la tâche labo en fait partie (FOLD pas encore reçu).
+                count($terrainOms) === 1 => (int) $terrainOms[0],
+                ($byOm[$omId] ?? []) !== [] => $mostCommon($byOm[$omId]),
+                default => $omId,
+            };
         }
 
         return $out;

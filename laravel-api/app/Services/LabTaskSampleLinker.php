@@ -77,6 +77,9 @@ class LabTaskSampleLinker
             ->all();
 
         $isReceived = in_array($sample->status, self::RECEIVED_STATUSES, true);
+        // Remarque V10 n° 4 : le FOLD reste dans l'ordre de mission labo généré avec sa mission terrain,
+        // pour qu'un même PV / une même Réf. labo ne se retrouve pas sur deux OM différents.
+        $pairedLabOmIds = $this->pairedLabOmIds($sample, (int) $bc->id);
         $candidates = MissionTask::query()
             ->where('no_fold_required', false)
             ->whereNotIn('statut', [MissionTask::STATUT_VALIDATED, MissionTask::STATUT_REJECTED])
@@ -87,6 +90,7 @@ class LabTaskSampleLinker
                 : $q->whereDoesntHave('samples'))
             ->whereHas('ordreMissionLigne', fn ($q) => $q
                 ->whereIn('bon_commande_ligne_id', $siblingLineIds)
+                ->when($pairedLabOmIds !== [], fn ($q2) => $q2->whereIn('ordre_mission_id', $pairedLabOmIds))
                 ->whereHas('ordreMission', fn ($om) => $om
                     ->where('type', OrdreMission::TYPE_LABO)
                     ->where('bon_commande_id', $bc->id)))
@@ -111,6 +115,35 @@ class LabTaskSampleLinker
         }
 
         return $linked;
+    }
+
+    /**
+     * OM labo « jumeaux » de la mission terrain d'origine du FOLD : les OM labo et terrain d'un BC sont
+     * générés ensemble (même transaction), donc créés à quelques secondes d'intervalle. Vide si le FOLD
+     * n'a pas de mission terrain ou si aucun OM labo n'a été généré avec elle (repli : tout le BC).
+     *
+     * @return list<int>
+     */
+    public function pairedLabOmIds(Sample $sample, int $bcId): array
+    {
+        if (! $sample->task_id) {
+            return [];
+        }
+        $terrainOm = MissionTask::query()->with('ordreMissionLigne.ordreMission')->find($sample->task_id)
+            ?->ordreMissionLigne?->ordreMission;
+        if (! $terrainOm || $terrainOm->type === OrdreMission::TYPE_LABO || ! $terrainOm->created_at) {
+            return [];
+        }
+        $created = $terrainOm->created_at;
+
+        return OrdreMission::query()
+            ->where('bon_commande_id', $bcId)
+            ->where('type', OrdreMission::TYPE_LABO)
+            ->where('statut', '!=', OrdreMission::STATUT_ANNULE)
+            ->whereBetween('created_at', [$created->copy()->subSeconds(120), $created->copy()->addSeconds(120)])
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 
     /** À la réception : rattachement si besoin, puis planification des tâches labo liées. */

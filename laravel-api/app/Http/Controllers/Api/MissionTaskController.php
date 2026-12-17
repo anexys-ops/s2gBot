@@ -145,6 +145,10 @@ class MissionTaskController extends Controller
         foreach ($data['sample_ids'] as $sampleId) {
             $task->samples()->syncWithoutDetaching([$sampleId => ['forced' => $forced]]);
         }
+        // FOLD déjà arrivé au labo : la tâche reçoit sa Réf. labo, comme lors d'un rattachement automatique.
+        if ($task->samples()->whereNotNull('samples.received_at')->exists()) {
+            app(\App\Services\LabReferenceService::class)->assign($task);
+        }
 
         // Première planification automatique : lendemain ouvré de la réception la plus tardive,
         // uniquement si aucune date n'a déjà été fixée (manuellement ou par un attachement précédent).

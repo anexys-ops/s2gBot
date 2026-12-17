@@ -244,9 +244,9 @@ function taskPvNumbers(task: MissionTask): string[] {
   return [...new Set((task.samples ?? []).flatMap((s) => s.task?.pv_numbers ?? []))]
 }
 
+/** Code affiché pour un FOLD : le transco n'est plus montré dans ce circuit (remarque V10 n° 2). */
 function sampleCodeLabel(s: MissionTaskSample): string {
-  const fold = s.fold_number ?? `#${s.id}`
-  return s.transco_number ? `${fold} · Transco ${s.transco_number}` : fold
+  return s.fold_number ?? `#${s.id}`
 }
 
 export function TaskEditModal({ task, context, onClose }: { task: MissionTask; context: MissionTasksContext; onClose: () => void }) {
@@ -586,9 +586,9 @@ export function TaskEditModal({ task, context, onClose }: { task: MissionTask; c
                   <span key={s.id} className="mission-task-modal__fold-card">
                     <strong>{s.fold_number ?? `#${s.id}`}</strong>
                     <span>
-                      {s.transco_number
-                        ? <>Transco <strong>{s.transco_number}</strong>{s.received_at ? ` · réceptionné le ${formatAppDate(s.received_at)}` : ''}</>
-                        : <span className="text-muted">En attente de réception au labo (pas encore de Transco)</span>}
+                      {s.received_at
+                        ? <>Réceptionné le {formatAppDate(s.received_at)}</>
+                        : <span className="text-muted">En attente de réception au labo</span>}
                     </span>
                     {s.task ? (
                       <span className="text-muted">
@@ -735,6 +735,8 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
   const [siteFilter, setSiteFilter] = useState('')
   const [sortMode, setSortMode] = useState<TaskSortMode>('date_desc')
   const [technicianFilter, setTechnicianFilter] = useState('')
+  // Remarque V10 n° 4 : suivi des tâches par ordre de mission.
+  const [omFilter, setOmFilter] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [selectedTask, setSelectedTask] = useState<MissionTask | null>(null)
@@ -800,6 +802,11 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
     return technician ? [[technician.id, technician.name] as const] : []
   })).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr')), [tasks])
 
+  const ordresMission = useMemo(() => [...new Map(tasks.flatMap((task) => {
+    const om = task.ordreMissionLigne?.ordreMission
+    return om?.id ? [[om.id, om.numero ?? `OM #${om.id}`] as const] : []
+  })).entries()].sort((a, b) => String(b[1]).localeCompare(String(a[1]), 'fr')), [tasks])
+
   const displayed = useMemo(() => tasks.filter((task) => {
     if (statusFilter && taskFilterKey(task.statut) !== statusFilter) return false
     const om = task.ordreMissionLigne?.ordreMission
@@ -807,6 +814,7 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
     if (clientFilter && String(om?.client?.id ?? '') !== clientFilter) return false
     if (siteFilter && String(taskSite(task)?.id ?? '') !== siteFilter) return false
     if (technicianFilter && String(task.assigned_user_id ?? '') !== technicianFilter) return false
+    if (omFilter && String(om?.id ?? '') !== omFilter) return false
     const date = taskReferenceDate(task)
     if (dateFrom && (!date || date < dateFrom)) return false
     if (dateTo && (!date || date > dateTo)) return false
@@ -818,7 +826,7 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
       dossier?.reference, dossier?.titre, date, date ? formatAppDate(date) : '',
     ].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr')
     return searchable.includes(query)
-  }), [tasks, statusFilter, clientFilter, siteFilter, technicianFilter, dateFrom, dateTo, search])
+  }), [tasks, statusFilter, clientFilter, siteFilter, technicianFilter, omFilter, dateFrom, dateTo, search])
   const grouped = useMemo(() => groupTasksByDossierJalonProduit(displayed, sortMode), [displayed, sortMode])
   const isLabo = context === 'labo'
   const { user: currentUser } = useAuth()
@@ -922,6 +930,15 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
             {technicians.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
+        <div className="mission-task-list__filter-field">Ordre de mission
+          <SearchableSelect
+            options={ordresMission.map(([id, numero]) => ({ id, label: numero }))}
+            value={omFilter}
+            onChange={(val) => setOmFilter(val ? String(val) : '')}
+            placeholder="Rechercher un OM…"
+            emptyLabel="Tous les ordres de mission"
+          />
+        </div>
         <label>Du <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></label>
         <label>Au <input type="date" min={dateFrom || undefined} value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></label>
         <label>Trier par
@@ -930,7 +947,7 @@ export default function MissionTasksListPage({ context }: { context: MissionTask
           </select>
         </label>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
-          setSearch(''); setClientFilter(''); setSiteFilter(''); setTechnicianFilter(''); setDateFrom(''); setDateTo(''); setStatusFilter('')
+          setSearch(''); setClientFilter(''); setSiteFilter(''); setTechnicianFilter(''); setOmFilter(''); setDateFrom(''); setDateTo(''); setStatusFilter('')
         }}>Effacer les filtres</button>
       </section>
 

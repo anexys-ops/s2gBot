@@ -520,7 +520,7 @@ export default function SampleReceptionModal({ mode, onClose, onSuccess }: Props
                 {s.reception_index && s.reception_batch_total && (
                   <span className="text-muted"> · {s.reception_index}/{s.reception_batch_total}</span>
                 )}
-                <span className="text-muted"> · Transco {s.transco_number ?? '—'}</span>
+                <span className="text-muted"> · Réf. labo {Array.from(new Set((s.lab_tasks ?? s.labTasks ?? []).map((t) => t.lab_reference).filter(Boolean))).join(', ') || '—'}</span>
               </li>
             ))}
           </ul>

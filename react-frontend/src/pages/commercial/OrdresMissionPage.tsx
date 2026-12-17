@@ -87,7 +87,7 @@ function abbreviatedList(values: string[], max = 2): string {
   return values.slice(0, max).join(', ') + (values.length > max ? ` +${values.length - max}` : '')
 }
 
-/** Colonne « Réception » : jalons réceptionnés (nom, n° transco, n° PV), comme la vue « Jalons réceptionnés ». */
+/** Colonne « Réception » : jalons réceptionnés (nom, Réf. labo, n° PV — sans transco, V10 n° 2), comme la vue « Jalons réceptionnés ». */
 function ReceptionCell({ om }: { om: OrdreMission }) {
   const r = om.reception
   if (!r || !r.jalons) return <span className="text-muted">—</span>
@@ -108,11 +108,6 @@ function ReceptionCell({ om }: { om: OrdreMission }) {
       {(r.lab_references ?? []).length > 0 ? (
         <div className="om-reception-cell__line" title={(r.lab_references ?? []).join(', ')}>
           Réf. labo <strong>{abbreviatedList(r.lab_references ?? [])}</strong>
-        </div>
-      ) : null}
-      {r.numeros_reception.length > 0 ? (
-        <div className="text-muted om-reception-cell__line" title={r.numeros_reception.join(', ')}>
-          Transco {abbreviatedList(r.numeros_reception)}
         </div>
       ) : null}
       {r.pv_numbers.length > 0 ? (

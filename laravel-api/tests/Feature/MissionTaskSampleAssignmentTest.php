@@ -287,6 +287,58 @@ class MissionTaskSampleAssignmentTest extends TestCase
         $this->assertDatabaseHas('ref_articles', ['id' => $jalonArticle->id, 'groupe_code' => 'ID']);
     }
 
+    /** Remarque V10 n° 4 : le FOLD reste dans l'OM labo généré avec sa mission terrain ; n° 1 : Réf. labo sur l'étiquette. */
+    public function test_fold_links_only_to_the_labo_om_generated_with_its_terrain_mission(): void
+    {
+        [$terrainTask, $oldLaboTask, $lab, $bc] = $this->seedJalonWithTerrainAndLaboTasks();
+        $this->orderItemId();
+        $jalonArticle = Article::query()->create([
+            'ref_famille_article_id' => $oldLaboTask->ordreMissionLigne->article->ref_famille_article_id,
+            'code' => 'EF-TEST', 'libelle' => 'Etude de formulation', 'kind' => Article::KIND_JALON,
+            'actif' => true, 'prix_unitaire_ht' => 0, 'tva_rate' => 20, 'groupe_code' => 'EF', 'groupe_libelle' => 'Formulation',
+        ]);
+        $quote = $bc->quote;
+        $meta = $quote->meta;
+        $meta['devis_jalons'][0]['s2g_code'] = 'EF-TEST';
+        $meta['devis_jalons'][0]['ref_article_id'] = $jalonArticle->id;
+        $quote->update(['meta' => $meta]);
+
+        // OM labo d'une génération précédente (autre mission terrain) : sa tâche est libre et plus ancienne.
+        $terrainOm = $terrainTask->ordreMissionLigne->ordreMission;
+        $oldLaboOm = $oldLaboTask->ordreMissionLigne->ordreMission;
+        $oldLaboOm->forceFill(['created_at' => now()->subDays(3)])->saveQuietly();
+        $terrainOm->forceFill(['created_at' => now()])->saveQuietly();
+        // OM labo généré avec la mission terrain du FOLD.
+        $pairedOm = OrdreMission::query()->create([
+            'numero' => 'OM-L-FOLD-002', 'bon_commande_id' => $bc->id, 'dossier_id' => $bc->dossier_id,
+            'client_id' => $bc->client_id, 'type' => OrdreMission::TYPE_LABO, 'statut' => OrdreMission::STATUT_BROUILLON,
+            'created_by' => $lab->id,
+        ]);
+        $pairedOm->forceFill(['created_at' => $terrainOm->created_at])->saveQuietly();
+        $pairedTask = OrdreMissionLigne::query()->create([
+            'ordre_mission_id' => $pairedOm->id,
+            'bon_commande_ligne_id' => $oldLaboTask->ordreMissionLigne->bon_commande_ligne_id,
+            'ref_article_id' => $oldLaboTask->ordreMissionLigne->ref_article_id,
+            'libelle' => 'Essai compression', 'quantite' => 1, 'statut' => 'a_faire', 'ordre' => 0,
+        ])->ensureTaskExists();
+
+        $this->actingAs($lab, 'sanctum')->postJson("/api/mission-tasks/{$terrainTask->id}/close-reception", [
+            'pv_numbers' => ['EF1712'], 'quantity_unit' => 'U', 'quantity_count' => 1,
+        ])->assertOk();
+        $sample = Sample::query()->where('task_id', $terrainTask->id)->firstOrFail();
+        $this->patchJson("/api/v1/samples/{$sample->id}/receive", ['condition_state' => 'bon'])->assertOk();
+
+        $this->assertSame([$sample->id], $pairedTask->fresh()->samples()->pluck('samples.id')->all());
+        $this->assertSame(0, $oldLaboTask->fresh()->samples()->count());
+        $this->assertNull($oldLaboTask->fresh()->lab_reference);
+        $year = (int) now()->format('Y');
+        $this->assertSame("0001/EF/{$year}", $pairedTask->fresh()->lab_reference);
+
+        // Étiquette : Réf. labo du jalon (et non le n° transco).
+        $label = $this->getJson("/api/v1/samples/{$sample->id}/label")->assertOk()->json();
+        $this->assertSame("0001/EF/{$year}", $label['payload']['lab_reference']);
+    }
+
     /** Remarque V6 n° 5 : validation groupée des tâches labo d'un jalon. */
     public function test_bulk_validation_validates_eligible_labo_tasks_and_reports_skipped_ones(): void
     {

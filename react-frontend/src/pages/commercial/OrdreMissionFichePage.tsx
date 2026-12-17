@@ -220,10 +220,6 @@ function JalonBulkControls({
   )
 }
 
-/** N° transco des échantillons rattachés à une tâche. */
-function taskTranscos(task: MissionTask): string[] {
-  return [...new Set((task.samples ?? []).map((s) => s.transco_number).filter((v): v is string => !!v))]
-}
 
 /** N° PV de la tâche et des missions terrain qui ont produit ses FOLD (tâche labo). */
 function taskPvNumbers(task: MissionTask): string[] {
@@ -267,7 +263,6 @@ function OmJalonsReceptionnes({ om }: { om: OrdreMission }) {
               <tr>
                 <th>Jalon</th>
                 <th>Réf. labo</th>
-                <th>N° transco</th>
                 <th>N° PV client</th>
                 <th>FOLD</th>
                 <th>Chantier</th>
@@ -281,7 +276,6 @@ function OmJalonsReceptionnes({ om }: { om: OrdreMission }) {
                 <tr key={g.key}>
                   <td><strong>{g.libelle}</strong></td>
                   <td>{(g.lab_references ?? []).join(', ') || '—'}</td>
-                  <td>{g.numeros_transco.join(', ') || '—'}</td>
                   <td>{g.pv_numbers.join(', ') || '—'}</td>
                   <td>{g.folds.join(', ') || '—'}</td>
                   <td>{chantier}</td>
@@ -1029,9 +1023,9 @@ export default function OrdreMissionFichePage() {
                                   ? ligne.mission_tasks[0].samples.map((s) => s.fold_number).filter(Boolean).join(', ')
                                   : '—'}
                               </div>
-                              {taskTranscos(ligne.mission_tasks[0]).length ? (
+                              {ligne.mission_tasks[0].lab_reference ? (
                                 <div>
-                                  <strong>Transco :</strong> {taskTranscos(ligne.mission_tasks[0]).join(', ')}
+                                  <strong>Réf. labo :</strong> {ligne.mission_tasks[0].lab_reference}
                                 </div>
                               ) : null}
                               <div>

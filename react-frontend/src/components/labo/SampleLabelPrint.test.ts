@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { stickerPvLabel, stickerSampleRef } from './SampleLabelPrint'
 
 describe('stickerSampleRef', () => {
-  it('formats « transco - nombre d’échantillons »', () => {
-    expect(stickerSampleRef({ fold: 'FOLD-1', transco: 'S2GPRODUITSS-10000006', reception_batch_total: 2 })).toBe('S2GPRODUITSS-10000006 - 2')
+  it('affiche la Réf. labo du jalon, jamais le transco (V10 n° 1)', () => {
+    expect(stickerSampleRef({ fold: 'FOLD-1', transco: 'S2GPRODUITSS-10000006', lab_reference: '0002/EF/2026', reception_batch_total: 2 })).toBe('0002/EF/2026')
   })
-  it('falls back to the FOLD before reception', () => {
-    expect(stickerSampleRef({ fold: 'FOLD-1', transco: null })).toBe('FOLD-1')
+  it('falls back to the FOLD before the lab reference exists', () => {
+    expect(stickerSampleRef({ fold: 'FOLD-1', transco: 'S2GPRODUITSS-10000006', lab_reference: null })).toBe('FOLD-1')
   })
 })
 

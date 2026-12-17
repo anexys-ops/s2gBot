@@ -34,6 +34,7 @@ class SampleLabelPayloadBuilder
             'bonCommandeLigne.bonCommande.lignes:id,bon_commande_id,libelle,prix_unitaire_ht',
             'task:id,ordre_mission_ligne_id,pv_numbers',
             'task.ordreMissionLigne:id,libelle',
+            'labTasks:id,ordre_mission_ligne_id,lab_reference',
         ]);
 
         $bc = $sample->bonCommandeLigne?->bonCommande;
@@ -46,6 +47,8 @@ class SampleLabelPayloadBuilder
         $payload = [
             'fold' => $sample->fold_number,
             'transco' => $sample->transco_number,
+            // Remarque V10 n° 1 : Réf. labo du jalon (groupe d'articles / année), portée par les tâches labo du FOLD.
+            'lab_reference' => $this->labReference($sample),
             'reception_index' => $sample->reception_index,
             'reception_batch_total' => $sample->reception_batch_total,
             'label_ref' => ($sample->reception_index && $sample->reception_batch_total)
@@ -94,6 +97,22 @@ class SampleLabelPayloadBuilder
             'qr_json' => json_encode($qrPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'barcode' => $sample->fold_number,
         ];
+    }
+
+    /** Réf. labo des tâches labo rattachées au FOLD (hors tâche Rapport, qui porte une réf. agrégée). */
+    private function labReference(Sample $sample): ?string
+    {
+        $refs = $sample->labTasks
+            ->reject(fn ($t) => OperationChainService::isRapportTask($t))
+            ->pluck('lab_reference')
+            ->filter()
+            ->unique()
+            ->values();
+        if ($refs->isEmpty()) {
+            $refs = $sample->labTasks->pluck('lab_reference')->filter()->unique()->values();
+        }
+
+        return $refs->isEmpty() ? null : $refs->implode(', ');
     }
 
     /**

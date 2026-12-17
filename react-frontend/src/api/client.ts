@@ -2057,6 +2057,7 @@ export type SampleReceptionCancellation = {
 export type SampleLabelPayload = {
   fold?: string | null
   transco?: string | null
+  lab_reference?: string | null
   reception_index?: number | null
   reception_batch_total?: number | null
   label_ref?: string | null

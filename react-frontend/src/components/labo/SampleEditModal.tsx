@@ -117,7 +117,7 @@ export default function SampleEditModal({ sample, onClose, onSaved, onDeleted, o
         {sample.reception_index && sample.reception_batch_total && (
           <>Échantillon {sample.reception_index}/{sample.reception_batch_total} · </>
         )}
-        Transco {sample.transco_number ?? '—'} · {sample.product?.libelle ?? sample.bon_commande_ligne?.libelle ?? '—'}
+        Réf. labo {Array.from(new Set((sample.lab_tasks ?? sample.labTasks ?? []).map((t) => t.lab_reference).filter(Boolean))).join(', ') || '—'} · {sample.product?.libelle ?? sample.bon_commande_ligne?.libelle ?? '—'}
       </p>
 
       <div style={{ display: 'grid', gap: '0.75rem' }}>

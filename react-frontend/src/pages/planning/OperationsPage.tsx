@@ -84,7 +84,8 @@ export default function OperationsPage() {
     void rapportBCApi.openFile(`/rapport-bc/${row.rapport.id}/page-garde`, 'page-de-garde.pdf', 'print')
   }
 
-  const showActions = tab !== 'en_cours'
+  // Remarque V10 n° 5 : téléchargements disponibles dès « À référencer » / « Préliminaire » (onglet En cours).
+  const showActions = true
 
   return (
     <ModuleEntityShell
@@ -221,7 +222,7 @@ export default function OperationsPage() {
                     {showActions ? (
                       <td className="data-table__actions">
                         <div className="crud-actions">
-                          <button type="button" className="btn btn-secondary btn-sm" disabled={!row.rapport?.download_version_id} onClick={() => download(row)}>
+                          <button type="button" className="btn btn-secondary btn-sm" disabled={!row.rapport?.download_version_id} title={row.rapport && !row.rapport.download_version_id ? 'Aucun rapport joint : déposez le rapport (PDF) sur la fiche du rapport.' : undefined} onClick={() => download(row)}>
                             Télécharger le rapport
                           </button>
                           <button type="button" className="btn btn-secondary btn-sm" disabled={!row.rapport} onClick={() => pageGarde(row)}>

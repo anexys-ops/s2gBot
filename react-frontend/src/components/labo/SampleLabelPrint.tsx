@@ -100,11 +100,9 @@ export function stickerPvLabel(payload: SampleLabelData['payload']): string | nu
   return pv.length ? `PV ${pv.join(', ')}` : null
 }
 
-/** Réf. échantillon (retour client V4) : « Réf transco - nombre d'échantillons », à défaut le FOLD. */
+/** Réf. échantillon (remarque V10 n° 1) : la Réf. labo du jalon (groupe d'articles / année), à défaut le FOLD. */
 export function stickerSampleRef(payload: SampleLabelData['payload']): string {
-  if (!payload.transco) return payload.fold ?? '—'
-  const count = payload.reception_batch_total ?? payload.quantity ?? 1
-  return `${payload.transco} - ${count}`
+  return payload.lab_reference || payload.fold || '—'
 }
 
 function StickerLabelBody({ payload, qrRef }: Pick<LabelBodyProps, 'payload' | 'qrRef'>) {
@@ -128,7 +126,7 @@ function StickerLabelBody({ payload, qrRef }: Pick<LabelBodyProps, 'payload' | '
       </div>
       <dl className="sticker-label__rows">
         <dt>Réf labo :</dt>
-        <dd>{payload.transco ?? payload.fold ?? '—'}</dd>
+        <dd>{payload.lab_reference || '—'}</dd>
         <dt>Date de réception :</dt>
         <dd>{formatDate(payload.received_at)}</dd>
         <dt>Nature de matériaux :</dt>
@@ -150,8 +148,8 @@ function LabelBody({ payload, barcode, format, logoSrc, qrRef, barcodeRef }: Lab
       {payload.label_ref && (
         <div className="fold-label__index">Échantillon {payload.label_ref}</div>
       )}
-      {payload.transco && (
-        <div className="fold-label__transco">Transco {payload.transco}</div>
+      {payload.lab_reference && (
+        <div className="fold-label__transco">Réf. labo {payload.lab_reference}</div>
       )}
 
       <p className="fold-label__product">{payload.product ?? '—'}</p>

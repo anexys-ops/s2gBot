@@ -144,7 +144,7 @@ export default function LaboReceptionPage() {
       <p className="text-muted" style={{ marginBottom: '1.25rem', maxWidth: 720, lineHeight: 1.5 }}>
         Les tâches technicien alimentent automatiquement les étiquettes en attente. Réceptionnez ensuite les
         échantillons depuis la tâche ou la ligne du bon de commande.
-        Chaque réception génère un numéro FOLD, un numéro transco (code-barres) et une étiquette QR (A6 ou A5).
+        Chaque réception génère un numéro FOLD, la Réf. labo du jalon et une étiquette QR (A6 ou A5).
       </p>
 
       {stats && (
@@ -209,7 +209,7 @@ export default function LaboReceptionPage() {
           const parsed = t.startsWith('{') || /^s2g:sample:/i.test(t) ? parseSampleQrContent(t) : null
           setFoldSearch(parsed ?? v)
         }}
-        searchPlaceholder="Scan FOLD / transco / QR…"
+        searchPlaceholder="Scan FOLD / QR…"
         statusValue={selectedTab}
         onStatusChange={(v) => setSelectedTab(v || 'en_transit')}
         statusOptions={STATUS_TABS.map(({ key, label }) => ({
@@ -227,7 +227,6 @@ export default function LaboReceptionPage() {
               <thead>
                 <tr>
                   <th className="data-table__code">FOLD</th>
-                  <th className="data-table__code">Transco</th>
                   <th className="data-table__code">Réf. labo</th>
                   <th>Produit / Essai</th>
                   <th>Dossier</th>
@@ -238,7 +237,7 @@ export default function LaboReceptionPage() {
               <tbody>
                 {tabSamples.length === 0 && (
                   <tr>
-                    <td colSpan={7} style={{ padding: '1.5rem', textAlign: 'center', color: '#6b7280' }}>
+                    <td colSpan={6} style={{ padding: '1.5rem', textAlign: 'center', color: '#6b7280' }}>
                       Aucun échantillon avec ce statut.
                     </td>
                   </tr>
@@ -249,9 +248,6 @@ export default function LaboReceptionPage() {
                     <tr key={sample.id}>
                       <td className="data-table__code" style={{ fontWeight: 600, fontFamily: 'monospace' }}>
                         {sample.fold_number ?? '—'}
-                      </td>
-                      <td className="data-table__code" style={{ fontFamily: 'monospace' }}>
-                        {sample.transco_number ?? '—'}
                       </td>
                       <td className="data-table__code" style={{ fontFamily: 'monospace' }}>
                         {Array.from(new Set((sample.lab_tasks ?? sample.labTasks ?? []).map((t) => t.lab_reference).filter(Boolean))).join(', ') || '—'}
@@ -455,7 +451,6 @@ function SampleHistoryModal({ sample, onClose }: { sample: ReceptionSample; onCl
 
   return (
     <Modal title={`Historique — ${sample.fold_number}`} onClose={onClose}>
-      {sample.transco_number && <div className="text-muted" style={{ marginBottom: '0.75rem' }}>Transco : {sample.transco_number}</div>}
       {isLoading && <p>Chargement…</p>}
       {!isLoading && logs.length === 0 && (
         <p className="text-muted">Aucun historique disponible pour cet échantillon.</p>

@@ -219,6 +219,8 @@ export default function RapportBCDetailPage() {
     setShowSignaletique(true)
   }
 
+  // Remarque V10 n° 5 : le rapport final fusionne la page de garde avec le dernier rapport PDF joint.
+  const hasPdfSource = (rapport.versions ?? []).some((v) => v.has_file && v.kind !== 'final' && /\.pdf$/i.test(v.original_filename ?? ''))
   const signaletiqueRows: Array<[string, string | null | undefined]> = [
     ['Référence rapport', rapport.reference_rapport],
     ['Numéro PV', rapport.numero_pv],
@@ -341,6 +343,12 @@ export default function RapportBCDetailPage() {
 
       {/* Signalétique */}
       <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 16, marginBottom: 20 }}>
+        {!hasPdfSource ? (
+          <div role="status" style={{ marginBottom: 12, fontSize: '0.82rem', padding: '8px 12px', borderRadius: 6, background: '#fffbeb', border: '1px solid #fcd34d', color: '#92400e' }}>
+            Aucun rapport (PDF) joint : « Télécharger le rapport final » ne contient que la page de garde.
+            Déposez le rapport dans « Versions » pour obtenir le rapport fusionné.
+          </div>
+        ) : null}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 8 }}>
           <div style={{ fontWeight: 700 }}>Signalétique</div>
           <div className="crud-actions">

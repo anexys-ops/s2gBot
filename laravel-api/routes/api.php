@@ -464,6 +464,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('facturation/rapports', [\App\Http\Controllers\Api\AttachementController::class, 'rapports']);
     Route::get('attachements/preparer', [\App\Http\Controllers\Api\AttachementController::class, 'preparer']);
     Route::post('attachements', [\App\Http\Controllers\Api\AttachementController::class, 'store']);
+    // Module Facturation (lot 2) : suivi des attachements (statuts, agent, modification, historique).
+    Route::get('attachements', [\App\Http\Controllers\Api\AttachementController::class, 'index']);
+    Route::get('attachements/{bonLivraison}', [\App\Http\Controllers\Api\AttachementController::class, 'show'])->whereNumber('bonLivraison');
+    Route::get('attachements/{bonLivraison}/edition', [\App\Http\Controllers\Api\AttachementController::class, 'edition'])->whereNumber('bonLivraison');
+    Route::put('attachements/{bonLivraison}', [\App\Http\Controllers\Api\AttachementController::class, 'update'])->whereNumber('bonLivraison');
+    Route::post('attachements/{bonLivraison}/statut', [\App\Http\Controllers\Api\AttachementController::class, 'statut'])->whereNumber('bonLivraison');
+    Route::put('attachements/{bonLivraison}/references', [\App\Http\Controllers\Api\AttachementController::class, 'references'])->whereNumber('bonLivraison');
     Route::get('rapport-bc/bons-commande/{bonCommande}/taches', [RapportBCController::class, 'bcTaches']);
     Route::get('rapport-bc/bons-commande/{bonCommande}', [RapportBCController::class, 'indexByBc']);
     Route::post('rapport-bc/bons-commande/{bonCommande}', [RapportBCController::class, 'store']);

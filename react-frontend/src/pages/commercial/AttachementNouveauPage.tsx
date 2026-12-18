@@ -53,7 +53,8 @@ export default function AttachementNouveauPage() {
     onSuccess: async (bl) => {
       await queryClient.invalidateQueries({ queryKey: ['facturation-rapports'] })
       await queryClient.invalidateQueries({ queryKey: ['operations'] })
-      navigate(`/bons-livraison/${bl.id}`)
+      await queryClient.invalidateQueries({ queryKey: ['attachements'] })
+      navigate(`/attachements/${bl.id}`)
     },
     onError: (e) => setSaveError((e as Error).message),
   })

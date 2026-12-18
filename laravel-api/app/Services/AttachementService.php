@@ -167,7 +167,7 @@ class AttachementService
      * @param  list<int>  $quoteIds
      * @return array<string, mixed>
      */
-    public function prepare(array $quoteIds): array
+    public function prepare(array $quoteIds, ?int $forBonLivraisonId = null): array
     {
         [$quotes, $bcs] = $this->loadQuotesAndBcs($quoteIds);
         $first = $quotes->first();
@@ -214,7 +214,10 @@ class AttachementService
                     'code' => null, 'quantite' => null, 'unite' => null, 'montant_ht' => null,
                 ], null);
             }
-            $already = $attachements[(int) $r->id] ?? [];
+            $all = $attachements[(int) $r->id] ?? [];
+            // Modification d'un attachement : ses propres références restent sélectionnables.
+            $selected = $forBonLivraisonId !== null && in_array($forBonLivraisonId, array_column($all, 'id'), true);
+            $already = array_values(array_filter($all, fn (array $a) => $a['id'] !== $forBonLivraisonId));
             $eligible = in_array($r->statut, self::RAPPORT_STATUTS_ELIGIBLES, true) && $r->reference_rapport;
             $jalons[$k]['rapports'][] = [
                 'id' => (int) $r->id,
@@ -225,10 +228,11 @@ class AttachementService
                 'numero_pv' => $r->numero_pv,
                 'reference_labo' => $r->reference_labo,
                 'attachements' => $already,
-                'selectable' => $already === [] && (bool) $eligible,
+                'selected' => $selected,
+                'selectable' => $already === [] && ((bool) $eligible || $selected),
                 'motif' => $already !== []
                     ? 'Déjà dans l\'attachement '.implode(', ', array_column($already, 'numero'))
-                    : ($eligible ? null : ($r->reference_rapport ? 'Rapport non validé' : 'Rapport non référencé')),
+                    : (($eligible || $selected) ? null : ($r->reference_rapport ? 'Rapport non validé' : 'Rapport non référencé')),
             ];
         }
 
@@ -340,6 +344,13 @@ class AttachementService
                 ]);
                 $bl->rapportBcs()->syncWithoutDetaching([$r['id'] => ['notes' => null]]);
             }
+            \App\Models\AttachementHistorique::query()->create([
+                'bon_livraison_id' => $bl->id,
+                'user_id' => $user->id,
+                'action' => 'creation',
+                'description' => 'Création de l\'attachement ('.count($selection).' référence'.(count($selection) > 1 ? 's' : '').')',
+                'commentaire' => $notes !== null && trim($notes) !== '' ? trim($notes) : null,
+            ]);
 
             return $bl->load('lignes');
         });

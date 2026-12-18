@@ -4911,6 +4911,7 @@ export type AttachementRapportOption = {
   reference_labo: string | null
   attachements: Array<{ id: number; numero: string; statut: string }>
   selectable: boolean
+  selected?: boolean
   motif: string | null
 }
 
@@ -4952,6 +4953,94 @@ export const facturationApi = {
     notes?: string | null
     jalons: Array<{ bon_commande_id: number; jalon_key: string; rapport_ids: number[] }>
   }) => api<{ id: number; numero: string }>('/attachements', { method: 'POST', body: JSON.stringify(payload) }),
+  attachements: (params: { statut?: string; agent_id?: number | string } = {}) => {
+    const q = new URLSearchParams()
+    if (params.statut) q.set('statut', params.statut)
+    if (params.agent_id) q.set('agent_id', String(params.agent_id))
+    const s = q.toString()
+    return api<{ data: AttachementRow[]; responsable: boolean; agents: Array<{ id: number; name: string }> }>(
+      `/attachements${s ? `?${s}` : ''}`,
+    )
+  },
+  attachement: (id: number) => api<AttachementFiche>(`/attachements/${id}`),
+  attachementEdition: (id: number) => api<AttachementPreparation>(`/attachements/${id}/edition`),
+  modifierAttachement: (
+    id: number,
+    payload: { contact_id?: number | null; agent_id?: number | null; notes?: string | null; commentaire?: string | null },
+  ) => api<AttachementFiche>(`/attachements/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  statutAttachement: (id: number, payload: { statut: AttachementStatut; commentaire?: string | null }) =>
+    api<AttachementFiche>(`/attachements/${id}/statut`, { method: 'POST', body: JSON.stringify(payload) }),
+  referencesAttachement: (
+    id: number,
+    payload: { commentaire?: string | null; jalons: Array<{ bon_commande_id: number; jalon_key: string; rapport_ids: number[] }> },
+  ) => api<AttachementFiche>(`/attachements/${id}/references`, { method: 'PUT', body: JSON.stringify(payload) }),
+}
+
+export type AttachementStatut = 'en_cours' | 'envoye' | 'valide' | 'cloture'
+
+export const ATTACHEMENT_STATUT_LABELS: Record<AttachementStatut, string> = {
+  en_cours: 'En cours',
+  envoye: 'Envoyé',
+  valide: 'Validé',
+  cloture: 'Clôturé',
+}
+
+export type AttachementRow = {
+  id: number
+  numero: string
+  date: string | null
+  statut: AttachementStatut
+  statut_label: string
+  client: { id: number; name: string } | null
+  chantier: { id: number; name: string } | null
+  dossier: { id: number; reference: string } | null
+  montant_ht: number
+  montant_tva: number
+  montant_ttc: number
+  references: string[]
+  bons_commande: Array<{
+    id: number
+    numero: string
+    reference_bc_client: string | null
+    date_commande: string | null
+    quote: { id: number; number: string } | null
+  }>
+  interlocuteur: { id: number; name: string } | null
+  agent: { id: number; name: string } | null
+  createur: { id: number; name: string } | null
+}
+
+export type AttachementFicheJalon = {
+  bon_commande_id: number
+  bon_commande_numero: string | null
+  quote_number: string | null
+  jalon_key: string
+  label: string
+  unite: string | null
+  quantite: number
+  prix_unitaire_ht: number | null
+  montant_ht: number
+  tva_rate: number
+  montant_tva: number
+  montant_ttc: number
+  references: Array<{ ligne_id: number; rapport_id: number; reference: string }>
+}
+
+export type AttachementFiche = AttachementRow & {
+  notes: string | null
+  statut_bl: string
+  jalons: AttachementFicheJalon[]
+  historique: Array<{
+    id: number
+    date: string | null
+    user: { id: number; name: string } | null
+    action: string
+    description: string
+    commentaire: string | null
+  }>
+  contacts: Array<{ id: number; name: string }>
+  agents: Array<{ id: number; name: string }>
+  droits: { responsable: boolean; modifier: boolean; transitions: AttachementStatut[] }
 }
 
 /** Mesure saisie sur l'application mobile (formulaire de mesure d'une commande ou d'un chantier). */

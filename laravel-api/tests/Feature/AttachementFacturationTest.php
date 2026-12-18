@@ -110,6 +110,87 @@ class AttachementFacturationTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_suivi_attachement_statuts_agent_modification_historique(): void
+    {
+        $s = $this->seedData();
+        $this->actingAs($s['admin'], 'sanctum');
+        $id = $this->postJson('/api/attachements', [
+            'quote_ids' => [$s['q1']->id, $s['q2']->id],
+            'jalons' => [
+                ['bon_commande_id' => $s['bc1']->id, 'jalon_key' => 'j:j-1', 'rapport_ids' => [$s['r1']->id]],
+                ['bon_commande_id' => $s['bc2']->id, 'jalon_key' => 'j:j-9', 'rapport_ids' => [$s['r3']->id]],
+            ],
+        ])->assertCreated()->json('id');
+
+        // Liste et simulation : HT 500 + 800, TVA 20 %.
+        $this->getJson('/api/attachements')->assertOk()
+            ->assertJsonPath('data.0.statut', 'en_cours')
+            ->assertJsonPath('data.0.montant_ht', 1300)
+            ->assertJsonPath('data.0.montant_tva', 260)
+            ->assertJsonPath('data.0.montant_ttc', 1560)
+            ->assertJsonPath('data.0.references', ['REF-1', 'REF-4'])
+            ->assertJsonCount(2, 'data.0.bons_commande');
+        $fiche = $this->getJson("/api/attachements/{$id}")->assertOk()->json();
+        $this->assertCount(2, $fiche['jalons']);
+        $this->assertSame('creation', $fiche['historique'][0]['action']);
+        $this->assertSame(['envoye'], $fiche['droits']['transitions']);
+
+        // Agent : ne voit pas l'attachement tant qu'il n'est pas affecté.
+        $agent = User::factory()->create(['role' => User::ROLE_LAB_TECHNICIAN]);
+        $this->actingAs($agent, 'sanctum');
+        $this->getJson('/api/attachements')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/attachements/{$id}")->assertForbidden();
+        $this->putJson("/api/attachements/{$id}", ['agent_id' => $agent->id])->assertForbidden();
+
+        $this->actingAs($s['admin'], 'sanctum');
+        $this->putJson("/api/attachements/{$id}", ['agent_id' => $agent->id, 'commentaire' => 'Affectation'])
+            ->assertOk()->assertJsonPath('agent.id', $agent->id);
+
+        // Agent affecté : voit, modifie les références, ne peut pas réaffecter.
+        $this->actingAs($agent, 'sanctum');
+        $this->getJson('/api/attachements')->assertJsonCount(1, 'data');
+        $this->putJson("/api/attachements/{$id}", ['agent_id' => $s['admin']->id])->assertStatus(422);
+        $edition = $this->getJson("/api/attachements/{$id}/edition")->assertOk()->json();
+        $j1 = collect($edition['jalons'])->firstWhere('jalon_key', 'j:j-1');
+        $own = collect($j1['rapports'])->firstWhere('id', $s['r1']->id);
+        $this->assertTrue($own['selected']);
+        $this->assertTrue($own['selectable']);
+
+        $res = $this->putJson("/api/attachements/{$id}/references", [
+            'commentaire' => 'Ajout REF-2, retrait REF-4',
+            'jalons' => [
+                ['bon_commande_id' => $s['bc1']->id, 'jalon_key' => 'j:j-1', 'rapport_ids' => [$s['r1']->id, $s['r2']->id]],
+                ['bon_commande_id' => $s['bc2']->id, 'jalon_key' => 'j:j-9', 'rapport_ids' => []],
+            ],
+        ])->assertOk()->json();
+        $this->assertSame(1000.0, (float) $res['montant_ht']);
+        $this->assertSame(['REF-1', 'REF-2'], $res['references']);
+        $this->assertEquals(2.0, (float) $res['jalons'][0]['quantite']);
+        $this->assertSame('references', $res['historique'][0]['action']);
+        $this->assertStringContainsString('REF-4', $res['historique'][0]['description']);
+        $this->assertSame('Ajout REF-2, retrait REF-4', $res['historique'][0]['commentaire']);
+
+        // REF-4 redevient non facturé.
+        $this->actingAs($s['admin'], 'sanctum');
+        $this->getJson('/api/facturation/rapports')->assertJsonPath('counts.factures', 2);
+
+        // Statuts : l'agent avance, ne peut ni clôturer ni revenir en arrière.
+        $this->actingAs($agent, 'sanctum');
+        $this->postJson("/api/attachements/{$id}/statut", ['statut' => 'valide'])->assertStatus(422);
+        $this->postJson("/api/attachements/{$id}/statut", ['statut' => 'envoye', 'commentaire' => 'Envoyé au client'])
+            ->assertOk()->assertJsonPath('statut', 'envoye')->assertJsonPath('historique.0.commentaire', 'Envoyé au client');
+        // Plus modifiable une fois envoyé.
+        $this->putJson("/api/attachements/{$id}/references", ['jalons' => []])->assertStatus(422);
+        $this->postJson("/api/attachements/{$id}/statut", ['statut' => 'en_cours'])->assertStatus(422);
+        $this->postJson("/api/attachements/{$id}/statut", ['statut' => 'valide'])->assertOk();
+        $this->postJson("/api/attachements/{$id}/statut", ['statut' => 'cloture'])->assertStatus(422);
+
+        $this->actingAs($s['admin'], 'sanctum');
+        $this->postJson("/api/attachements/{$id}/statut", ['statut' => 'envoye', 'commentaire' => 'Correction'])->assertOk();
+        $this->getJson('/api/attachements?statut=envoye')->assertJsonCount(1, 'data');
+        $this->getJson('/api/attachements?statut=valide')->assertJsonCount(0, 'data');
+    }
+
     private function seedData(): array
     {
         $admin = User::factory()->create(['role' => User::ROLE_LAB_ADMIN]);

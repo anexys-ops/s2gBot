@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\BonLivraison;
 use App\Services\AttachementService;
+use App\Services\AttachementSuiviService;
 use App\Services\BonLivraisonDeliveryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +16,118 @@ class AttachementController extends Controller
     public function __construct(
         private readonly AttachementService $attachements,
         private readonly BonLivraisonDeliveryService $deliveryService,
+        private readonly AttachementSuiviService $suivi,
     ) {}
+
+    /** GET /attachements — liste (agent : ses attachements ; responsable : tous). */
+    public function index(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || ! $this->suivi->mayList($user)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $data = $request->validate([
+            'statut' => 'nullable|in:'.implode(',', BonLivraison::ATT_STATUTS),
+            'client_id' => 'nullable|integer',
+            'agent_id' => 'nullable|integer',
+            'search' => 'nullable|string|max:120',
+        ]);
+
+        return response()->json([
+            'data' => $this->suivi->list($user, $data),
+            'responsable' => $this->suivi->isManager($user),
+            'agents' => $this->suivi->isManager($user) ? $this->suivi->agents() : [],
+        ]);
+    }
+
+    /** GET /attachements/{id} — fiche, jalons, simulation, historique. */
+    public function show(Request $request, BonLivraison $bonLivraison): JsonResponse
+    {
+        if (! $this->suivi->mayAccess($request->user(), $bonLivraison)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        return response()->json($this->suivi->detail($bonLivraison, $request->user()));
+    }
+
+    /** GET /attachements/{id}/edition — sélecteur de références (attachement en cours). */
+    public function edition(Request $request, BonLivraison $bonLivraison): JsonResponse
+    {
+        if (! $this->suivi->mayAccess($request->user(), $bonLivraison)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        return $this->guard(fn () => $this->suivi->edition($bonLivraison));
+    }
+
+    /** PUT /attachements/{id} — interlocuteur, agent (responsable), notes. */
+    public function update(Request $request, BonLivraison $bonLivraison): JsonResponse
+    {
+        if (! $this->suivi->mayAccess($request->user(), $bonLivraison)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $data = $request->validate([
+            'contact_id' => 'sometimes|nullable|integer',
+            'agent_id' => 'sometimes|nullable|integer',
+            'notes' => 'sometimes|nullable|string|max:2000',
+            'commentaire' => 'nullable|string|max:2000',
+        ]);
+
+        return $this->guard(function () use ($bonLivraison, $data, $request) {
+            $this->suivi->updateEntete($bonLivraison, $data, $request->user());
+
+            return $this->suivi->detail($bonLivraison, $request->user());
+        });
+    }
+
+    /** POST /attachements/{id}/statut — changement de statut avec commentaire. */
+    public function statut(Request $request, BonLivraison $bonLivraison): JsonResponse
+    {
+        if (! $this->suivi->mayAccess($request->user(), $bonLivraison)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $data = $request->validate([
+            'statut' => 'required|in:'.implode(',', BonLivraison::ATT_STATUTS),
+            'commentaire' => 'nullable|string|max:2000',
+        ]);
+
+        return $this->guard(function () use ($bonLivraison, $data, $request) {
+            $this->suivi->changeStatut($bonLivraison, $data['statut'], $request->user(), $data['commentaire'] ?? null);
+
+            return $this->suivi->detail($bonLivraison, $request->user());
+        });
+    }
+
+    /** PUT /attachements/{id}/references — ajout / retrait de références par jalon. */
+    public function references(Request $request, BonLivraison $bonLivraison): JsonResponse
+    {
+        if (! $this->suivi->mayAccess($request->user(), $bonLivraison)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $data = $request->validate([
+            'jalons' => 'present|array',
+            'jalons.*.bon_commande_id' => 'required|integer',
+            'jalons.*.jalon_key' => 'required|string|max:120',
+            'jalons.*.rapport_ids' => 'present|array',
+            'jalons.*.rapport_ids.*' => 'integer',
+            'commentaire' => 'nullable|string|max:2000',
+        ]);
+
+        return $this->guard(function () use ($bonLivraison, $data, $request) {
+            $this->suivi->updateReferences($bonLivraison, $data['jalons'], $request->user(), $data['commentaire'] ?? null);
+
+            return $this->suivi->detail($bonLivraison, $request->user());
+        });
+    }
+
+    private function guard(callable $fn): JsonResponse
+    {
+        try {
+            return response()->json($fn());
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
 
     /** GET /facturation/rapports — rapports facturés / non facturés. */
     public function rapports(Request $request): JsonResponse

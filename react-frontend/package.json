@@ -1,7 +1,7 @@
 {
   "name": "lab-btp-frontend",
   "private": true,
-  "version": "1.11.113",
+  "version": "1.11.114",
   "type": "module",
   "scripts": {
     "dev": "vite",

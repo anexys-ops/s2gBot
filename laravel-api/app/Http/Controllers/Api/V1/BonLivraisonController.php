@@ -239,6 +239,9 @@ class BonLivraisonController extends Controller
         if ($bonLivraison->statut !== BonLivraison::STATUT_BROUILLON) {
             return response()->json(['message' => 'Seul un BL en brouillon peut être supprimé.'], 422);
         }
+        if (($bonLivraison->attachement_statut ?? BonLivraison::ATT_EN_COURS) !== BonLivraison::ATT_EN_COURS) {
+            return response()->json(['message' => 'Cet attachement n\'est plus « En cours » : il ne peut pas être supprimé.'], 422);
+        }
 
         $bonLivraison->delete();
 

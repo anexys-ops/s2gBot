@@ -18,6 +18,17 @@ class BonLivraison extends Model
 
     public const STATUT_SIGNE = 'signe';
 
+    /** Statuts d'attachement (module Facturation), indépendants du statut BL / stock. */
+    public const ATT_EN_COURS = 'en_cours';
+
+    public const ATT_ENVOYE = 'envoye';
+
+    public const ATT_VALIDE = 'valide';
+
+    public const ATT_CLOTURE = 'cloture';
+
+    public const ATT_STATUTS = [self::ATT_EN_COURS, self::ATT_ENVOYE, self::ATT_VALIDE, self::ATT_CLOTURE];
+
     protected $table = 'bons_livraison';
 
     protected $fillable = [
@@ -28,6 +39,8 @@ class BonLivraison extends Model
         'client_id',
         'contact_id',
         'statut',
+        'attachement_statut',
+        'agent_id',
         'date_livraison',
         'notes',
         'created_by',
@@ -79,6 +92,16 @@ class BonLivraison extends Model
     public function createur(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function agent(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'agent_id');
+    }
+
+    public function historiques(): HasMany
+    {
+        return $this->hasMany(AttachementHistorique::class, 'bon_livraison_id');
     }
 
     public function lignes(): HasMany

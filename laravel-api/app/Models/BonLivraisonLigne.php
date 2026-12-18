@@ -29,6 +29,11 @@ class BonLivraisonLigne extends Model
         return $this->belongsTo(RapportBC::class, 'rapport_bc_id');
     }
 
+    public function bonCommande(): BelongsTo
+    {
+        return $this->belongsTo(BonCommande::class, 'bon_commande_id');
+    }
+
     public function bonLivraison(): BelongsTo
     {
         return $this->belongsTo(BonLivraison::class, 'bon_livraison_id');

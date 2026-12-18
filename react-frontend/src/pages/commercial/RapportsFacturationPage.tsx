@@ -187,7 +187,7 @@ export default function RapportsFacturationPage() {
                       {tab === 'factures' ? (
                         <td>
                           {r.attachements.map((a) => (
-                            <div key={`a${a.id}`}><Link to={`/bons-livraison/${a.id}`} className="link-inline">{a.numero}</Link></div>
+                            <div key={`a${a.id}`}><Link to={`/attachements/${a.id}`} className="link-inline">{a.numero}</Link></div>
                           ))}
                           {r.factures.map((f) => (
                             <div key={`f${f.id}`}><Link to={`/factures/${f.id}/editer`} className="link-inline">{f.number}</Link></div>

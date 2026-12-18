@@ -178,6 +178,7 @@ export default function AppNavigation() {
           { to: '/bons-commande', label: 'Bons de commande', module: 'commercial' },
           { to: '/bons-livraison', label: 'Bons de livraison', module: 'commercial' },
           { to: '/facturation/rapports', label: 'Rapports (facturation)', module: 'commercial' },
+          { to: '/attachements', label: 'Attachements', module: 'commercial' },
           { to: '/factures', label: 'Factures', module: 'commercial' },
         ]),
       },

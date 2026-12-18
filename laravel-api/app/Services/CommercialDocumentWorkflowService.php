@@ -412,6 +412,7 @@ class CommercialDocumentWorkflowService
             foreach ($bc->lignes as $ligne) {
                 BonLivraisonLigne::query()->create([
                     'bon_livraison_id' => $bl->id,
+                    'bon_commande_id' => $bc->id,
                     'bon_commande_ligne_id' => $ligne->id,
                     'ref_article_id' => $ligne->ref_article_id,
                     'libelle' => $ligne->libelle,

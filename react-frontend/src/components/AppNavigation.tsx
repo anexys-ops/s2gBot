@@ -177,6 +177,7 @@ export default function AppNavigation() {
           { to: '/devis', label: 'Devis', module: 'commercial' },
           { to: '/bons-commande', label: 'Bons de commande', module: 'commercial' },
           { to: '/bons-livraison', label: 'Bons de livraison', module: 'commercial' },
+          { to: '/facturation/rapports', label: 'Rapports (facturation)', module: 'commercial' },
           { to: '/factures', label: 'Factures', module: 'commercial' },
         ]),
       },

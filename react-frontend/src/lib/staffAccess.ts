@@ -84,6 +84,7 @@ export function requiredModuleForPath(pathname: string): StaffModuleKey | StaffM
   }
   if (pathname.startsWith('/clients') || pathname.startsWith('/sites')) return 'commercial'
   if (pathname.startsWith('/bons-commande') || pathname.startsWith('/bons-livraison')) return 'commercial'
+  if (pathname.startsWith('/facturation') || pathname.startsWith('/attachements')) return 'commercial'
   if (pathname.startsWith('/dossiers')) return 'dossiers'
   if (pathname.startsWith('/terrain') || pathname.startsWith('/notes-de-frais')) return 'terrain'
   if (pathname.startsWith('/labo')) return 'laboratoire'

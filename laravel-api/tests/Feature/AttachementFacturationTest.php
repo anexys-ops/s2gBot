@@ -1,0 +1,167 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BonCommande;
+use App\Models\BonCommandeLigne;
+use App\Models\BonLivraison;
+use App\Models\Client;
+use App\Models\Dossier;
+use App\Models\LabCentreGroup;
+use App\Models\Quote;
+use App\Models\RapportBC;
+use App\Models\Site;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** Module Facturation lot 1 : fenêtre Rapports et attachement multi-devis. */
+class AttachementFacturationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_attachement_multi_devis_avec_references_par_jalon(): void
+    {
+        $s = $this->seedData();
+        $this->actingAs($s['admin'], 'sanctum');
+
+        $this->getJson('/api/facturation/rapports?onglet=non_factures')
+            ->assertOk()
+            ->assertJsonPath('counts.non_factures', 4)
+            ->assertJsonPath('counts.factures', 0)
+            ->assertJsonCount(4, 'data');
+
+        $prep = $this->getJson('/api/attachements/preparer?'.http_build_query(['quote_ids' => [$s['q1']->id, $s['q2']->id]]))
+            ->assertOk()
+            ->assertJsonPath('client.name', 'Client facturation')
+            ->assertJsonPath('chantier.name', 'Chantier facturation')
+            ->assertJsonCount(2, 'devis')
+            ->assertJsonCount(2, 'bons_commande')
+            ->json();
+
+        $j1 = collect($prep['jalons'])->firstWhere('jalon_key', 'j:j-1');
+        $this->assertSame($s['bc1']->id, $j1['bon_commande_id']);
+        $this->assertCount(3, $j1['rapports']);
+        $this->assertEquals(500.0, $j1['prix_unitaire_ht']);
+        $brouillon = collect($j1['rapports'])->firstWhere('id', $s['r_brouillon']->id);
+        $this->assertFalse($brouillon['selectable']);
+
+        $j2 = collect($prep['jalons'])->firstWhere('bon_commande_id', $s['bc2']->id);
+        $this->assertSame('j:j-9', $j2['jalon_key']);
+
+        $res = $this->postJson('/api/attachements', [
+            'quote_ids' => [$s['q1']->id, $s['q2']->id],
+            'jalons' => [
+                ['bon_commande_id' => $s['bc1']->id, 'jalon_key' => 'j:j-1', 'rapport_ids' => [$s['r1']->id, $s['r2']->id]],
+                ['bon_commande_id' => $s['bc2']->id, 'jalon_key' => 'j:j-9', 'rapport_ids' => [$s['r3']->id]],
+            ],
+        ])->assertCreated()->assertJsonCount(3, 'lignes');
+
+        $bl = BonLivraison::query()->with('lignes')->findOrFail($res->json('id'));
+        $this->assertSame([$s['bc1']->id, $s['bc1']->id, $s['bc2']->id], $bl->lignes->sortBy('id')->pluck('bon_commande_id')->all());
+        $this->assertEquals(2.0, (float) $bl->lignes->where('jalon_key', 'j:j-1')->sum('quantite_livree'));
+        $this->assertEquals(1000.0, (float) $bl->lignes->where('jalon_key', 'j:j-1')->sum('montant_ht'));
+        $this->assertSame('REF-1', $bl->lignes->firstWhere('rapport_bc_id', $s['r1']->id)->reference);
+
+        $this->getJson('/api/facturation/rapports?onglet=factures')
+            ->assertJsonPath('counts.factures', 3)
+            ->assertJsonPath('counts.non_factures', 1)
+            ->assertJsonPath('data.0.attachements.0.numero', $bl->numero);
+
+        // Un rapport ne peut entrer que dans un seul attachement.
+        $this->postJson('/api/attachements', [
+            'quote_ids' => [$s['q1']->id],
+            'jalons' => [['bon_commande_id' => $s['bc1']->id, 'jalon_key' => 'j:j-1', 'rapport_ids' => [$s['r1']->id]]],
+        ])->assertStatus(422);
+        // Rapport non validé : refusé.
+        $this->postJson('/api/attachements', [
+            'quote_ids' => [$s['q1']->id],
+            'jalons' => [['bon_commande_id' => $s['bc1']->id, 'jalon_key' => 'j:j-1', 'rapport_ids' => [$s['r_brouillon']->id]]],
+        ])->assertStatus(422);
+
+        // L'opération du jalon du 2e devis est bien vue comme livrée (ligne portant son propre BC).
+        $prep2 = $this->getJson('/api/attachements/preparer?'.http_build_query(['quote_ids' => [$s['q2']->id]]))->json();
+        $this->assertFalse(collect($prep2['jalons'][0]['rapports'])->firstWhere('id', $s['r3']->id)['selectable']);
+    }
+
+    public function test_devis_de_clients_ou_chantiers_differents_refuses(): void
+    {
+        $s = $this->seedData();
+        $other = Client::query()->create(['name' => 'Autre client', 'phone' => '+212600000099']);
+        $q3 = Quote::query()->create([
+            'number' => 'Q-FACT-3', 'client_id' => $other->id, 'quote_date' => '2026-12-01',
+            'amount_ht' => 100, 'amount_ttc' => 120, 'tva_rate' => 20, 'status' => Quote::STATUS_SIGNED,
+        ]);
+        $site2 = Site::query()->create(['client_id' => $s['client']->id, 'name' => 'Autre chantier']);
+        $q4 = Quote::query()->create([
+            'number' => 'Q-FACT-4', 'client_id' => $s['client']->id, 'site_id' => $site2->id, 'quote_date' => '2026-12-01',
+            'amount_ht' => 100, 'amount_ttc' => 120, 'tva_rate' => 20, 'status' => Quote::STATUS_SIGNED,
+        ]);
+
+        $this->actingAs($s['admin'], 'sanctum');
+        $this->getJson('/api/attachements/preparer?'.http_build_query(['quote_ids' => [$s['q1']->id, $q3->id]]))
+            ->assertStatus(422)->assertJsonPath('message', 'Les devis sélectionnés doivent appartenir au même client.');
+        $this->getJson('/api/attachements/preparer?'.http_build_query(['quote_ids' => [$s['q1']->id, $q4->id]]))
+            ->assertStatus(422)->assertJsonPath('message', 'Les devis sélectionnés doivent concerner le même chantier.');
+
+        $tech = User::factory()->create(['role' => User::ROLE_LAB_TECHNICIAN]);
+        $this->actingAs($tech, 'sanctum')
+            ->getJson('/api/attachements/preparer?'.http_build_query(['quote_ids' => [$s['q1']->id]]))
+            ->assertForbidden();
+    }
+
+    private function seedData(): array
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_LAB_ADMIN]);
+        $centre = LabCentreGroup::query()->firstOrCreate(['code' => 'MO'], ['name' => 'Mohammedia', 'sort_order' => 1, 'active' => true]);
+        $client = Client::query()->create(['name' => 'Client facturation', 'phone' => '+212600000003']);
+        $site = Site::query()->create(['client_id' => $client->id, 'name' => 'Chantier facturation']);
+        $dossier = Dossier::query()->create([
+            'reference' => 'DOS-FACT', 'titre' => 'Dossier facturation', 'client_id' => $client->id,
+            'site_id' => $site->id, 'statut' => Dossier::STATUT_BROUILLON, 'date_debut' => '2026-12-01', 'created_by' => $admin->id,
+        ]);
+
+        $makeQuote = function (string $number, string $jalonId, string $label, float $qty, float $ht) use ($client, $site, $dossier) {
+            return Quote::query()->create([
+                'number' => $number, 'client_id' => $client->id, 'site_id' => $site->id, 'dossier_id' => $dossier->id,
+                'quote_date' => '2026-12-01', 'amount_ht' => $ht, 'amount_ttc' => $ht * 1.2, 'tva_rate' => 20,
+                'status' => Quote::STATUS_SIGNED,
+                'meta' => ['devis_jalons' => [[
+                    'id' => $jalonId, 'libelle' => $label, 'quantity' => $qty, 'unite' => 'U', 'montant_ht' => $ht,
+                ]]],
+            ]);
+        };
+        $makeBc = function (Quote $quote, string $numero, float $ht) use ($client, $dossier, $centre, $admin) {
+            $bc = BonCommande::query()->create([
+                'numero' => $numero, 'quote_id' => $quote->id, 'dossier_id' => $dossier->id, 'client_id' => $client->id,
+                'lab_centre_group_id' => $centre->id, 'statut' => BonCommande::STATUT_CONFIRME, 'date_commande' => '2026-12-01',
+                'montant_ht' => $ht, 'montant_ttc' => $ht * 1.2, 'tva_rate' => 20, 'created_by' => $admin->id,
+            ]);
+            BonCommandeLigne::query()->create([
+                'bon_commande_id' => $bc->id, 'libelle' => 'Prestation', 'quantite' => 1,
+                'prix_unitaire_ht' => $ht, 'tva_rate' => 20, 'montant_ht' => $ht, 'ordre' => 0,
+            ]);
+
+            return $bc;
+        };
+        $makeRapport = function (BonCommande $bc, string $numero, string $jalonKey, string $statut, ?string $ref) use ($admin) {
+            return RapportBC::query()->create([
+                'numero' => $numero, 'titre' => 'Rapport '.$numero, 'statut' => $statut, 'bon_commande_id' => $bc->id,
+                'jalon_key' => $jalonKey, 'jalon_label' => 'Jalon', 'reference_rapport' => $ref, 'created_by' => $admin->id,
+            ]);
+        };
+
+        $q1 = $makeQuote('Q-FACT-1', 'j-1', 'Contrôle de compacité', 4, 2000);
+        $q2 = $makeQuote('Q-FACT-2', 'j-9', 'Identification', 1, 800);
+        $bc1 = $makeBc($q1, 'BC-FACT-1', 2000);
+        $bc2 = $makeBc($q2, 'BC-FACT-2', 800);
+
+        return [
+            'admin' => $admin, 'client' => $client, 'q1' => $q1, 'q2' => $q2, 'bc1' => $bc1, 'bc2' => $bc2,
+            'r1' => $makeRapport($bc1, 'RAP-T-1', 'j:j-1', RapportBC::STATUT_VALIDE, 'REF-1'),
+            'r2' => $makeRapport($bc1, 'RAP-T-2', 'j:j-1', RapportBC::STATUT_VALIDE, 'REF-2'),
+            'r_brouillon' => $makeRapport($bc1, 'RAP-T-3', 'j:j-1', RapportBC::STATUT_BROUILLON, null),
+            'r3' => $makeRapport($bc2, 'RAP-T-4', 'j:j-9', RapportBC::STATUT_VALIDE, 'REF-4'),
+        ];
+    }
+}

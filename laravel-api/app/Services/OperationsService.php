@@ -260,20 +260,24 @@ class OperationsService
         $blLines = [];
         $lines = BonLivraisonLigne::query()
             ->whereNotNull('jalon_key')
-            ->whereHas('bonLivraison', fn ($q) => $q->whereIn('bon_commande_id', $bcIds))
+            ->whereHas('bonLivraison')
+            // Attachement multi-devis : chaque ligne porte son propre bon de commande.
+            ->where(fn ($q) => $q->whereIn('bon_commande_id', $bcIds)
+                ->orWhere(fn ($q2) => $q2->whereNull('bon_commande_id')
+                    ->whereHas('bonLivraison', fn ($bq) => $bq->whereIn('bon_commande_id', $bcIds))))
             ->with('bonLivraison:id,numero,bon_commande_id,statut,date_livraison')
             ->get();
         // Déjà livré par jalon : une opération suivante ne facture que le reste (pas de double facturation).
         $deliveredByJalon = [];
         foreach ($lines as $line) {
-            $jk = $line->bonLivraison?->bon_commande_id.'|'.$line->jalon_key;
+            $jk = ($line->bon_commande_id ?? $line->bonLivraison?->bon_commande_id).'|'.$line->jalon_key;
             $deliveredByJalon[$jk]['quantite'] = ($deliveredByJalon[$jk]['quantite'] ?? 0) + (float) $line->quantite_livree;
             $deliveredByJalon[$jk]['montant_ht'] = ($deliveredByJalon[$jk]['montant_ht'] ?? 0) + (float) $line->montant_ht;
         }
         foreach ($lines as $line) {
             $gk = $line->rapport_bc_id ? ($groupByRapportId[$line->rapport_bc_id] ?? null) : null;
             // BLC antérieur aux opérations par OM (sans rapport) : il couvrait tout le jalon.
-            $targets = $gk !== null ? [$gk] : ($groupsByBcJalon[$line->bonLivraison?->bon_commande_id.'|'.$line->jalon_key] ?? []);
+            $targets = $gk !== null ? [$gk] : ($groupsByBcJalon[($line->bon_commande_id ?? $line->bonLivraison?->bon_commande_id).'|'.$line->jalon_key] ?? []);
             foreach ($targets as $target) {
                 $blLines[$target] ??= $line;
             }

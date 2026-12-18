@@ -460,6 +460,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('mission-tasks/{task}/referencement', [RapportBCController::class, 'sendToReferencement']);
     Route::get('operations', [\App\Http\Controllers\Api\OperationsController::class, 'index']);
     Route::post('operations/blc', [\App\Http\Controllers\Api\OperationsController::class, 'transformerEnBlc']);
+    // Module Facturation (lot 1) : rapports facturés / non facturés, attachement multi-devis.
+    Route::get('facturation/rapports', [\App\Http\Controllers\Api\AttachementController::class, 'rapports']);
+    Route::get('attachements/preparer', [\App\Http\Controllers\Api\AttachementController::class, 'preparer']);
+    Route::post('attachements', [\App\Http\Controllers\Api\AttachementController::class, 'store']);
     Route::get('rapport-bc/bons-commande/{bonCommande}/taches', [RapportBCController::class, 'bcTaches']);
     Route::get('rapport-bc/bons-commande/{bonCommande}', [RapportBCController::class, 'indexByBc']);
     Route::post('rapport-bc/bons-commande/{bonCommande}', [RapportBCController::class, 'store']);

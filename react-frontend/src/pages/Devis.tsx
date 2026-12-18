@@ -63,6 +63,9 @@ export default function Devis() {
   const debouncedSearch = useDebouncedValue(searchInput, 300)
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
+  // Module Facturation : devis d'un même client / chantier → « Transformer en attachement ».
+  const [selectedQuotes, setSelectedQuotes] = useState<Map<number, Quote>>(new Map())
+  const [attachementError, setAttachementError] = useState('')
   const listControls = useListControls('quotes', () => setPage(1))
   const { visible, toggle } = usePersistedColumnVisibility('quotes', {
     number: true,
@@ -182,6 +185,33 @@ export default function Devis() {
     )
   }
 
+  const toggleQuote = (q: Quote) => {
+    setAttachementError('')
+    setSelectedQuotes((cur) => {
+      const next = new Map(cur)
+      if (next.has(q.id)) next.delete(q.id)
+      else next.set(q.id, q)
+      return next
+    })
+  }
+
+  const transformerEnAttachement = () => {
+    const list = [...selectedQuotes.values()]
+    if (new Set(list.map((q) => q.client_id)).size > 1) {
+      setAttachementError('Les devis sélectionnés doivent appartenir au même client.')
+      return
+    }
+    if (new Set(list.map((q) => q.site_id ?? q.dossier?.site?.id ?? null)).size > 1) {
+      setAttachementError('Les devis sélectionnés doivent concerner le même chantier.')
+      return
+    }
+    if (list.some((q) => quoteBonCommandes(q).length === 0)) {
+      setAttachementError('Chaque devis sélectionné doit avoir un bon de commande.')
+      return
+    }
+    navigate(`/attachements/nouveau?devis=${list.map((q) => q.id).join(',')}`)
+  }
+
   return (
     <ModuleEntityShell
       shellClassName="module-shell--crm"
@@ -201,6 +231,15 @@ export default function Devis() {
             <Link to="/back-office/offres" className="btn btn-secondary btn-sm">
               Offres (catalogue)
             </Link>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={selectedQuotes.size === 0}
+              title={selectedQuotes.size === 0 ? 'Cochez un ou plusieurs devis d’un même client et chantier.' : undefined}
+              onClick={transformerEnAttachement}
+            >
+              Transformer en attachement{selectedQuotes.size ? ` (${selectedQuotes.size})` : ''}
+            </button>
           </>
         ) : null
       }
@@ -281,6 +320,7 @@ export default function Devis() {
         }
       />
 
+      {attachementError ? <p className="error">{attachementError}</p> : null}
       <div className="card dossier-tab-panel dossier-tab-panel--table">
         <ListTablePanelHeader title="Devis" count={quotes.length} />
         {quotes.length > 0 ? (
@@ -288,6 +328,7 @@ export default function Devis() {
             <table className="data-table data-table--compact">
               <thead>
                 <tr>
+                  {isLab && <th aria-label="Sélection" />}
                   {visible.number !== false && <th className="data-table__code">Numéro</th>}
                   {visible.client !== false && <th>Client</th>}
                   {visible.site !== false && <th>Chantier</th>}
@@ -324,6 +365,16 @@ export default function Devis() {
                         navigate(`/devis/${q.id}/editer`)
                       }}
                     >
+                      {isLab && (
+                        <td className="data-table__action-cell" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={selectedQuotes.has(q.id)}
+                            onChange={() => toggleQuote(q)}
+                            aria-label={`Sélectionner le devis ${q.number}`}
+                          />
+                        </td>
+                      )}
                       {visible.number !== false && (
                         <td className="data-table__code">
                           <Link to={`/devis/${q.id}/editer`} className="link-inline" onClick={(e) => e.stopPropagation()}>

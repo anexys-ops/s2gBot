@@ -126,6 +126,7 @@ class OperationsController extends Controller
                 $bcLigneId = str_starts_with($jalonKey, 'l:') ? (int) substr($jalonKey, 2) : null;
                 BonLivraisonLigne::query()->create([
                     'bon_livraison_id'      => $bl->id,
+                    'bon_commande_id'       => $bc->id,
                     'bon_commande_ligne_id' => $bcLigneId,
                     'rapport_bc_id'         => $row['rapport']['id'],
                     'jalon_key'             => $jalonKey,

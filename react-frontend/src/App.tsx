@@ -96,6 +96,8 @@ const BonsCommandeListPage = lazy(() => import('./pages/commercial/BonsCommandeL
 const BonCommandeFichePage = lazy(() => import('./pages/commercial/BonCommandeFichePage'))
 const BonsLivraisonListPage = lazy(() => import('./pages/commercial/BonsLivraisonListPage'))
 const BonLivraisonFichePage = lazy(() => import('./pages/commercial/BonLivraisonFichePage'))
+const RapportsFacturationPage = lazy(() => import('./pages/commercial/RapportsFacturationPage'))
+const AttachementNouveauPage = lazy(() => import('./pages/commercial/AttachementNouveauPage'))
 const ComptaFondationPage = lazy(() => import('./pages/commercial/ComptaFondationPage'))
 const OrdresMissionPage = lazy(() => import('./pages/commercial/OrdresMissionPage'))
 const OrdreMissionFichePage = lazy(() => import('./pages/commercial/OrdreMissionFichePage'))
@@ -285,6 +287,8 @@ function AppRoutes() {
         <Route path="bons-commande/:id" element={<BonCommandeFichePage />} />
         <Route path="bons-livraison" element={<BonsLivraisonListPage />} />
         <Route path="bons-livraison/:id" element={<BonLivraisonFichePage />} />
+        <Route path="facturation/rapports" element={<RapportsFacturationPage />} />
+        <Route path="attachements/nouveau" element={<AttachementNouveauPage />} />
         <Route path="ordres-mission" element={<OrdresMissionPage />} />
         <Route path="ordres-mission/planning" element={<OrdreMissionPlanningPage />} />
         <Route path="ordres-mission/:id" element={<OrdreMissionFichePage />} />

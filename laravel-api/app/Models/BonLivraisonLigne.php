@@ -12,6 +12,7 @@ class BonLivraisonLigne extends Model
 
     protected $fillable = [
         'bon_livraison_id',
+        'bon_commande_id',
         'bon_commande_ligne_id',
         'rapport_bc_id',
         'jalon_key',

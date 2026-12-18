@@ -4883,6 +4883,77 @@ export const operationsApi = {
     api<{ id: number; numero: string }>('/operations/blc', { method: 'POST', body: JSON.stringify({ keys }) }),
 }
 
+/** Module Facturation (lot 1) : ligne de la fenêtre « Rapports ». */
+export type FacturationRapportRow = {
+  id: number
+  numero: string
+  reference_rapport: string | null
+  titre: string | null
+  statut: string
+  jalon_label: string | null
+  client: { id: number; name: string } | null
+  chantier: { id: number; name: string } | null
+  dossier: { id: number; reference: string } | null
+  bon_commande: { id: number; numero: string } | null
+  devis: { id: number; number: string } | null
+  attachements: Array<{ id: number; numero: string; statut: string }>
+  factures: Array<{ id: number; number: string; status: string }>
+  facture: boolean
+}
+
+export type AttachementRapportOption = {
+  id: number
+  numero: string
+  reference_rapport: string | null
+  titre: string | null
+  statut: string
+  numero_pv: string | null
+  reference_labo: string | null
+  attachements: Array<{ id: number; numero: string; statut: string }>
+  selectable: boolean
+  motif: string | null
+}
+
+export type AttachementJalon = {
+  bon_commande_id: number
+  bon_commande_numero: string
+  quote_number: string | null
+  jalon_key: string
+  bon_commande_ligne_id: number | null
+  label: string
+  code: string | null
+  quantite_devis: number | null
+  unite: string | null
+  prix_unitaire_ht: number | null
+  rapports: AttachementRapportOption[]
+}
+
+export type AttachementPreparation = {
+  client: { id: number; name: string }
+  chantier: { id: number; name: string } | null
+  devis: Array<{ id: number; number: string }>
+  bons_commande: Array<{ id: number; numero: string; quote_id: number; reference_bc_client: string | null; date_commande: string | null }>
+  jalons: AttachementJalon[]
+  contacts: Array<{ id: number; name: string; email: string | null }>
+  contact_id: number | null
+}
+
+export const facturationApi = {
+  rapports: () =>
+    api<{ data: FacturationRapportRow[]; counts: { factures: number; non_factures: number } }>('/facturation/rapports'),
+  preparerAttachement: (quoteIds: number[]) => {
+    const q = new URLSearchParams()
+    quoteIds.forEach((id) => q.append('quote_ids[]', String(id)))
+    return api<AttachementPreparation>(`/attachements/preparer?${q.toString()}`)
+  },
+  creerAttachement: (payload: {
+    quote_ids: number[]
+    contact_id?: number | null
+    notes?: string | null
+    jalons: Array<{ bon_commande_id: number; jalon_key: string; rapport_ids: number[] }>
+  }) => api<{ id: number; numero: string }>('/attachements', { method: 'POST', body: JSON.stringify(payload) }),
+}
+
 /** Mesure saisie sur l'application mobile (formulaire de mesure d'une commande ou d'un chantier). */
 export type MobileMeasureSubmissionRow = {
   id: number

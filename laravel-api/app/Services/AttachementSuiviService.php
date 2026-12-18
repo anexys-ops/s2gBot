@@ -31,7 +31,10 @@ class AttachementSuiviService
 
     private const DEFAULT_TVA = 20.0;
 
-    public function __construct(private readonly AttachementService $attachements) {}
+    public function __construct(
+        private readonly AttachementService $attachements,
+        private readonly InvoiceService $invoices,
+    ) {}
 
     /** Responsable : voit tous les attachements, affecte les agents, revient en arrière, clôture. */
     public function isManager(User $user): bool
@@ -307,6 +310,145 @@ class AttachementSuiviService
         });
     }
 
+    /**
+     * « Transformer en facture » : attachements d'un même client, chantier et statut (Validé),
+     * jalons de même nom (et même PU / TVA) regroupés avec addition des quantités.
+     *
+     * @param  list<int>  $ids
+     */
+    public function previewFacture(array $ids, User $user): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $bls = $this->baseQuery()->whereIn('bons_livraison.id', $ids)->orderBy('bons_livraison.id')->get();
+        if ($bls->count() !== count($ids) || $bls->isEmpty()) {
+            throw new \InvalidArgumentException('Attachement introuvable.');
+        }
+        $summaries = [];
+        foreach ($bls as $bl) {
+            if (! $this->mayAccess($user, $bl)) {
+                throw new \InvalidArgumentException("Vous n'avez pas accès à l'attachement {$bl->numero}.");
+            }
+            $summaries[$bl->id] = $this->summary($bl);
+        }
+        $first = $summaries[$bls->first()->id];
+        foreach ($bls as $bl) {
+            $sm = $summaries[$bl->id];
+            if (($sm['client']['id'] ?? null) !== ($first['client']['id'] ?? null)) {
+                throw new \InvalidArgumentException('Les attachements sélectionnés doivent appartenir au même client.');
+            }
+            if (($sm['chantier']['id'] ?? null) !== ($first['chantier']['id'] ?? null)) {
+                throw new \InvalidArgumentException('Les attachements sélectionnés doivent concerner le même chantier.');
+            }
+            if ($sm['statut'] !== $first['statut']) {
+                throw new \InvalidArgumentException('Les attachements sélectionnés doivent avoir le même statut.');
+            }
+        }
+        foreach ($bls as $bl) {
+            $sm = $summaries[$bl->id];
+            if ($sm['factures'] !== []) {
+                throw new \InvalidArgumentException("L'attachement {$bl->numero} est déjà facturé ({$sm['factures'][0]['number']}).");
+            }
+            if ($sm['statut'] !== BonLivraison::ATT_VALIDE) {
+                throw new \InvalidArgumentException("L'attachement {$bl->numero} n'est pas validé : seuls les attachements « Validé » peuvent être facturés.");
+            }
+            if ($bl->lignes->isEmpty()) {
+                throw new \InvalidArgumentException("L'attachement {$bl->numero} ne contient aucune ligne.");
+            }
+            foreach ($sm['bons_commande'] as $bc) {
+                if ($this->invoices->isBonCommandeAlreadyInvoiced((int) $bc['id'])) {
+                    throw new \InvalidArgumentException("Le bon de commande {$bc['numero']} de l'attachement {$bl->numero} a déjà été facturé directement.");
+                }
+            }
+        }
+
+        $groups = [];
+        foreach ($bls as $bl) {
+            foreach ($this->jalons($bl) as $j) {
+                $key = mb_strtolower(trim((string) $j['label'])).'|'.($j['prix_unitaire_ht'] ?? 'x').'|'.$j['tva_rate'];
+                if (! isset($groups[$key])) {
+                    $groups[$key] = [
+                        'label' => $j['label'], 'unite' => $j['unite'], 'quantite' => 0.0, 'prix_unitaire_ht' => (float) ($j['prix_unitaire_ht'] ?? 0),
+                        'tva_rate' => (float) $j['tva_rate'], 'montant_ht' => 0.0, 'attachements' => [], 'bons_commande' => [], 'references' => [],
+                    ];
+                }
+                $g = &$groups[$key];
+                $g['quantite'] += (float) $j['quantite'];
+                $g['montant_ht'] += (float) $j['montant_ht'];
+                $g['attachements'][] = $bl->numero;
+                $g['bons_commande'][] = $j['bon_commande_numero'];
+                foreach ($j['references'] as $r) {
+                    $g['references'][] = (string) $r['reference'];
+                }
+                unset($g);
+            }
+        }
+        $lignes = array_values(array_map(function (array $g) {
+            $g['attachements'] = array_values(array_unique($g['attachements']));
+            $g['bons_commande'] = array_values(array_unique(array_filter($g['bons_commande'])));
+            $g['montant_ht'] = round($g['montant_ht'], 2);
+            $g['montant_tva'] = round($g['montant_ht'] * $g['tva_rate'] / 100, 2);
+            $g['montant_ttc'] = round($g['montant_ht'] + $g['montant_tva'], 2);
+
+            return $g;
+        }, $groups));
+        $ht = round(array_sum(array_column($lignes, 'montant_ht')), 2);
+        $tva = round(array_sum(array_column($lignes, 'montant_tva')), 2);
+
+        return [
+            'client' => $first['client'],
+            'chantier' => $first['chantier'],
+            'attachements' => array_values($summaries),
+            'lignes' => $lignes,
+            'montant_ht' => $ht,
+            'montant_tva' => $tva,
+            'montant_ttc' => round($ht + $tva, 2),
+        ];
+    }
+
+    /** @param list<int> $ids */
+    public function facturer(array $ids, User $user, ?string $commentaire): \App\Models\Invoice
+    {
+        return DB::transaction(function () use ($ids, $user, $commentaire) {
+            // Verrou : un attachement n'est facturé qu'une fois (double clic, deux onglets).
+            BonLivraison::query()->whereIn('id', $ids)->lockForUpdate()->get(['id']);
+            $preview = $this->previewFacture($ids, $user);
+            $bls = BonLivraison::query()->whereIn('id', array_column($preview['attachements'], 'id'))->with('bonCommande')->orderBy('id')->get();
+            $firstBl = $bls->first();
+            $firstBc = $firstBl->bonCommande ?? BonCommande::query()->findOrFail($preview['attachements'][0]['bons_commande'][0]['id']);
+
+            $invoice = $this->invoices->fromAttachements(
+                $firstBc,
+                (int) $preview['client']['id'],
+                $firstBl->contact_id ? (int) $firstBl->contact_id : null,
+                $preview['lignes'],
+                ['source' => 'attachements', 'attachements' => array_map(fn (array $a) => [
+                    'id' => $a['id'], 'numero' => $a['numero'], 'references' => $a['references'],
+                    'bons_commande' => array_column($a['bons_commande'], 'numero'),
+                ], $preview['attachements'])],
+            );
+            $invoice->attachements()->attach($bls->pluck('id'));
+            foreach ($bls as $bl) {
+                $avant = $bl->attachement_statut;
+                $bl->update(['attachement_statut' => BonLivraison::ATT_CLOTURE]);
+                $this->log($bl, $user, 'facturation', 'Facturé : '.$invoice->number.' — statut '.(self::STATUT_LABELS[$avant] ?? $avant).' → Clôturé', $commentaire, [
+                    'invoice_id' => $invoice->id, 'avant' => $avant, 'apres' => BonLivraison::ATT_CLOTURE,
+                ]);
+            }
+
+            return $invoice->fresh(['invoiceLines', 'client']);
+        });
+    }
+
+    /** Facture supprimée : ses attachements redeviennent « Validé » et facturables. */
+    public function onInvoiceDeleted(\App\Models\Invoice $invoice, ?User $user): void
+    {
+        foreach ($invoice->attachements()->get() as $bl) {
+            $bl->update(['attachement_statut' => BonLivraison::ATT_VALIDE]);
+            $this->log($bl, $user, 'facturation', 'Facture '.$invoice->number.' supprimée — statut Clôturé → Validé', null, ['invoice_id' => $invoice->id]);
+        }
+        $invoice->attachements()->detach();
+    }
+
     public function log(BonLivraison $bl, ?User $user, string $action, string $description, ?string $commentaire = null, array $details = []): void
     {
         AttachementHistorique::query()->create([
@@ -335,6 +477,7 @@ class AttachementSuiviService
             'lignes.bonCommande:id,numero,quote_id,reference_bc_client,date_commande,tva_rate',
             'lignes.bonCommande.quote:id,number,tva_rate',
             'lignes.rapportBc:id,numero,reference_rapport,statut',
+            'invoices:id,number,status',
         ]);
     }
 
@@ -459,6 +602,7 @@ class AttachementSuiviService
             'interlocuteur' => $bl->clientContact ? ['id' => (int) $bl->clientContact->id, 'name' => $this->contactName($bl->clientContact)] : null,
             'agent' => $bl->agent ? ['id' => (int) $bl->agent->id, 'name' => $bl->agent->name] : null,
             'createur' => $bl->createur ? ['id' => (int) $bl->createur->id, 'name' => $bl->createur->name] : null,
+            'factures' => $bl->invoices->map(fn ($i) => ['id' => (int) $i->id, 'number' => (string) $i->number, 'status' => (string) $i->status])->values()->all(),
         ];
     }
 

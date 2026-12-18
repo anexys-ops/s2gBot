@@ -466,6 +466,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('attachements', [\App\Http\Controllers\Api\AttachementController::class, 'store']);
     // Module Facturation (lot 2) : suivi des attachements (statuts, agent, modification, historique).
     Route::get('attachements', [\App\Http\Controllers\Api\AttachementController::class, 'index']);
+    // Module Facturation (lot 3) : transformer des attachements en facture.
+    Route::get('attachements/facture/preparer', [\App\Http\Controllers\Api\AttachementController::class, 'preparerFacture']);
+    Route::post('attachements/facture', [\App\Http\Controllers\Api\AttachementController::class, 'facturer']);
     Route::get('attachements/{bonLivraison}', [\App\Http\Controllers\Api\AttachementController::class, 'show'])->whereNumber('bonLivraison');
     Route::get('attachements/{bonLivraison}/edition', [\App\Http\Controllers\Api\AttachementController::class, 'edition'])->whereNumber('bonLivraison');
     Route::put('attachements/{bonLivraison}', [\App\Http\Controllers\Api\AttachementController::class, 'update'])->whereNumber('bonLivraison');

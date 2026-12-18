@@ -534,6 +534,7 @@ class InvoiceController extends Controller
         }
 
         $this->documentActivity->invoiceDeleted($request->user(), $invoice);
+        app(\App\Services\AttachementSuiviService::class)->onInvoiceDeleted($invoice, $request->user());
         $invoice->delete();
 
         return response()->json(null, 204);

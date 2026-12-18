@@ -191,6 +191,68 @@ class AttachementFacturationTest extends TestCase
         $this->getJson('/api/attachements?statut=valide')->assertJsonCount(0, 'data');
     }
 
+    public function test_transformer_plusieurs_attachements_en_facture(): void
+    {
+        $s = $this->seedData();
+        $this->actingAs($s['admin'], 'sanctum');
+        $create = fn (array $jalons) => $this->postJson('/api/attachements', ['quote_ids' => [$s['q1']->id, $s['q2']->id], 'jalons' => $jalons])
+            ->assertCreated()->json('id');
+        $a1 = $create([
+            ['bon_commande_id' => $s['bc1']->id, 'jalon_key' => 'j:j-1', 'rapport_ids' => [$s['r1']->id]],
+            ['bon_commande_id' => $s['bc2']->id, 'jalon_key' => 'j:j-9', 'rapport_ids' => [$s['r3']->id]],
+        ]);
+        $a2 = $create([['bon_commande_id' => $s['bc1']->id, 'jalon_key' => 'j:j-1', 'rapport_ids' => [$s['r2']->id]]]);
+        $ids = ['ids' => [$a1, $a2]];
+
+        // Statuts différents puis non validés : refusés.
+        $this->postJson("/api/attachements/{$a1}/statut", ['statut' => 'envoye'])->assertOk();
+        $this->getJson('/api/attachements/facture/preparer?'.http_build_query($ids))
+            ->assertStatus(422)->assertJsonPath('message', 'Les attachements sélectionnés doivent avoir le même statut.');
+        $this->postJson("/api/attachements/{$a2}/statut", ['statut' => 'envoye'])->assertOk();
+        $this->getJson('/api/attachements/facture/preparer?'.http_build_query($ids))->assertStatus(422);
+        foreach ([$a1, $a2] as $id) {
+            $this->postJson("/api/attachements/{$id}/statut", ['statut' => 'valide'])->assertOk();
+        }
+
+        // Aperçu : le jalon « Contrôle de compacité » des deux attachements est regroupé (2 × 500).
+        $prev = $this->getJson('/api/attachements/facture/preparer?'.http_build_query($ids))->assertOk()->json();
+        $this->assertCount(2, $prev['lignes']);
+        $compacite = collect($prev['lignes'])->firstWhere('label', 'Contrôle de compacité');
+        $this->assertEquals(2.0, (float) $compacite['quantite']);
+        $this->assertEquals(1000.0, (float) $compacite['montant_ht']);
+        $this->assertCount(2, $compacite['attachements']);
+        $this->assertSame(['REF-1', 'REF-2'], $compacite['references']);
+        $this->assertEquals(1800.0, (float) $prev['montant_ht']);
+        $this->assertEquals(2160.0, (float) $prev['montant_ttc']);
+
+        $inv = $this->postJson('/api/attachements/facture', $ids + ['commentaire' => 'Facture décembre'])->assertCreated()->json();
+        $this->assertEquals(1800.0, $inv['amount_ht']);
+        $invoice = \App\Models\Invoice::query()->with('invoiceLines', 'attachements')->findOrFail($inv['id']);
+        $this->assertCount(2, $invoice->invoiceLines);
+        $this->assertCount(2, $invoice->attachements);
+        $this->assertSame('attachements', $invoice->meta['source']);
+        $line = $invoice->invoiceLines->first(fn ($l) => str_starts_with($l->description, 'Contrôle de compacité'));
+        $this->assertEquals(2.0, (float) $line->quantity);
+        $this->assertEquals(500.0, (float) $line->unit_price);
+
+        // Attachements clôturés, historisés, et non refacturables.
+        $fiche = $this->getJson("/api/attachements/{$a1}")->assertJsonPath('statut', 'cloture')->json();
+        $this->assertSame('facturation', $fiche['historique'][0]['action']);
+        $this->assertSame('Facture décembre', $fiche['historique'][0]['commentaire']);
+        $this->assertSame($invoice->number, $fiche['factures'][0]['number']);
+        $this->postJson('/api/attachements/facture', ['ids' => [$a1]])->assertStatus(422);
+        // Le BC facturé par attachement ne peut plus être facturé directement.
+        $this->postJson('/api/invoices/from-bons-commande', ['bon_commande_ids' => [$s['bc1']->id]])->assertStatus(422);
+        // Rapports : la facture apparaît sur les références.
+        $row = collect($this->getJson('/api/facturation/rapports?onglet=factures')->json('data'))->firstWhere('id', $s['r1']->id);
+        $this->assertSame($invoice->number, $row['factures'][0]['number']);
+
+        // Suppression de la facture : retour à « Validé », de nouveau facturables.
+        $this->deleteJson("/api/invoices/{$invoice->id}")->assertNoContent();
+        $this->getJson("/api/attachements/{$a1}")->assertJsonPath('statut', 'valide')->assertJsonPath('factures', []);
+        $this->getJson('/api/attachements/facture/preparer?'.http_build_query($ids))->assertOk();
+    }
+
     private function seedData(): array
     {
         $admin = User::factory()->create(['role' => User::ROLE_LAB_ADMIN]);

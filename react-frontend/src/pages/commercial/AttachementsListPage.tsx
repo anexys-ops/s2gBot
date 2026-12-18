@@ -33,6 +33,27 @@ export default function AttachementsListPage() {
   const [client, setClient] = useState('')
   const [agent, setAgent] = useState('')
   const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState<Map<number, AttachementRow>>(new Map())
+  const [selError, setSelError] = useState('')
+
+  const toggle = (r: AttachementRow) => {
+    setSelError('')
+    setSelected((cur) => {
+      const next = new Map(cur)
+      if (next.has(r.id)) next.delete(r.id)
+      else next.set(r.id, r)
+      return next
+    })
+  }
+  const transformer = () => {
+    const list = [...selected.values()]
+    const one = list[0]
+    if (list.some((r) => r.client?.id !== one.client?.id)) return setSelError('Les attachements doivent appartenir au même client.')
+    if (list.some((r) => r.chantier?.id !== one.chantier?.id)) return setSelError('Les attachements doivent concerner le même chantier.')
+    if (list.some((r) => r.statut !== one.statut)) return setSelError('Les attachements doivent avoir le même statut.')
+    if (one.statut !== 'valide') return setSelError('Seuls les attachements « Validé » peuvent être transformés en facture.')
+    navigate(`/attachements/facture?ids=${list.map((r) => r.id).join(',')}`)
+  }
 
   const { data, isLoading, error } = useQuery({ queryKey: ['attachements'], queryFn: () => facturationApi.attachements() })
   const all = useMemo(() => data?.data ?? [], [data])
@@ -73,9 +94,14 @@ export default function AttachementsListPage() {
         ? 'Tous les attachements, avec l’agent chargé du suivi.'
         : 'Les attachements dont vous êtes l’agent chargé du suivi.'}
       actions={
-        <Link to="/devis" className="btn btn-secondary btn-sm">
-          Créer un attachement depuis les devis
-        </Link>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-primary btn-sm" disabled={selected.size === 0} onClick={transformer}>
+            Transformer en facture ({selected.size})
+          </button>
+          <Link to="/devis" className="btn btn-secondary btn-sm">
+            Créer un attachement depuis les devis
+          </Link>
+        </div>
       }
     >
       <section className="card" style={{ padding: '0.75rem 1rem', marginBottom: '1rem' }}>
@@ -121,6 +147,7 @@ export default function AttachementsListPage() {
         })}
       </div>
 
+      {selError ? <p className="error">{selError}</p> : null}
       {error ? <p className="error">{(error as Error).message}</p> : null}
       {isLoading ? <p className="muted">Chargement…</p> : (
         <section className="card card--flush">
@@ -128,6 +155,7 @@ export default function AttachementsListPage() {
             <table className="data-table data-table--compact">
               <thead>
                 <tr>
+                  <th aria-label="Sélection" />
                   <th>Code</th>
                   <th>Date</th>
                   <th>Statut</th>
@@ -146,13 +174,15 @@ export default function AttachementsListPage() {
               </thead>
               <tbody>
                 {rows.length === 0 ? (
-                  <tr><td colSpan={14} className="muted">Aucun attachement.</td></tr>
-                ) : rows.map((r) => <Row key={r.id} r={r} onOpen={() => navigate(`/attachements/${r.id}`)} />)}
+                  <tr><td colSpan={15} className="muted">Aucun attachement.</td></tr>
+                ) : rows.map((r) => (
+                  <Row key={r.id} r={r} checked={selected.has(r.id)} onToggle={() => toggle(r)} onOpen={() => navigate(`/attachements/${r.id}`)} />
+                ))}
               </tbody>
               {rows.length ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={5}><strong>Total ({rows.length})</strong></td>
+                    <td colSpan={6}><strong>Total ({rows.length})</strong></td>
                     <td className="data-table__num"><strong>{formatMoney(totals.ht)}</strong></td>
                     <td className="data-table__num">{formatMoney(totals.tva)}</td>
                     <td className="data-table__num"><strong>{formatMoney(totals.ttc)}</strong></td>
@@ -168,10 +198,20 @@ export default function AttachementsListPage() {
   )
 }
 
-function Row({ r, onOpen }: { r: AttachementRow; onOpen: () => void }) {
+function Row({ r, checked, onToggle, onOpen }: { r: AttachementRow; checked: boolean; onToggle: () => void; onOpen: () => void }) {
   const refs = r.references
   return (
     <tr className="data-table__row--clickable" onClick={onOpen} style={{ cursor: 'pointer' }}>
+      <td className="data-table__action-cell" onClick={(e) => e.stopPropagation()}>
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={r.factures.length > 0}
+          title={r.factures.length ? `Facturé : ${r.factures.map((f) => f.number).join(', ')}` : undefined}
+          aria-label={`Sélectionner ${r.numero}`}
+          onChange={onToggle}
+        />
+      </td>
       <td><Link to={`/attachements/${r.id}`} onClick={(e) => e.stopPropagation()} className="link-inline"><code className="code-badge">{r.numero}</code></Link></td>
       <td>{r.date ? formatAppDate(r.date) : '—'}</td>
       <td><StatusBadge variant={ATTACHEMENT_STATUT_VARIANT[r.statut]} size="sm">{ATTACHEMENT_STATUT_LABELS[r.statut]}</StatusBadge></td>

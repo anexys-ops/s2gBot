@@ -4963,6 +4963,16 @@ export const facturationApi = {
     )
   },
   attachement: (id: number) => api<AttachementFiche>(`/attachements/${id}`),
+  preparerFacture: (ids: number[]) => {
+    const q = new URLSearchParams()
+    ids.forEach((id) => q.append('ids[]', String(id)))
+    return api<AttachementFacturePreview>(`/attachements/facture/preparer?${q.toString()}`)
+  },
+  facturerAttachements: (payload: { ids: number[]; commentaire?: string | null }) =>
+    api<{ id: number; number: string; amount_ht: number; amount_ttc: number }>('/attachements/facture', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   attachementEdition: (id: number) => api<AttachementPreparation>(`/attachements/${id}/edition`),
   modifierAttachement: (
     id: number,
@@ -5008,6 +5018,29 @@ export type AttachementRow = {
   interlocuteur: { id: number; name: string } | null
   agent: { id: number; name: string } | null
   createur: { id: number; name: string } | null
+  factures: Array<{ id: number; number: string; status: string }>
+}
+
+export type AttachementFacturePreview = {
+  client: { id: number; name: string } | null
+  chantier: { id: number; name: string } | null
+  attachements: AttachementRow[]
+  lignes: Array<{
+    label: string
+    unite: string | null
+    quantite: number
+    prix_unitaire_ht: number
+    tva_rate: number
+    montant_ht: number
+    montant_tva: number
+    montant_ttc: number
+    attachements: string[]
+    bons_commande: string[]
+    references: string[]
+  }>
+  montant_ht: number
+  montant_tva: number
+  montant_ttc: number
 }
 
 export type AttachementFicheJalon = {

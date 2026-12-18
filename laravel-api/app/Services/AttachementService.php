@@ -103,13 +103,36 @@ class AttachementService
         $search = mb_strtolower(trim((string) ($filters['search'] ?? '')));
         $siteId = isset($filters['site_id']) && $filters['site_id'] ? (int) $filters['site_id'] : null;
 
-        $rows = $rapports->map(function (RapportBC $r) use ($attachements) {
+        $blIds = [];
+        foreach ($attachements as $list) {
+            foreach ($list as $a) {
+                $blIds[$a['id']] = true;
+            }
+        }
+        $invoicesByBl = [];
+        if ($blIds !== []) {
+            DB::table('invoice_bon_livraison')->join('invoices', 'invoices.id', '=', 'invoice_bon_livraison.invoice_id')
+                ->whereIn('invoice_bon_livraison.bon_livraison_id', array_keys($blIds))
+                ->get(['invoice_bon_livraison.bon_livraison_id', 'invoices.id', 'invoices.number', 'invoices.status'])
+                ->each(function ($row) use (&$invoicesByBl) {
+                    $invoicesByBl[(int) $row->bon_livraison_id][] = ['id' => (int) $row->id, 'number' => (string) $row->number, 'status' => (string) $row->status];
+                });
+        }
+
+        $rows = $rapports->map(function (RapportBC $r) use ($attachements, $invoicesByBl) {
             $bc = $r->bonCommande;
             $site = $bc?->quote?->site ?? $bc?->dossier?->site;
             $factures = $bc?->invoices
                 ? $bc->invoices->map(fn ($i) => ['id' => (int) $i->id, 'number' => (string) $i->number, 'status' => (string) $i->status])->values()->all()
                 : [];
             $atts = $attachements[(int) $r->id] ?? [];
+            foreach ($atts as $a) {
+                foreach ($invoicesByBl[$a['id']] ?? [] as $inv) {
+                    if (! in_array($inv['id'], array_column($factures, 'id'), true)) {
+                        $factures[] = $inv;
+                    }
+                }
+            }
 
             return [
                 'id' => (int) $r->id,

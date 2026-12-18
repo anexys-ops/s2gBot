@@ -120,6 +120,40 @@ class AttachementController extends Controller
         });
     }
 
+    /** GET /attachements/facture/preparer?ids[]=… — aperçu de la facture (jalons regroupés). */
+    public function preparerFacture(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || ! $this->suivi->mayList($user)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $data = $request->validate(['ids' => 'required|array|min:1|max:100', 'ids.*' => 'integer']);
+
+        return $this->guard(fn () => $this->suivi->previewFacture($data['ids'], $user));
+    }
+
+    /** POST /attachements/facture — « Transformer en facture » (facture brouillon, attachements clôturés). */
+    public function facturer(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || ! $this->suivi->mayList($user)) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $data = $request->validate([
+            'ids' => 'required|array|min:1|max:100',
+            'ids.*' => 'integer',
+            'commentaire' => 'nullable|string|max:2000',
+        ]);
+
+        try {
+            $invoice = $this->suivi->facturer($data['ids'], $user, $data['commentaire'] ?? null);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['id' => (int) $invoice->id, 'number' => $invoice->number, 'amount_ht' => (float) $invoice->amount_ht, 'amount_ttc' => (float) $invoice->amount_ttc], 201);
+    }
+
     private function guard(callable $fn): JsonResponse
     {
         try {

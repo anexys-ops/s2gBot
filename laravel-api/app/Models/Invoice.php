@@ -142,6 +142,12 @@ class Invoice extends Model
         return $this->belongsToMany(BonCommande::class, 'invoice_bon_commande')->withTimestamps();
     }
 
+    /** Attachements facturés par cette facture (module Facturation, lot 3). */
+    public function attachements(): BelongsToMany
+    {
+        return $this->belongsToMany(BonLivraison::class, 'invoice_bon_livraison', 'invoice_id', 'bon_livraison_id')->withTimestamps();
+    }
+
     public function invoiceLines(): HasMany
     {
         return $this->hasMany(InvoiceLine::class, 'invoice_id');

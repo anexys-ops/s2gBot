@@ -99,6 +99,11 @@ class BonLivraison extends Model
         return $this->belongsTo(User::class, 'agent_id');
     }
 
+    public function invoices(): BelongsToMany
+    {
+        return $this->belongsToMany(Invoice::class, 'invoice_bon_livraison', 'bon_livraison_id', 'invoice_id')->withTimestamps();
+    }
+
     public function historiques(): HasMany
     {
         return $this->hasMany(AttachementHistorique::class, 'bon_livraison_id');

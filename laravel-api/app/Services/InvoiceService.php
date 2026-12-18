@@ -182,6 +182,9 @@ class InvoiceService
             if ($this->isBonCommandeAlreadyInvoiced((int) $bc->id)) {
                 throw new \InvalidArgumentException("Le bon de commande {$bc->numero} est déjà facturé.");
             }
+            if ($this->isBonCommandeInvoicedByAttachement((int) $bc->id)) {
+                throw new \InvalidArgumentException("Le bon de commande {$bc->numero} est déjà facturé en partie par attachement : facturez ses attachements.");
+            }
             if ($bc->lignes->isEmpty()) {
                 throw new \InvalidArgumentException("Le bon de commande {$bc->numero} n'a aucune ligne.");
             }
@@ -243,6 +246,71 @@ class InvoiceService
         $this->recalculateTotals($invoice);
 
         return $invoice->load(['client', 'bonsCommande', 'invoiceLines', 'clientContact']);
+    }
+
+    /** Vrai si un attachement facturé porte des lignes de ce BC (évite la double facturation BC + attachement). */
+    public function isBonCommandeInvoicedByAttachement(int $bcId): bool
+    {
+        return \Illuminate\Support\Facades\DB::table('bons_livraison_lignes')
+            ->join('invoice_bon_livraison', 'invoice_bon_livraison.bon_livraison_id', '=', 'bons_livraison_lignes.bon_livraison_id')
+            ->join('bons_livraison', 'bons_livraison.id', '=', 'bons_livraison_lignes.bon_livraison_id')
+            ->whereNull('bons_livraison.deleted_at')
+            ->where(fn ($q) => $q->where('bons_livraison_lignes.bon_commande_id', $bcId)
+                ->orWhere(fn ($q2) => $q2->whereNull('bons_livraison_lignes.bon_commande_id')->where('bons_livraison.bon_commande_id', $bcId)))
+            ->exists();
+    }
+
+    /**
+     * Facture brouillon créée depuis des attachements (lot 3) : lignes déjà regroupées par jalon.
+     *
+     * @param  list<array{label: string, quantite: float, prix_unitaire_ht: float, tva_rate: float, montant_ht: float, attachements: list<string>}>  $lignes
+     */
+    public function fromAttachements(BonCommande $first, int $clientId, ?int $contactId, array $lignes, array $meta): Invoice
+    {
+        $first->loadMissing('quote.site', 'dossier.site');
+        $filialeAgencyId = $first->quote
+            ? ClientFilialeResolver::filialeAgencyIdFromQuote($first->quote)
+            : ($first->dossier?->site?->agency_id ? (int) $first->dossier->site->agency_id : ClientFilialeResolver::headquartersId($clientId));
+        $filialeCode = ClientFilialeResolver::codeForAgencyId($filialeAgencyId ? (int) $filialeAgencyId : null, $clientId);
+        $client = Client::query()->findOrFail($clientId);
+
+        $invoice = Invoice::create([
+            'number' => $this->documentSequences->next(DocumentSequence::TYPE_FACTURE, $filialeCode),
+            'client_id' => $clientId,
+            'contact_id' => $contactId,
+            'agency_id' => $filialeAgencyId,
+            'lab_centre_group_id' => $first->lab_centre_group_id,
+            'invoice_date' => now()->toDateString(),
+            'due_date' => now()->addDays(30)->toDateString(),
+            'order_date' => $first->date_commande?->toDateString(),
+            'amount_ht' => 0,
+            'amount_ttc' => 0,
+            'tva_rate' => (float) ($lignes[0]['tva_rate'] ?? $first->tva_rate ?? 20),
+            'discount_percent' => 0,
+            'discount_amount' => 0,
+            'shipping_amount_ht' => 0,
+            'shipping_tva_rate' => 20,
+            'travel_fee_ht' => 0,
+            'travel_fee_tva_rate' => 20,
+            'status' => Invoice::STATUS_DRAFT,
+            'meta' => $meta,
+        ]);
+        $this->documentCurrency->applyInvoiceCurrencyOnCreate($invoice, $client, $first->quote?->currency_code);
+
+        foreach ($lignes as $l) {
+            InvoiceLine::create([
+                'invoice_id' => $invoice->id,
+                'description' => $l['label'].' (attachement'.(count($l['attachements']) > 1 ? 's' : '').' '.implode(', ', $l['attachements']).')',
+                'quantity' => round(max(0.001, (float) $l['quantite']), 3),
+                'unit_price' => (float) $l['prix_unitaire_ht'],
+                'tva_rate' => (float) $l['tva_rate'],
+                'discount_percent' => 0,
+                'total' => round((float) $l['montant_ht'], 2),
+            ]);
+        }
+        $this->recalculateTotals($invoice);
+
+        return $invoice;
     }
 
     public function isBonCommandeAlreadyInvoiced(int $bcId): bool

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   facturationApi,
@@ -71,6 +71,7 @@ export default function AttachementFichePage() {
   const { id } = useParams()
   const attId = Number(id)
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const { data: a, isLoading, error } = useQuery({
     queryKey: ['attachement', attId],
     queryFn: () => facturationApi.attachement(attId),
@@ -104,6 +105,9 @@ export default function AttachementFichePage() {
           ) : null}
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEnteteOpen(true)}>Modifier l’en-tête</button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSimulationOpen(true)}>Simulation facture</button>
+          {a.statut === 'valide' && a.factures.length === 0 ? (
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate(`/attachements/facture?ids=${a.id}`)}>Transformer en facture</button>
+          ) : null}
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => imprimer(a)}>Imprimer</button>
         </div>
       ) : null}
@@ -148,6 +152,11 @@ export default function AttachementFichePage() {
               <Info label="Montants">
                 HT <strong>{formatMoney(totals.ht)}</strong> · TVA {formatMoney(totals.tva)} · TTC <strong>{formatMoney(totals.ttc)}</strong>
               </Info>
+              {a.factures.length ? (
+                <Info label="Facture">
+                  {a.factures.map((f) => <Link key={f.id} className="link-inline" to={`/factures/${f.id}/editer`} style={{ marginRight: '0.5rem' }}>{f.number}</Link>)}
+                </Info>
+              ) : null}
               {a.notes ? <Info label="Notes">{a.notes}</Info> : null}
               <Info label="Document technique"><Link className="link-inline" to={`/bons-livraison/${a.id}`}>Voir le BL {a.numero}</Link></Info>
             </div>

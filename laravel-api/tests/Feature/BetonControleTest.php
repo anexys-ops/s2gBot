@@ -126,12 +126,22 @@ class BetonControleTest extends TestCase
         $this->postJson('/api/beton/ecrasement', ['eprouvettes' => [['id' => $liste[0]['id'], 'charge' => 1]]])->assertStatus(422);
         $payload['eprouvettes'] = [['age_valeur' => 6]];
         $this->putJson('/api/beton/pvs/'.$pv['id'], $payload)->assertStatus(422);
+        // Suppression d'un PV validé : refusée à un technicien, permise à l'administrateur (voir plus bas).
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_LAB_TECHNICIAN]), 'sanctum');
         $this->deleteJson('/api/beton/pvs/'.$pv['id'])->assertStatus(422);
+        $this->actingAs($admin, 'sanctum');
+        $this->getJson('/api/beton/pvs')->assertOk()->assertJsonPath('admin', true);
 
         // Le lendemain, l'éprouvette non écrasée n'apparaît que si l'on inclut les retards.
         Carbon::setTestNow('2026-12-25 09:00:00');
         $this->getJson('/api/beton/ecrasement')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/beton/ecrasement?retards=1')->assertOk()->assertJsonCount(1, 'data');
+
+        // L'administrateur supprime le PV validé : éprouvettes et rapports partent avec, le numéro est réutilisable.
+        $this->deleteJson('/api/beton/pvs/'.$pv['id'])->assertOk();
+        $this->assertSame(0, BetonPv::withTrashed()->count());
+        $this->assertSame(0, BetonEprouvette::query()->count());
+        $this->postJson('/api/beton/pvs', ['numero_pv' => '0556677', 'type_essai' => 'compression', 'date_prelevement' => '2026-12-20', 'eprouvettes' => [['age_valeur' => 7]]])->assertCreated();
 
         // Un client du portail n'a pas accès au module.
         $this->actingAs(User::factory()->create(['role' => User::ROLE_CLIENT]), 'sanctum');

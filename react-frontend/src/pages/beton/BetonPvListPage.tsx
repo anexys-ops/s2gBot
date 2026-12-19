@@ -88,8 +88,18 @@ export default function BetonPvListPage() {
                     <td>{p.technicien?.name ?? '—'}</td>
                     <td className="data-table__actions">
                       <button type="button" className="btn btn-secondary btn-sm" disabled={openEdit.isPending} onClick={() => openEdit.mutate(p.id)}>Modifier</button>
-                      {p.eprouvettes_validees === 0 ? (
-                        <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => { if (window.confirm(`Supprimer le PV ${p.numero_pv} ?`)) remove.mutate(p.id) }}>Supprimer</button>
+                      {p.eprouvettes_validees === 0 || data?.admin ? (
+                        <button
+                          type="button" className="btn btn-danger-outline btn-sm"
+                          onClick={() => {
+                            const message = p.eprouvettes_validees > 0
+                              ? `Supprimer le PV ${p.numero_pv} ? Ses ${p.eprouvettes_validees} éprouvette(s) validée(s), leurs résultats et ses rapports seront supprimés définitivement.`
+                              : `Supprimer le PV ${p.numero_pv} ?`
+                            if (window.confirm(message)) remove.mutate(p.id)
+                          }}
+                        >
+                          Supprimer
+                        </button>
                       ) : null}
                     </td>
                   </tr>

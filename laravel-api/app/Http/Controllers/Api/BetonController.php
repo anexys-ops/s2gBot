@@ -42,7 +42,7 @@ class BetonController extends Controller
             'numero' => 'nullable|string|max:60',
         ]);
 
-        return $this->guard($request, fn () => ['data' => $this->beton->list($data)]);
+        return $this->guard($request, fn () => ['data' => $this->beton->list($data), 'admin' => (bool) $request->user()?->isLabAdmin()]);
     }
 
     public function show(Request $request, BetonPv $pv): JsonResponse
@@ -74,8 +74,8 @@ class BetonController extends Controller
 
     public function destroy(Request $request, BetonPv $pv): JsonResponse
     {
-        return $this->guard($request, function () use ($pv) {
-            $this->beton->delete($pv);
+        return $this->guard($request, function () use ($pv, $request) {
+            $this->beton->delete($pv, $request->user());
 
             return ['ok' => true];
         });

@@ -169,12 +169,16 @@ class BetonService
         return $pv;
     }
 
-    public function delete(BetonPv $pv): void
+    /**
+     * Supprime un PV avec ses éprouvettes et ses rapports. Dès qu'une éprouvette est validée,
+     * seule l'administration du laboratoire peut le faire. Le numéro de PV redevient disponible.
+     */
+    public function delete(BetonPv $pv, ?User $user = null): void
     {
-        if ($pv->eprouvettes()->where('statut', BetonEprouvette::STATUT_VALIDE)->exists()) {
-            throw new InvalidArgumentException('Ce PV a des éprouvettes déjà écrasées et validées : il ne peut plus être supprimé.');
+        if ($pv->eprouvettes()->where('statut', BetonEprouvette::STATUT_VALIDE)->exists() && ! $user?->isLabAdmin()) {
+            throw new InvalidArgumentException('Ce PV a des éprouvettes déjà écrasées et validées : seul un administrateur peut le supprimer.');
         }
-        $pv->delete();
+        $pv->forceDelete();
     }
 
     /**

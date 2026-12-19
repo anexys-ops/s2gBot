@@ -5384,7 +5384,7 @@ function betonQuery(params: Record<string, string | number | boolean | undefined
 export const betonApi = {
   options: () => api<BetonOptions>('/beton/options'),
   pvs: (params: { client_id?: string; site_id?: string; du?: string; au?: string; reception_du?: string; reception_au?: string; numero?: string } = {}) =>
-    api<{ data: BetonPv[] }>(`/beton/pvs${betonQuery(params)}`),
+    api<{ data: BetonPv[]; admin?: boolean }>(`/beton/pvs${betonQuery(params)}`),
   pv: (id: number) => api<BetonPv>(`/beton/pvs/${id}`),
   creerPv: (payload: BetonPvPayload) => api<BetonPv>('/beton/pvs', { method: 'POST', body: JSON.stringify(payload) }),
   modifierPv: (id: number, payload: BetonPvPayload) => api<BetonPv>(`/beton/pvs/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),

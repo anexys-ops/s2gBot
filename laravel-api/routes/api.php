@@ -462,6 +462,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('operations/blc', [\App\Http\Controllers\Api\OperationsController::class, 'transformerEnBlc']);
     // Module Facturation (lot 1) : rapports facturés / non facturés, attachement multi-devis.
     Route::get('facturation/rapports', [\App\Http\Controllers\Api\AttachementController::class, 'rapports']);
+    // Module « Contrôle de béton » (lot A) : PV et éprouvettes, réception, liste d'écrasement.
+    Route::get('beton/options', [\App\Http\Controllers\Api\BetonController::class, 'options']);
+    Route::get('beton/pvs', [\App\Http\Controllers\Api\BetonController::class, 'index']);
+    Route::post('beton/pvs', [\App\Http\Controllers\Api\BetonController::class, 'store']);
+    Route::get('beton/pvs/{pv}', [\App\Http\Controllers\Api\BetonController::class, 'show'])->whereNumber('pv');
+    Route::put('beton/pvs/{pv}', [\App\Http\Controllers\Api\BetonController::class, 'update'])->whereNumber('pv');
+    Route::put('beton/pvs/{pv}/reception', [\App\Http\Controllers\Api\BetonController::class, 'reception'])->whereNumber('pv');
+    Route::delete('beton/pvs/{pv}', [\App\Http\Controllers\Api\BetonController::class, 'destroy'])->whereNumber('pv');
+    Route::get('beton/ecrasement', [\App\Http\Controllers\Api\BetonController::class, 'ecrasement']);
+    Route::post('beton/ecrasement', [\App\Http\Controllers\Api\BetonController::class, 'saisir']);
     Route::get('attachements/preparer', [\App\Http\Controllers\Api\AttachementController::class, 'preparer']);
     Route::post('attachements', [\App\Http\Controllers\Api\AttachementController::class, 'store']);
     // Module Facturation (lot 2) : suivi des attachements (statuts, agent, modification, historique).

@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest'
+import { calculerBeton, dateEssaiBeton } from './betonCalc'
+
+describe('calculs béton (mêmes valeurs que le test serveur)', () => {
+  it('compression', () => {
+    const r = calculerBeton('compression', { d1: 160, d2: 160, d3: 160, d4: 160, d5: 160, d6: 160, h1: 320, h2: 320, h3: 320, masse: 15.5, charge: 600 })
+    expect(r).toEqual({ moyen_diametre: 160, moyen_hauteur: 320, masse_volumique: 2410, resistance: 29.84 })
+  })
+  it('convenance avec d2 vide : diamètre moyen = d1', () => {
+    const r = calculerBeton('convenance', { d1: 150, h1: 300, masse: 12.8, charge: 450 })
+    expect(r.moyen_diametre).toBe(150)
+    expect(r.resistance).toBe(25.46)
+  })
+  it('fendage et flexion', () => {
+    expect(calculerBeton('fendage', { d1: 160, h1: 320, charge: 250000 }).resistance).toBe(3.1)
+    expect(calculerBeton('flexion', { d1: 100, d2: 100, h1: 300, charge: 15000 }).resistance).toBe(4.5)
+  })
+  it("date d'essai = prélèvement + âge", () => {
+    expect(dateEssaiBeton('2026-12-17', 7, 'J')).toBe('2026-12-24')
+    expect(dateEssaiBeton('2026-12-17', 28, 'J')).toBe('2027-01-14')
+    expect(dateEssaiBeton('2026-12-17', 36, 'H')).toBe('2026-12-18')
+  })
+})

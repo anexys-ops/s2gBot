@@ -1,0 +1,20 @@
+import { NavLink } from 'react-router-dom'
+
+const TABS = [
+  { to: '/beton/pvs', label: 'PV de prélèvement' },
+  { to: '/beton/reception', label: 'Réception' },
+  { to: '/beton/ecrasement', label: 'Liste d’écrasement' },
+]
+
+/** Navigation commune aux fenêtres du module « Contrôle de béton ». */
+export default function BetonTabs() {
+  return (
+    <nav className="beton-tabs no-print" aria-label="Contrôle de béton">
+      {TABS.map((t) => (
+        <NavLink key={t.to} to={t.to} className={({ isActive }) => `beton-tabs__tab${isActive ? ' beton-tabs__tab--active' : ''}`}>
+          {t.label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}

@@ -626,6 +626,86 @@ body {
   }
 }
 
+/* ——— Module « Contrôle de béton » ——— */
+.beton-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  margin-bottom: 1rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: #ece8e2;
+}
+.beton-tabs__tab {
+  padding: 0.4rem 0.95rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--color-text-muted) !important;
+  text-decoration: none !important;
+}
+.beton-tabs__tab:hover {
+  background: rgba(255, 255, 255, 0.65);
+}
+.beton-tabs__tab--active,
+.beton-tabs__tab--active:hover {
+  color: #fff !important;
+  background: var(--grad-accent);
+  box-shadow: 0 4px 12px rgba(217, 72, 15, 0.3);
+}
+.beton-type {
+  border: 1px solid var(--hairline);
+  background: #fff;
+  color: var(--color-text);
+}
+.beton-type--active {
+  border-color: transparent;
+  background: var(--grad-slate);
+  color: #fff;
+}
+.beton-message {
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 12px;
+  background: var(--color-secondary-soft);
+  color: #065f46;
+  font-weight: 600;
+}
+.beton-grid th,
+.beton-grid td {
+  white-space: nowrap;
+}
+.beton-grid__input {
+  width: 4.6rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid #e2ddd7;
+  border-radius: 8px;
+  background: #fff;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.beton-grid__text {
+  width: 7rem;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid #e2ddd7;
+  border-radius: 8px;
+  background: #fff;
+}
+.beton-grid__input:focus,
+.beton-grid__text:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--ds-focus);
+}
+.beton-grid__calc {
+  background: #f3faf5;
+  font-variant-numeric: tabular-nums;
+}
+.beton-grid__calc--main {
+  font-weight: 700;
+  color: #065f46;
+}
+
 @media print {
   .data-table td[data-clip] {
     max-width: none;

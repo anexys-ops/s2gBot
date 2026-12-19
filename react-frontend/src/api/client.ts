@@ -5104,3 +5104,125 @@ export const mobileMeasureSubmissionsApi = {
     )
   },
 }
+
+/* ——— Module « Contrôle de béton » (lot A) ——— */
+export type BetonTypeEssai = 'compression' | 'fendage' | 'flexion' | 'convenance'
+export type BetonEprouvetteStatut = 'en_attente' | 'saisi' | 'valide'
+export const BETON_MESURES = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'h1', 'h2', 'h3', 'masse', 'charge'] as const
+export type BetonMesure = (typeof BETON_MESURES)[number]
+
+export type BetonEprouvette = {
+  id: number
+  ordre: number
+  numero: string
+  age_valeur: number
+  age_unite: 'J' | 'H'
+  age_label: string
+  date_essai: string
+  statut: BetonEprouvetteStatut
+  moyen_diametre: number | null
+  moyen_hauteur: number | null
+  masse_volumique: number | null
+  resistance: number | null
+  etat_surface: string | null
+  type_rupture: string | null
+  etat_humidite: string | null
+  date_ecrasement: string | null
+} & Record<BetonMesure, number | null>
+
+export type BetonEcrasementRow = BetonEprouvette & {
+  pv_id: number
+  numero_pv: string
+  reference_labo: string | null
+  dimension_nominale: string | null
+  classe_beton: string | null
+  technicien: string | null
+  centre: string | null
+  client: string | null
+  chantier: string | null
+}
+
+export type BetonPv = {
+  id: number
+  numero_pv: string
+  reference_labo: string | null
+  type_essai: BetonTypeEssai
+  type_essai_label: string
+  type_prelevement: string | null
+  client: { id: number; name: string } | null
+  chantier: { id: number; name: string } | null
+  centre: { id: number; code: string } | null
+  technicien: { id: number; name: string } | null
+  entreprise: string | null
+  classe_beton: string | null
+  dimension_nominale: string | null
+  date_prelevement: string
+  heure_coulage: string | null
+  date_reception: string | null
+  lieu: string | null
+  immeuble: string | null
+  temperature_beton: number | null
+  temperature_ambiante: number | null
+  affaissement: number | null
+  notes: string | null
+  nombre_eprouvettes: number
+  ages: string
+  eprouvettes_validees: number
+  eprouvettes?: BetonEprouvette[]
+}
+
+export type BetonPvPayload = {
+  numero_pv: string
+  type_essai: BetonTypeEssai
+  type_prelevement?: string | null
+  client_id?: number | null
+  site_id?: number | null
+  lab_centre_group_id?: number | null
+  technicien_id?: number | null
+  entreprise?: string | null
+  classe_beton?: string | null
+  dimension_nominale?: string | null
+  date_prelevement: string
+  heure_coulage?: string | null
+  date_reception?: string | null
+  lieu?: string | null
+  immeuble?: string | null
+  temperature_beton?: number | null
+  temperature_ambiante?: number | null
+  affaissement?: number | null
+  notes?: string | null
+  eprouvettes: Array<{ age_valeur: number; age_unite: 'J' | 'H' }>
+}
+
+export type BetonOptions = {
+  types: Array<{ value: BetonTypeEssai; label: string }>
+  classes: string[]
+  techniciens: Array<{ id: number; name: string }>
+  centres: Array<{ id: number; code: string; name: string }>
+}
+
+function betonQuery(params: Record<string, string | number | boolean | undefined | null>): string {
+  const q = new URLSearchParams()
+  Object.entries(params).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === '' || v === false) return
+    q.set(k, v === true ? '1' : String(v))
+  })
+  const s = q.toString()
+  return s ? `?${s}` : ''
+}
+
+export const betonApi = {
+  options: () => api<BetonOptions>('/beton/options'),
+  pvs: (params: { client_id?: string; site_id?: string; du?: string; au?: string; reception_du?: string; reception_au?: string; numero?: string } = {}) =>
+    api<{ data: BetonPv[] }>(`/beton/pvs${betonQuery(params)}`),
+  pv: (id: number) => api<BetonPv>(`/beton/pvs/${id}`),
+  creerPv: (payload: BetonPvPayload) => api<BetonPv>('/beton/pvs', { method: 'POST', body: JSON.stringify(payload) }),
+  modifierPv: (id: number, payload: BetonPvPayload) => api<BetonPv>(`/beton/pvs/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  supprimerPv: (id: number) => api<{ ok: boolean }>(`/beton/pvs/${id}`, { method: 'DELETE' }),
+  reception: (id: number, date_reception: string | null) =>
+    api<BetonPv>(`/beton/pvs/${id}/reception`, { method: 'PUT', body: JSON.stringify({ date_reception }) }),
+  ecrasement: (params: { type_essai: BetonTypeEssai; du?: string; au?: string; lab_centre_group_id?: string; retards?: boolean; historique?: boolean }) =>
+    api<{ data: BetonEcrasementRow[] }>(`/beton/ecrasement${betonQuery(params)}`),
+  saisir: (eprouvettes: Array<{ id: number } & Partial<Record<BetonMesure, number | null>> & { etat_surface?: string | null; type_rupture?: string | null; etat_humidite?: string | null }>, valider: boolean) =>
+    api<{ enregistrees: number; validees: number }>('/beton/ecrasement', { method: 'POST', body: JSON.stringify({ eprouvettes, valider }) }),
+}

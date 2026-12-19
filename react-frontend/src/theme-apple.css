@@ -609,7 +609,7 @@ body {
     backdrop-filter: none;
   }
   .app-header-inner > .nav-burger[aria-expanded='true'] {
-    z-index: 3;
+    z-index: 1100;
   }
 }
 

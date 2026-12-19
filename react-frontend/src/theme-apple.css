@@ -682,6 +682,22 @@ body {
   color: #065f46;
   font-weight: 600;
 }
+.beton-commentaires {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+.beton-commentaires li {
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: #fff;
+}
+.beton-commentaires p {
+  margin: 0.25rem 0 0;
+}
 .beton-grid th,
 .beton-grid td {
   white-space: nowrap;

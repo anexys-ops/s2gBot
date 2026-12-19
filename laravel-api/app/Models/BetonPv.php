@@ -47,6 +47,11 @@ class BetonPv extends Model
         return $this->hasMany(BetonEprouvette::class)->orderBy('ordre');
     }
 
+    public function commentaires(): HasMany
+    {
+        return $this->hasMany(BetonPvCommentaire::class, 'beton_pv_id')->orderBy('age_unite')->orderBy('age_valeur');
+    }
+
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);

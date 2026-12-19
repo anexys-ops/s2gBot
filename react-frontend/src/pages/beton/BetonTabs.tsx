@@ -4,6 +4,7 @@ const TABS = [
   { to: '/beton/pvs', label: 'PV de prélèvement' },
   { to: '/beton/reception', label: 'Réception' },
   { to: '/beton/ecrasement', label: 'Liste d’écrasement' },
+  { to: '/beton/parametrage', label: 'Commentaires et lieux' },
 ]
 
 /** Navigation commune aux fenêtres du module « Contrôle de béton ». */

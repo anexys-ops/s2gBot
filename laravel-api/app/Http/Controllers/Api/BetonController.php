@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\BetonCommentaire;
+use App\Models\BetonLieu;
 use App\Models\BetonPv;
+use App\Services\BetonCommentaireService;
 use App\Services\BetonService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,7 +16,10 @@ use InvalidArgumentException;
 /** Module « Contrôle de béton » (lot A) : PV et éprouvettes, réception, liste d'écrasement. */
 class BetonController extends Controller
 {
-    public function __construct(private readonly BetonService $beton) {}
+    public function __construct(
+        private readonly BetonService $beton,
+        private readonly BetonCommentaireService $commentaires,
+    ) {}
 
     public function options(Request $request): JsonResponse
     {
@@ -101,6 +107,101 @@ class BetonController extends Controller
         $data = $request->validate($rules);
 
         return $this->guard($request, fn () => $this->beton->saisirResultats($data['eprouvettes'], (bool) ($data['valider'] ?? false), $request->user()));
+    }
+
+    /** GET /beton/commentaires — paramétrage des commentaires automatiques. */
+    public function commentairesIndex(Request $request): JsonResponse
+    {
+        $data = $request->validate(['type_controle' => ['nullable', Rule::in(array_keys(BetonCommentaire::TYPES))]]);
+
+        return $this->guard($request, fn () => ['data' => $this->commentaires->commentaires($data), 'peut_modifier' => $this->beton->mayConfigure($request->user())]);
+    }
+
+    public function commentaireStore(Request $request): JsonResponse
+    {
+        $data = $this->validateCommentaire($request, null);
+
+        return $this->guardConfig($request, fn () => $this->commentaires->saveCommentaire(null, $data), 201);
+    }
+
+    public function commentaireUpdate(Request $request, BetonCommentaire $commentaire): JsonResponse
+    {
+        $data = $this->validateCommentaire($request, $commentaire);
+
+        return $this->guardConfig($request, fn () => $this->commentaires->saveCommentaire($commentaire, $data));
+    }
+
+    public function commentaireDestroy(Request $request, BetonCommentaire $commentaire): JsonResponse
+    {
+        return $this->guardConfig($request, function () use ($commentaire) {
+            $commentaire->delete();
+
+            return ['ok' => true];
+        });
+    }
+
+    /** GET /beton/lieux — lieux de prélèvement proposés à la saisie du PV. */
+    public function lieuxIndex(Request $request): JsonResponse
+    {
+        return $this->guard($request, fn () => ['data' => $this->commentaires->lieux(), 'peut_modifier' => $this->beton->mayConfigure($request->user())]);
+    }
+
+    public function lieuStore(Request $request): JsonResponse
+    {
+        $data = $this->validateLieu($request, null);
+
+        return $this->guardConfig($request, fn () => $this->commentaires->saveLieu(null, $data), 201);
+    }
+
+    public function lieuUpdate(Request $request, BetonLieu $lieu): JsonResponse
+    {
+        $data = $this->validateLieu($request, $lieu);
+
+        return $this->guardConfig($request, fn () => $this->commentaires->saveLieu($lieu, $data));
+    }
+
+    public function lieuDestroy(Request $request, BetonLieu $lieu): JsonResponse
+    {
+        return $this->guardConfig($request, function () use ($lieu) {
+            $lieu->delete();
+
+            return ['ok' => true];
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function validateCommentaire(Request $request, ?BetonCommentaire $c): array
+    {
+        return $request->validate([
+            'code' => ['required', 'string', 'max:60', Rule::unique('beton_commentaires', 'code')->ignore($c?->id)],
+            'libelle' => 'required|string|max:2000',
+            'type_controle' => ['required', Rule::in(array_keys(BetonCommentaire::TYPES))],
+            'classe_beton' => 'nullable|string|max:40',
+            'age_valeur' => 'nullable|integer|min:0|max:9999',
+            'age_unite' => 'nullable|in:J,H,j,h',
+            'valeur_min' => 'nullable|numeric|min:0|max:999999',
+            'valeur_max' => 'nullable|numeric|min:0|max:999999',
+            'position' => 'nullable|string|max:20',
+            'actif' => 'nullable|boolean',
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function validateLieu(Request $request, ?BetonLieu $lieu): array
+    {
+        return $request->validate([
+            'libelle' => ['required', 'string', 'max:160', Rule::unique('beton_lieux', 'libelle')->ignore($lieu?->id)],
+            'actif' => 'nullable|boolean',
+        ]);
+    }
+
+    private function guardConfig(Request $request, callable $fn, int $status = 200): JsonResponse
+    {
+        if (! $this->beton->mayConfigure($request->user())) {
+            return response()->json(['message' => 'Le paramétrage du béton est réservé à l’administration du laboratoire.'], 403);
+        }
+
+        return $this->guard($request, $fn, $status);
     }
 
     /** @return array<string, mixed> */

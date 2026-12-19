@@ -103,6 +103,7 @@ const AttachementsListPage = lazy(() => import('./pages/commercial/AttachementsL
 const BetonPvListPage = lazy(() => import('./pages/beton/BetonPvListPage'))
 const BetonReceptionPage = lazy(() => import('./pages/beton/BetonReceptionPage'))
 const BetonEcrasementPage = lazy(() => import('./pages/beton/BetonEcrasementPage'))
+const BetonParametragePage = lazy(() => import('./pages/beton/BetonParametragePage'))
 const AttachementFichePage = lazy(() => import('./pages/commercial/AttachementFichePage'))
 const AttachementFacturePage = lazy(() => import('./pages/commercial/AttachementFacturePage'))
 const ComptaFondationPage = lazy(() => import('./pages/commercial/ComptaFondationPage'))
@@ -299,6 +300,7 @@ function AppRoutes() {
         <Route path="beton/pvs" element={<BetonPvListPage />} />
         <Route path="beton/reception" element={<BetonReceptionPage />} />
         <Route path="beton/ecrasement" element={<BetonEcrasementPage />} />
+        <Route path="beton/parametrage" element={<BetonParametragePage />} />
         <Route path="attachements/nouveau" element={<AttachementNouveauPage />} />
         <Route path="attachements" element={<AttachementsListPage />} />
         <Route path="attachements/facture" element={<AttachementFacturePage />} />

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { betonApi, type BetonEcrasementRow, type BetonMesure, type BetonTypeEssai } from '../../api/client'
+import { betonApi, type BetonEcrasementRow, type BetonMesure, type BetonPvCommentaire, type BetonTypeEssai } from '../../api/client'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import { calculerBeton } from '../../lib/betonCalc'
 import { formatAppDate } from '../../lib/appLocale'
@@ -49,6 +49,7 @@ export default function BetonEcrasementPage() {
   const [edits, setEdits] = useState<Record<number, Edit>>({})
   const [unchecked, setUnchecked] = useState<Set<number>>(new Set())
   const [message, setMessage] = useState('')
+  const [commentaires, setCommentaires] = useState<BetonPvCommentaire[]>([])
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['beton', 'ecrasement', type, du, au, retards, historique],
@@ -77,11 +78,12 @@ export default function BetonEcrasementPage() {
   const save = useMutation({
     mutationFn: (valider: boolean) => {
       const cible = valider ? selected : rows.filter((r) => edits[r.id])
-      if (cible.length === 0) return Promise.resolve({ enregistrees: 0, validees: 0 })
+      if (cible.length === 0) return Promise.resolve({ enregistrees: 0, validees: 0, commentaires: [] as BetonPvCommentaire[] })
       return betonApi.saisir(cible.map(payloadOf), valider)
     },
     onSuccess: (res, valider) => {
       setEdits({})
+      setCommentaires(res.commentaires ?? [])
       setMessage(valider
         ? `${res.validees} éprouvette(s) validée(s) : elles quittent la liste d’écrasement.`
         : `${res.enregistrees} éprouvette(s) enregistrée(s).`)
@@ -156,6 +158,20 @@ export default function BetonEcrasementPage() {
       </section>
 
       {message ? <p className="beton-message" role="status">{message}</p> : null}
+      {commentaires.length > 0 ? (
+        <section className="card no-print" style={{ padding: '0.75rem 1rem', marginBottom: '0.75rem' }}>
+          <h3 className="ds-form-section__title">Commentaires générés</h3>
+          <ul className="beton-commentaires">
+            {commentaires.map((c) => (
+              <li key={c.id}>
+                <strong>PV {c.numero_pv} — {c.age_label}</strong>
+                {c.resistance_moyenne != null ? <span className="muted"> — moyenne {c.resistance_moyenne} MPa</span> : null}
+                <p>{c.texte ?? 'Aucun commentaire paramétré pour ces critères : à compléter dans « Commentaires et lieux ».'}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {error ? <p className="error">{(error as Error).message}</p> : null}
       {save.error ? <p className="error">{(save.error as Error).message}</p> : null}
       {isLoading ? <p className="muted">Chargement…</p> : (

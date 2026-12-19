@@ -5169,6 +5169,7 @@ export type BetonPv = {
   ages: string
   eprouvettes_validees: number
   eprouvettes?: BetonEprouvette[]
+  commentaires?: BetonPvCommentaire[]
 }
 
 export type BetonPvPayload = {
@@ -5194,11 +5195,41 @@ export type BetonPvPayload = {
   eprouvettes: Array<{ age_valeur: number; age_unite: 'J' | 'H' }>
 }
 
+export type BetonPvCommentaire = {
+  id: number
+  numero_pv?: string
+  age_valeur: number
+  age_unite: 'J' | 'H'
+  age_label: string
+  resistance_moyenne: number | null
+  texte: string | null
+  code: string | null
+}
+
+export type BetonCommentaire = {
+  id: number
+  code: string
+  libelle: string
+  type_controle: string
+  type_controle_label: string
+  classe_beton: string | null
+  age_valeur: number
+  age_unite: 'J' | 'H'
+  valeur_min: number
+  valeur_max: number
+  position: string | null
+  actif: boolean
+}
+export type BetonCommentairePayload = Omit<BetonCommentaire, 'id' | 'type_controle_label'>
+export type BetonLieu = { id: number; libelle: string; actif: boolean }
+
 export type BetonOptions = {
   types: Array<{ value: BetonTypeEssai; label: string }>
   classes: string[]
   techniciens: Array<{ id: number; name: string }>
   centres: Array<{ id: number; code: string; name: string }>
+  lieux: string[]
+  types_controle: Array<{ value: string; label: string }>
 }
 
 function betonQuery(params: Record<string, string | number | boolean | undefined | null>): string {
@@ -5224,5 +5255,13 @@ export const betonApi = {
   ecrasement: (params: { type_essai: BetonTypeEssai; du?: string; au?: string; lab_centre_group_id?: string; retards?: boolean; historique?: boolean }) =>
     api<{ data: BetonEcrasementRow[] }>(`/beton/ecrasement${betonQuery(params)}`),
   saisir: (eprouvettes: Array<{ id: number } & Partial<Record<BetonMesure, number | null>> & { etat_surface?: string | null; type_rupture?: string | null; etat_humidite?: string | null }>, valider: boolean) =>
-    api<{ enregistrees: number; validees: number }>('/beton/ecrasement', { method: 'POST', body: JSON.stringify({ eprouvettes, valider }) }),
+    api<{ enregistrees: number; validees: number; commentaires: BetonPvCommentaire[] }>('/beton/ecrasement', { method: 'POST', body: JSON.stringify({ eprouvettes, valider }) }),
+  commentaires: () => api<{ data: BetonCommentaire[]; peut_modifier: boolean }>('/beton/commentaires'),
+  creerCommentaire: (payload: BetonCommentairePayload) => api<BetonCommentaire>('/beton/commentaires', { method: 'POST', body: JSON.stringify(payload) }),
+  modifierCommentaire: (id: number, payload: BetonCommentairePayload) => api<BetonCommentaire>(`/beton/commentaires/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  supprimerCommentaire: (id: number) => api<{ ok: boolean }>(`/beton/commentaires/${id}`, { method: 'DELETE' }),
+  lieux: () => api<{ data: BetonLieu[]; peut_modifier: boolean }>('/beton/lieux'),
+  creerLieu: (libelle: string) => api<BetonLieu>('/beton/lieux', { method: 'POST', body: JSON.stringify({ libelle }) }),
+  modifierLieu: (id: number, payload: { libelle: string; actif: boolean }) => api<BetonLieu>(`/beton/lieux/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  supprimerLieu: (id: number) => api<{ ok: boolean }>(`/beton/lieux/${id}`, { method: 'DELETE' }),
 }

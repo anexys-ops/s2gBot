@@ -472,6 +472,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('beton/pvs/{pv}', [\App\Http\Controllers\Api\BetonController::class, 'destroy'])->whereNumber('pv');
     Route::get('beton/ecrasement', [\App\Http\Controllers\Api\BetonController::class, 'ecrasement']);
     Route::post('beton/ecrasement', [\App\Http\Controllers\Api\BetonController::class, 'saisir']);
+    Route::get('beton/commentaires', [\App\Http\Controllers\Api\BetonController::class, 'commentairesIndex']);
+    Route::post('beton/commentaires', [\App\Http\Controllers\Api\BetonController::class, 'commentaireStore']);
+    Route::put('beton/commentaires/{commentaire}', [\App\Http\Controllers\Api\BetonController::class, 'commentaireUpdate'])->whereNumber('commentaire');
+    Route::delete('beton/commentaires/{commentaire}', [\App\Http\Controllers\Api\BetonController::class, 'commentaireDestroy'])->whereNumber('commentaire');
+    Route::get('beton/lieux', [\App\Http\Controllers\Api\BetonController::class, 'lieuxIndex']);
+    Route::post('beton/lieux', [\App\Http\Controllers\Api\BetonController::class, 'lieuStore']);
+    Route::put('beton/lieux/{lieu}', [\App\Http\Controllers\Api\BetonController::class, 'lieuUpdate'])->whereNumber('lieu');
+    Route::delete('beton/lieux/{lieu}', [\App\Http\Controllers\Api\BetonController::class, 'lieuDestroy'])->whereNumber('lieu');
     Route::get('attachements/preparer', [\App\Http\Controllers\Api\AttachementController::class, 'preparer']);
     Route::post('attachements', [\App\Http\Controllers\Api\AttachementController::class, 'store']);
     // Module Facturation (lot 2) : suivi des attachements (statuts, agent, modification, historique).

@@ -157,7 +157,8 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
         </label>
         <label className="form-group">
           Lieu de coulage
-          <input value={f.lieu} maxLength={255} onChange={(e) => set('lieu', e.target.value)} placeholder="Poteaux RDC" />
+          <input list="beton-lieux" value={f.lieu} maxLength={255} onChange={(e) => set('lieu', e.target.value)} placeholder="Poteaux RDC" />
+          <datalist id="beton-lieux">{options.lieux.map((l) => <option key={l} value={l} />)}</datalist>
         </label>
         <label className="form-group">
           Immeuble
@@ -213,6 +214,21 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
           </tbody>
         </table>
       </div>
+
+      {pv?.commentaires?.length ? (
+        <>
+          <h3 className="ds-form-section__title" style={{ marginTop: '1rem' }}>Commentaires générés</h3>
+          <ul className="beton-commentaires">
+            {pv.commentaires.map((c) => (
+              <li key={c.id}>
+                <strong>{c.age_label}</strong>
+                {c.resistance_moyenne != null ? <span className="muted"> — moyenne {c.resistance_moyenne} MPa</span> : null}
+                <p>{c.texte ?? 'Aucun commentaire paramétré pour ces critères.'}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
 
       <label className="form-group" style={{ marginTop: '0.75rem' }}>
         Notes

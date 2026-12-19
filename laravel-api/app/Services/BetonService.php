@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\BetonCommentaire;
 use App\Models\BetonEprouvette;
 use App\Models\BetonPv;
 use App\Models\LabCentreGroup;
@@ -26,11 +27,18 @@ class BetonService
     public function __construct(
         private readonly BetonCalculService $calcul,
         private readonly LabReferenceService $references,
+        private readonly BetonCommentaireService $commentaires,
     ) {}
 
     public function mayAccess(?User $user): bool
     {
         return $user !== null && ($user->isInternal() || $user->isResponsable());
+    }
+
+    /** Paramétrage (commentaires, lieux) : administration du laboratoire et responsables. */
+    public function mayConfigure(?User $user): bool
+    {
+        return $user !== null && ($user->isLabAdmin() || $user->isResponsable());
     }
 
     /** @return array<string, mixed> */
@@ -39,6 +47,8 @@ class BetonService
         return [
             'types' => collect(self::TYPE_LABELS)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'classes' => self::CLASSES_BETON,
+            'lieux' => $this->commentaires->lieux(true)->pluck('libelle')->values(),
+            'types_controle' => collect(BetonCommentaire::TYPES)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'techniciens' => User::query()->whereIn('role', User::ROLES_INTERNAL)->orderBy('name')->get(['id', 'name'])
                 ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values(),
             'centres' => LabCentreGroup::query()->where('active', true)->orderBy('sort_order')->get(['id', 'code', 'name']),
@@ -79,10 +89,11 @@ class BetonService
     /** @return array<string, mixed> */
     public function detail(BetonPv $pv): array
     {
-        $pv->loadMissing(['client:id,name', 'site:id,name', 'technicien:id,name', 'centre:id,code', 'eprouvettes']);
+        $pv->loadMissing(['client:id,name', 'site:id,name', 'technicien:id,name', 'centre:id,code', 'eprouvettes', 'commentaires.commentaire:id,code']);
 
         return $this->summary($pv) + [
             'eprouvettes' => $pv->eprouvettes->map(fn (BetonEprouvette $e) => $this->eprouvetteRow($e, $pv))->values(),
+            'commentaires' => $pv->commentaires->map(fn ($c) => $this->commentaires->pvCommentaireRow($c))->values(),
         ];
     }
 
@@ -138,6 +149,9 @@ class BetonService
                 throw new InvalidArgumentException('Impossible de retirer une éprouvette déjà écrasée et validée.');
             }
             $surplus->each->delete();
+            if (! $creating) {
+                $this->commentaires->synchroniser($pv);
+            }
 
             return $pv->fresh(['eprouvettes']);
         });
@@ -196,7 +210,7 @@ class BetonService
      * Enregistre (et, si demandé, valide) les résultats de plusieurs éprouvettes en une seule opération.
      *
      * @param  array<int, array<string, mixed>>  $items
-     * @return array{enregistrees: int, validees: int}
+     * @return array{enregistrees: int, validees: int, commentaires: array<int, array<string, mixed>>}
      */
     public function saisirResultats(array $items, bool $valider, User $user): array
     {
@@ -204,6 +218,7 @@ class BetonService
             $rows = BetonEprouvette::query()->with('pv')
                 ->whereIn('id', collect($items)->pluck('id')->all())->lockForUpdate()->get()->keyBy('id');
             $validees = 0;
+            $series = [];
             foreach ($items as $item) {
                 /** @var BetonEprouvette|null $e */
                 $e = $rows->get((int) ($item['id'] ?? 0));
@@ -237,11 +252,21 @@ class BetonService
                     $e->valide_at = now();
                     $e->date_ecrasement ??= now()->toDateString();
                     $validees++;
+                    $series[$e->beton_pv_id.'|'.$e->age_valeur.'|'.$e->age_unite] = [$e->pv, $e->age_valeur, $e->age_unite];
                 }
                 $e->save();
             }
 
-            return ['enregistrees' => count($items), 'validees' => $validees];
+            // Lot B : dès qu'une série (PV + âge) est entièrement validée, son commentaire est généré.
+            $generes = [];
+            foreach ($series as [$pv, $age, $unite]) {
+                $c = $this->commentaires->generer($pv, $age, $unite);
+                if ($c) {
+                    $generes[] = ['numero_pv' => $pv->numero_pv] + $this->commentaires->pvCommentaireRow($c);
+                }
+            }
+
+            return ['enregistrees' => count($items), 'validees' => $validees, 'commentaires' => $generes];
         });
     }
 

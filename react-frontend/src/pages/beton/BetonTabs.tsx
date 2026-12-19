@@ -4,6 +4,9 @@ const TABS = [
   { to: '/beton/pvs', label: 'PV de prélèvement' },
   { to: '/beton/reception', label: 'Réception' },
   { to: '/beton/ecrasement', label: 'Liste d’écrasement' },
+  { to: '/beton/rapports', label: 'Rapports' },
+  { to: '/beton/recap', label: 'Récapitulatif' },
+  { to: '/beton/lieux', label: 'Lieux de prélèvement' },
   { to: '/beton/parametrage', label: 'Commentaires et lieux' },
 ]
 

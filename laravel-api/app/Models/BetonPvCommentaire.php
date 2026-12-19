@@ -10,11 +10,11 @@ class BetonPvCommentaire extends Model
 {
     protected $table = 'beton_pv_commentaires';
 
-    protected $fillable = ['beton_pv_id', 'age_valeur', 'age_unite', 'beton_commentaire_id', 'resistance_moyenne', 'texte'];
+    protected $fillable = ['beton_pv_id', 'age_valeur', 'age_unite', 'beton_commentaire_id', 'resistance_moyenne', 'texte', 'texte_manuel', 'date_emission', 'emis_at', 'emis_par'];
 
     protected function casts(): array
     {
-        return ['age_valeur' => 'integer', 'resistance_moyenne' => 'float'];
+        return ['age_valeur' => 'integer', 'resistance_moyenne' => 'float', 'texte_manuel' => 'boolean', 'date_emission' => 'date:Y-m-d', 'emis_at' => 'datetime'];
     }
 
     public function pv(): BelongsTo

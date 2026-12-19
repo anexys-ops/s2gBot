@@ -5168,6 +5168,7 @@ export type BetonPv = {
   nombre_eprouvettes: number
   ages: string
   eprouvettes_validees: number
+  rapport_infos?: Record<string, string>
   eprouvettes?: BetonEprouvette[]
   commentaires?: BetonPvCommentaire[]
 }
@@ -5192,8 +5193,145 @@ export type BetonPvPayload = {
   temperature_ambiante?: number | null
   affaissement?: number | null
   notes?: string | null
+  rapport_infos?: Record<string, string>
   eprouvettes: Array<{ age_valeur: number; age_unite: 'J' | 'H' }>
 }
+
+export type BetonStatistiques = {
+  n: number
+  min: number | null
+  max: number | null
+  moyenne: number | null
+  ecart_type: number | null
+  cv: number | null
+  etendue: number | null
+  ratio_classe: number | null
+}
+
+export type BetonRapportLigne = {
+  id: number
+  reference: string
+  numero_pv: string
+  age_valeur: number
+  age_unite: 'J' | 'H'
+  age_label: string
+  type_essai: BetonTypeEssai
+  type_essai_label: string
+  client: string | null
+  chantier: string | null
+  entreprise: string | null
+  classe_beton: string | null
+  lieu: string
+  date_prelevement: string | null
+  resistance_moyenne: number | null
+  texte: string | null
+  texte_manuel: boolean
+  date_emission: string | null
+  emis: boolean
+}
+
+export type BetonEvolutionPoint = {
+  age_valeur: number
+  age_unite: 'J' | 'H'
+  age_label: string
+  jours: number
+  valeurs: number[]
+  moyenne: number | null
+}
+
+export type BetonRapport = BetonRapportLigne & {
+  pv: {
+    id: number
+    code_client: string | null
+    type_prelevement: string | null
+    dimension_nominale: string | null
+    date_reception: string | null
+    heure_coulage: string | null
+    temperature_beton: number | null
+    temperature_ambiante: number | null
+    affaissement: number | null
+    technicien: string | null
+    nombre_eprouvettes: number
+    infos: Record<string, string>
+  }
+  norme: { essai: string; libelle: string; arrondi: string }
+  seuil: number | null
+  eprouvettes: Array<{
+    numero: string
+    date_essai: string | null
+    masse: number | null
+    d1: number | null
+    d2: number | null
+    h1: number | null
+    diametre: number | null
+    hauteur: number | null
+    masse_volumique: number | null
+    charge: number | null
+    type_rupture: string | null
+    etat_humidite: string | null
+    resistance: number | null
+  }>
+  statistiques: BetonStatistiques
+  masse_volumique_moyenne: number | null
+  evolution: BetonEvolutionPoint[]
+}
+
+export type BetonRecapAge = {
+  age_valeur: number
+  age_unite: 'J' | 'H'
+  age_label: string
+  date_essai: string | null
+  valeurs: Array<number | null>
+  moyenne: number | null
+}
+export type BetonRecapLigne = {
+  id: number
+  numero_pv: string
+  date_prelevement: string | null
+  type_essai: BetonTypeEssai
+  type_essai_label: string
+  type_prelevement: string | null
+  client: string | null
+  chantier: string | null
+  entreprise: string | null
+  classe_beton: string | null
+  seuil: number | null
+  lieu: string
+  ages: BetonRecapAge[]
+  moyenne_28: number | null
+  conforme_28: boolean | null
+}
+export type BetonRecap = {
+  data: BetonRecapLigne[]
+  max_ages: number
+  max_eprouvettes: number
+  indicateurs: {
+    pvs: number
+    eprouvettes: number
+    eprouvettes_validees: number
+    pvs_28: number
+    conformes_28: number
+    non_conformes_28: number
+    taux_conformite: number | null
+    statistiques_28: BetonStatistiques
+  }
+  par_classe: Array<BetonStatistiques & { classe: string; pvs: number; pvs_28: number; conformes: number; non_conformes: number }>
+}
+export type BetonLieuPrelevement = {
+  id: number
+  numero_pv: string
+  date_prelevement: string | null
+  client: string | null
+  chantier: string | null
+  lieu: string | null
+  immeuble: string | null
+  classe_beton: string | null
+  type_essai_label: string
+  nombre_eprouvettes: number
+  eprouvettes_validees: number
+  resultats: string
+}
+export type BetonFiltresPv = { client_id?: string; site_id?: string; type_essai?: string; type_prelevement?: string; entreprise?: string; du?: string; au?: string; numero?: string }
 
 export type BetonPvCommentaire = {
   id: number
@@ -5229,6 +5367,7 @@ export type BetonOptions = {
   techniciens: Array<{ id: number; name: string }>
   centres: Array<{ id: number; code: string; name: string }>
   lieux: string[]
+  rapport_infos_defaut: Record<string, string>
   types_controle: Array<{ value: string; label: string }>
 }
 
@@ -5256,6 +5395,14 @@ export const betonApi = {
     api<{ data: BetonEcrasementRow[] }>(`/beton/ecrasement${betonQuery(params)}`),
   saisir: (eprouvettes: Array<{ id: number } & Partial<Record<BetonMesure, number | null>> & { etat_surface?: string | null; type_rupture?: string | null; etat_humidite?: string | null }>, valider: boolean) =>
     api<{ enregistrees: number; validees: number; commentaires: BetonPvCommentaire[] }>('/beton/ecrasement', { method: 'POST', body: JSON.stringify({ eprouvettes, valider }) }),
+  rapports: (params: BetonFiltresPv & { statut?: string } = {}) => api<{ data: BetonRapportLigne[] }>(`/beton/rapports${betonQuery(params)}`),
+  rapport: (id: number) => api<BetonRapport>(`/beton/rapports/${id}`),
+  modifierRapport: (id: number, payload: { texte?: string | null; date_emission?: string | null }) =>
+    api<BetonRapport>(`/beton/rapports/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  regenererRapport: (id: number) => api<BetonRapport>(`/beton/rapports/${id}/regenerer`, { method: 'POST' }),
+  emettreRapport: (id: number, emis: boolean) => api<BetonRapport>(`/beton/rapports/${id}/emettre`, { method: 'POST', body: JSON.stringify({ emis }) }),
+  recap: (params: BetonFiltresPv = {}) => api<BetonRecap>(`/beton/recap${betonQuery(params)}`),
+  lieuxPrelevement: (params: BetonFiltresPv = {}) => api<{ data: BetonLieuPrelevement[] }>(`/beton/lieux-prelevement${betonQuery(params)}`),
   commentaires: () => api<{ data: BetonCommentaire[]; peut_modifier: boolean }>('/beton/commentaires'),
   creerCommentaire: (payload: BetonCommentairePayload) => api<BetonCommentaire>('/beton/commentaires', { method: 'POST', body: JSON.stringify(payload) }),
   modifierCommentaire: (id: number, payload: BetonCommentairePayload) => api<BetonCommentaire>(`/beton/commentaires/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),

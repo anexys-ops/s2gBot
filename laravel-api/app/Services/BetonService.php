@@ -47,6 +47,7 @@ class BetonService
         return [
             'types' => collect(self::TYPE_LABELS)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'classes' => self::CLASSES_BETON,
+            'rapport_infos_defaut' => BetonRapportService::INFOS,
             'lieux' => $this->commentaires->lieux(true)->pluck('libelle')->values(),
             'types_controle' => collect(BetonCommentaire::TYPES)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'techniciens' => User::query()->whereIn('role', User::ROLES_INTERNAL)->orderBy('name')->get(['id', 'name'])
@@ -112,7 +113,11 @@ class BetonService
         return DB::transaction(function () use ($pv, $data, $ages, $user) {
             $creating = $pv === null;
             $pv ??= new BetonPv(['created_by' => $user->id]);
-            $pv->fill(collect($data)->except(['eprouvettes'])->all());
+            $pv->fill(collect($data)->except(['eprouvettes', 'rapport_infos'])->all());
+            if (array_key_exists('rapport_infos', $data)) {
+                $pv->rapport_infos = collect($data['rapport_infos'] ?? [])->only(array_keys(BetonRapportService::INFOS))
+                    ->map(fn ($v) => trim((string) $v))->all() ?: null;
+            }
             if ($creating && ! $pv->reference_labo) {
                 $pv->reference_labo = $this->references->next('BET', (int) Carbon::parse($pv->date_prelevement)->format('Y'));
             }
@@ -308,6 +313,7 @@ class BetonService
             'temperature_ambiante' => $pv->temperature_ambiante,
             'affaissement' => $pv->affaissement,
             'notes' => $pv->notes,
+            'rapport_infos' => collect($pv->rapport_infos ?? [])->only(array_keys(BetonRapportService::INFOS))->all() + BetonRapportService::INFOS,
             'nombre_eprouvettes' => $eps->count(),
             'ages' => $ages->implode(' / '),
             'eprouvettes_validees' => $eps->where('statut', BetonEprouvette::STATUT_VALIDE)->count(),

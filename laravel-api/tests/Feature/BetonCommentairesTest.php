@@ -42,7 +42,10 @@ class BetonCommentairesTest extends TestCase
         $this->assertNull($s->trouver('CP', 'B25', 7, 'H', 20.0));
 
         $texte = $s->texte($s->trouver('CP', 'B25', 28, 'J', 29.84)->libelle, 29.84);
-        $this->assertStringContainsString('est de 29.84 (± 0.07) MPA, valeur conforme', $texte);
+        $this->assertStringContainsString('est de (29.84± 0.07) MPA, valeur conforme', $texte);
+        $this->assertSame('com01_B25_28', $s->trouver('CP', 'B25 X M2', 28, 'J', 29.8)->code);
+        $this->assertSame(35.0, $s->seuilClasse('b35 x M2'));
+        $this->assertSame(4.45, $s->moyenne('fendage', [4.5, 4.6, 4.25]));
         $this->assertSame('R = 30.5 MPa', $s->texte('R = {resistance} MPa', 30.5));
     }
 
@@ -64,13 +67,13 @@ class BetonCommentairesTest extends TestCase
             ['id' => $ids[1], 'charge' => 560] + self::MESURES,
         ]])->assertOk()->assertJsonCount(0, 'commentaires');
 
-        // Troisième : la série est complète, moyenne (29,84 + 27,85 + 22,88) / 3 = 26,86 → conforme B25.
+        // Troisième : la série est complète, moyenne (29,84 + 27,85 + 22,88) / 3 = 26,9 (arrondie à 0,1) → conforme B25.
         $r = $this->postJson('/api/beton/ecrasement', ['valider' => true, 'eprouvettes' => [['id' => $ids[2], 'charge' => 460] + self::MESURES]])
             ->assertOk()->assertJsonCount(1, 'commentaires')->json('commentaires.0');
         $this->assertSame('B-100', $r['numero_pv']);
         $this->assertSame('com01_B25_28', $r['code']);
-        $this->assertSame(26.86, $r['resistance_moyenne']);
-        $this->assertStringContainsString('est de 26.86 (± 0.07) MPA, valeur conforme', $r['texte']);
+        $this->assertSame(26.9, $r['resistance_moyenne']);
+        $this->assertStringContainsString('est de (26.9± 0.07) MPA, valeur conforme', $r['texte']);
 
         $this->getJson('/api/beton/pvs/'.$pv['id'])->assertOk()
             ->assertJsonCount(1, 'commentaires')->assertJsonPath('commentaires.0.age_label', '28 j');

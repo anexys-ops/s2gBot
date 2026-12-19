@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import type { BetonRapport, BetonRecap } from '../../api/client'
+import BetonRapportDocument from './BetonRapportDocument'
+import { RecapDocument } from './BetonRecapPage'
+import { FILTRES_VIDES } from './BetonFiltres'
+
+const rapport: BetonRapport = {
+  id: 1, reference: 'PV N° 0703480 (28 J)', numero_pv: '0703480', age_valeur: 28, age_unite: 'J', age_label: '28 J',
+  type_essai: 'compression', type_essai_label: 'Compression', client: 'SOCIETE TETOUANE CITY',
+  chantier: 'Construction d’un groupement d’habitations « Dyar Sidi Othmane » en RDC+4 étages à Casablanca', entreprise: 'SOLAFAK',
+  classe_beton: 'B25', lieu: 'PH 2éme étage — immeuble 1 GH4 tranche 7', date_prelevement: '2026-12-04', resistance_moyenne: 26.9,
+  texte: 'La résistance à la compression à 28jour obtenue sur les échantillons prélevées est de (26.9± 0.07) MPA, valeur conforme aux exigences spécifiées dans la norme marocaine NM 10.1.0.08 pour un béton de classe nominale B25',
+  texte_manuel: false, date_emission: '2027-01-02', emis: true,
+  pv: {
+    id: 1, code_client: 'TI1862', type_prelevement: null, dimension_nominale: '160*320', date_reception: '2026-12-07', heure_coulage: '15:30',
+    temperature_beton: null, temperature_ambiante: 20, affaissement: 110, technicien: 'A. BRI', nombre_eprouvettes: 6,
+    infos: { fournisseur: 'SPAB', numero_bl: '67005', type_echantillon: 'Ponctuelle', methode_serrage: 'Tige de piquage', confectionne_par: 'S2G', conservation_avant_demoulage: 'Sable humide', conservation_apres_demoulage: 'Sable humide', duree_avant_demoulage: '3 j', duree_apres_demoulage: '', plage_temperature: '14/18 °C', mode_conservation_labo: 'Humidité >= 95% et T°=20°± 2°C', preparation_faces: 'A la rectifieuse', temperature_essai: '21 °C' },
+  },
+  norme: { essai: 'NM EN 12390-3 (2021)', libelle: 'Résistance à la compression', arrondi: '0.1' },
+  seuil: 25,
+  eprouvettes: [
+    { numero: '0703480/4', date_essai: '2027-01-01', masse: 15.18, d1: 159.8, d2: 159.8, h1: 319.8, diametre: 159.8, hauteur: 319.8, masse_volumique: 2370, charge: 600, type_rupture: 'Correcte', etat_humidite: null, resistance: 29.84 },
+    { numero: '0703480/5', date_essai: '2027-01-01', masse: 15.17, d1: 159.9, d2: 159.9, h1: 319.9, diametre: 159.9, hauteur: 319.9, masse_volumique: 2360, charge: 560, type_rupture: 'Correcte', etat_humidite: null, resistance: 27.85 },
+    { numero: '0703480/6', date_essai: '2027-01-01', masse: 15.13, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2350, charge: 460, type_rupture: 'Correcte', etat_humidite: null, resistance: 22.88 },
+  ],
+  statistiques: { n: 3, min: 22.88, max: 29.84, moyenne: 26.86, ecart_type: 3.58, cv: 13.3, etendue: 6.96, ratio_classe: 107.4 },
+  masse_volumique_moyenne: 2360,
+  evolution: [
+    { age_valeur: 7, age_unite: 'J', age_label: '7 j', jours: 7, valeurs: [18.3, 19.7, 18.7], moyenne: 18.9 },
+    { age_valeur: 28, age_unite: 'J', age_label: '28 j', jours: 28, valeurs: [29.84, 27.85, 22.88], moyenne: 26.9 },
+  ],
+}
+
+const lignes = Array.from({ length: 14 }, (_, i) => {
+  const m7 = 19 + ((i * 7) % 9) * 0.8
+  const m28 = i === 12 ? null : 24 + ((i * 5) % 11) * 1.1
+  return {
+    id: i + 1, numero_pv: String(700495 + i).padStart(7, '0'), date_prelevement: `2026-11-${String(11 + i).padStart(2, '0')}`,
+    type_essai: 'compression' as const, type_essai_label: 'Compression', type_prelevement: null, client: 'ACCIONA', chantier: 'Station de dessalement', entreprise: 'ACCIONA',
+    classe_beton: 'B25', seuil: 25, lieu: i % 2 ? 'Dalle Axe(1/4) File(A/B) IPS (PH) niveau +11,49' : 'Poutre B5 Axe(3) File(A/B) IPS(03) (PH2)',
+    ages: [
+      { age_valeur: 7, age_unite: 'J' as const, age_label: '7', date_essai: null, valeurs: [m7 - 0.4, m7 + 0.5, m7 - 0.1], moyenne: Math.round(m7 * 10) / 10 },
+      { age_valeur: 28, age_unite: 'J' as const, age_label: '28', date_essai: null, valeurs: m28 == null ? [null, null, null] : [m28 - 0.6, m28 + 0.8, m28 - 0.2], moyenne: m28 == null ? null : Math.round(m28 * 10) / 10 },
+    ],
+    moyenne_28: m28 == null ? null : Math.round(m28 * 10) / 10, conforme_28: m28 == null ? null : m28 >= 25,
+  }
+})
+const recap: BetonRecap = {
+  data: lignes, max_ages: 2, max_eprouvettes: 3,
+  indicateurs: { pvs: 14, eprouvettes: 84, eprouvettes_validees: 81, pvs_28: 13, conformes_28: 11, non_conformes_28: 2, taux_conformite: 84.6,
+    statistiques_28: { n: 13, min: 24, max: 35, moyenne: 29.4, ecart_type: 3.4, cv: 11.6, etendue: 11, ratio_classe: null } },
+  par_classe: [{ classe: 'B25', pvs: 14, pvs_28: 13, conformes: 11, non_conformes: 2, n: 13, min: 24, max: 35, moyenne: 29.4, ecart_type: 3.4, cv: 11.6, etendue: 11, ratio_classe: 117.6 }],
+}
+
+describe('documents béton', () => {
+  it('rapport : garde, résultats au modèle du labo, analyse avec courbes', () => {
+    const html = renderToStaticMarkup(<BetonRapportDocument r={rapport} qr={null} />)
+    expect(html).toContain('RAPPORT D’ESSAIS')
+    expect(html).toContain('PV N° 0703480 (28 J)')
+    expect(html).toContain('IV. Résultats')
+    expect(html).toContain('26,9')
+    expect(html).toContain('✓ Classe atteinte à 28 jours')
+    expect(html.match(/<svg/g)?.length).toBe(2)
+    expect(html.match(/class="bdoc-page"/g)?.length).toBe(3)
+    sauver('rapport.html', html)
+  })
+
+  it('rapport de fendage : colonnes et arrondi propres au type', () => {
+    const html = renderToStaticMarkup(<BetonRapportDocument qr={null} r={{ ...rapport, type_essai: 'fendage', type_essai_label: 'Traction par fendage', resistance_moyenne: 4.45, seuil: null,
+      norme: { essai: 'NM EN 12390-6 (2021)', libelle: 'Résistance à la traction par fendage', arrondi: '0.05' } }} />)
+    expect(html).toContain('fct Moy')
+    expect(html).toContain('4,45')
+    expect(html).toContain('0,05 MPa')
+    expect(html).not.toContain('Masse volumique<br/>(kg/m³)')
+  })
+
+  it('récapitulatif : tableau EP1…EP3 par série, indicateurs, courbes', () => {
+    const html = renderToStaticMarkup(<RecapDocument recap={recap} filtres={{ ...FILTRES_VIDES, clientNom: 'ACCIONA' }} />)
+    expect(html).toContain('EP3')
+    expect(html).toContain('Synthèse par classe de béton')
+    expect(html.match(/<svg/g)?.length).toBe(2)
+    expect(html).toContain('✕')
+    sauver('recap.html', html)
+  })
+})
+
+/** Aperçu facultatif (BETON_APERCU=dossier) pour contrôler la mise en page hors de l'application. */
+function sauver(nom: string, html: string) {
+  const dossier = process.env.BETON_APERCU
+  if (!dossier) return
+  mkdirSync(dossier, { recursive: true })
+  writeFileSync(`${dossier}/${nom}`, `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="doc.css"><body style="margin:0;background:#eee">${html}`)
+}

@@ -104,6 +104,10 @@ const BetonPvListPage = lazy(() => import('./pages/beton/BetonPvListPage'))
 const BetonReceptionPage = lazy(() => import('./pages/beton/BetonReceptionPage'))
 const BetonEcrasementPage = lazy(() => import('./pages/beton/BetonEcrasementPage'))
 const BetonParametragePage = lazy(() => import('./pages/beton/BetonParametragePage'))
+const BetonRapportsPage = lazy(() => import('./pages/beton/BetonRapportsPage'))
+const BetonRapportPage = lazy(() => import('./pages/beton/BetonRapportPage'))
+const BetonRecapPage = lazy(() => import('./pages/beton/BetonRecapPage'))
+const BetonLieuxPage = lazy(() => import('./pages/beton/BetonLieuxPage'))
 const AttachementFichePage = lazy(() => import('./pages/commercial/AttachementFichePage'))
 const AttachementFacturePage = lazy(() => import('./pages/commercial/AttachementFacturePage'))
 const ComptaFondationPage = lazy(() => import('./pages/commercial/ComptaFondationPage'))
@@ -301,6 +305,10 @@ function AppRoutes() {
         <Route path="beton/reception" element={<BetonReceptionPage />} />
         <Route path="beton/ecrasement" element={<BetonEcrasementPage />} />
         <Route path="beton/parametrage" element={<BetonParametragePage />} />
+        <Route path="beton/rapports" element={<BetonRapportsPage />} />
+        <Route path="beton/rapports/:id" element={<BetonRapportPage />} />
+        <Route path="beton/recap" element={<BetonRecapPage />} />
+        <Route path="beton/lieux" element={<BetonLieuxPage />} />
         <Route path="attachements/nouveau" element={<AttachementNouveauPage />} />
         <Route path="attachements" element={<AttachementsListPage />} />
         <Route path="attachements/facture" element={<AttachementFacturePage />} />

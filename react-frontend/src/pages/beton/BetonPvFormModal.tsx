@@ -9,6 +9,21 @@ import { formatAppDate } from '../../lib/appLocale'
 type AgeRow = { age_valeur: number; age_unite: 'J' | 'H' }
 
 const DEFAULT_AGES: AgeRow[] = [7, 7, 7, 28, 28, 28].map((a) => ({ age_valeur: a, age_unite: 'J' }))
+const INFOS_RAPPORT: Array<[string, string]> = [
+  ['fournisseur', 'Béton livré par'],
+  ['numero_bl', 'N° BL'],
+  ['type_echantillon', 'Type d’échantillon'],
+  ['methode_serrage', 'Méthode de serrage'],
+  ['confectionne_par', 'Confectionnées par'],
+  ['conservation_avant_demoulage', 'Conservation avant démoulage'],
+  ['conservation_apres_demoulage', 'Conservation après démoulage'],
+  ['duree_avant_demoulage', 'Durée avant démoulage'],
+  ['duree_apres_demoulage', 'Durée après démoulage'],
+  ['plage_temperature', 'Plage de T° après démoulage'],
+  ['mode_conservation_labo', 'Mode de conservation au labo'],
+  ['preparation_faces', 'Préparation des faces / rectification'],
+  ['temperature_essai', 'T° de l’essai'],
+]
 const today = () => new Date().toISOString().slice(0, 10)
 const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')))
 
@@ -42,6 +57,7 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
   const [ages, setAges] = useState<AgeRow[]>(
     pv?.eprouvettes?.length ? pv.eprouvettes.map((e) => ({ age_valeur: e.age_valeur, age_unite: e.age_unite })) : DEFAULT_AGES,
   )
+  const [infos, setInfos] = useState<Record<string, string>>({ ...options.rapport_infos_defaut, ...(pv?.rapport_infos ?? {}) })
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((cur) => ({ ...cur, [k]: v }))
 
   const { data: clients } = useQuery({ queryKey: ['clients', 'beton'], queryFn: () => clientsApi.list() })
@@ -85,6 +101,7 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
         temperature_ambiante: num(f.temperature_ambiante),
         affaissement: num(f.affaissement),
         notes: f.notes || null,
+        rapport_infos: infos,
         eprouvettes: ages,
       }
       return pv ? betonApi.modifierPv(pv.id, payload) : betonApi.creerPv(payload)
@@ -176,6 +193,16 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
           Affaissement (cm)
           <input inputMode="decimal" value={f.affaissement} onChange={(e) => set('affaissement', e.target.value)} />
         </label>
+      </div>
+
+      <h3 className="ds-form-section__title" style={{ marginTop: '1rem' }}>Confection et conservation (imprimées sur le rapport)</h3>
+      <div className="form-grid-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
+        {INFOS_RAPPORT.map(([k, label]) => (
+          <label className="form-group" key={k}>
+            {label}
+            <input value={infos[k] ?? ''} maxLength={160} onChange={(e) => setInfos((cur) => ({ ...cur, [k]: e.target.value }))} />
+          </label>
+        ))}
       </div>
 
       <h3 className="ds-form-section__title" style={{ marginTop: '1rem' }}>Éprouvettes</h3>

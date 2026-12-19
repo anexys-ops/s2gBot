@@ -29,11 +29,13 @@ class BetonPv extends Model
         'bon_commande_id', 'lab_centre_group_id', 'technicien_id', 'entreprise', 'classe_beton', 'dimension_nominale',
         'date_prelevement', 'heure_coulage', 'date_reception', 'lieu', 'immeuble', 'temperature_beton',
         'temperature_ambiante', 'affaissement', 'notes', 'created_by',
+        'rapport_infos',
     ];
 
     protected function casts(): array
     {
         return [
+            'rapport_infos' => 'array',
             'date_prelevement' => 'date:Y-m-d',
             'date_reception' => 'date:Y-m-d',
             'temperature_beton' => 'float',

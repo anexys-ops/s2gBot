@@ -473,6 +473,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('beton/ecrasement', [\App\Http\Controllers\Api\BetonController::class, 'ecrasement']);
     Route::post('beton/ecrasement', [\App\Http\Controllers\Api\BetonController::class, 'saisir']);
     Route::get('beton/commentaires', [\App\Http\Controllers\Api\BetonController::class, 'commentairesIndex']);
+    Route::get('beton/rapports', [\App\Http\Controllers\Api\BetonController::class, 'rapportsIndex']);
+    Route::get('beton/rapports/{rapport}', [\App\Http\Controllers\Api\BetonController::class, 'rapportShow'])->whereNumber('rapport');
+    Route::put('beton/rapports/{rapport}', [\App\Http\Controllers\Api\BetonController::class, 'rapportUpdate'])->whereNumber('rapport');
+    Route::post('beton/rapports/{rapport}/regenerer', [\App\Http\Controllers\Api\BetonController::class, 'rapportRegenerer'])->whereNumber('rapport');
+    Route::post('beton/rapports/{rapport}/emettre', [\App\Http\Controllers\Api\BetonController::class, 'rapportEmettre'])->whereNumber('rapport');
+    Route::get('beton/recap', [\App\Http\Controllers\Api\BetonController::class, 'recap']);
+    Route::get('beton/lieux-prelevement', [\App\Http\Controllers\Api\BetonController::class, 'lieuxPrelevement']);
     Route::post('beton/commentaires', [\App\Http\Controllers\Api\BetonController::class, 'commentaireStore']);
     Route::put('beton/commentaires/{commentaire}', [\App\Http\Controllers\Api\BetonController::class, 'commentaireUpdate'])->whereNumber('commentaire');
     Route::delete('beton/commentaires/{commentaire}', [\App\Http\Controllers\Api\BetonController::class, 'commentaireDestroy'])->whereNumber('commentaire');

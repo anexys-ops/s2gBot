@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\BetonCommentaire;
 use App\Models\BetonLieu;
 use App\Models\BetonPv;
+use App\Models\BetonPvCommentaire;
 use App\Services\BetonCommentaireService;
+use App\Services\BetonRapportService;
 use App\Services\BetonService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,6 +21,7 @@ class BetonController extends Controller
     public function __construct(
         private readonly BetonService $beton,
         private readonly BetonCommentaireService $commentaires,
+        private readonly BetonRapportService $rapports,
     ) {}
 
     public function options(Request $request): JsonResponse
@@ -107,6 +110,71 @@ class BetonController extends Controller
         $data = $request->validate($rules);
 
         return $this->guard($request, fn () => $this->beton->saisirResultats($data['eprouvettes'], (bool) ($data['valider'] ?? false), $request->user()));
+    }
+
+    /** GET /beton/rapports — rapports par PV et par âge (séries entièrement validées). */
+    public function rapportsIndex(Request $request): JsonResponse
+    {
+        $data = $request->validate($this->filtresPv() + ['statut' => 'nullable|in:emis,a_emettre']);
+
+        return $this->guard($request, fn () => ['data' => $this->rapports->liste($data)]);
+    }
+
+    public function rapportShow(Request $request, BetonPvCommentaire $rapport): JsonResponse
+    {
+        return $this->guard($request, fn () => $this->rapports->detail($rapport));
+    }
+
+    /** PUT /beton/rapports/{rapport} — corriger le commentaire ou la date d'émission. */
+    public function rapportUpdate(Request $request, BetonPvCommentaire $rapport): JsonResponse
+    {
+        $data = $request->validate(['texte' => 'sometimes|nullable|string|max:3000', 'date_emission' => 'sometimes|nullable|date']);
+
+        return $this->guard($request, fn () => $this->rapports->detail($this->rapports->modifier($rapport, $data)));
+    }
+
+    public function rapportRegenerer(Request $request, BetonPvCommentaire $rapport): JsonResponse
+    {
+        return $this->guard($request, fn () => $this->rapports->detail($this->rapports->regenerer($rapport)));
+    }
+
+    /** POST /beton/rapports/{rapport}/emettre — marquer le rapport émis (ou le rouvrir avec emis=false). */
+    public function rapportEmettre(Request $request, BetonPvCommentaire $rapport): JsonResponse
+    {
+        $data = $request->validate(['emis' => 'nullable|boolean']);
+
+        return $this->guard($request, fn () => $this->rapports->detail($this->rapports->emettre($rapport, $request->user(), (bool) ($data['emis'] ?? true))));
+    }
+
+    /** GET /beton/recap — tableau récapitulatif des résultats d'écrasement. */
+    public function recap(Request $request): JsonResponse
+    {
+        $data = $request->validate($this->filtresPv());
+
+        return $this->guard($request, fn () => $this->rapports->recap($data));
+    }
+
+    /** GET /beton/lieux-prelevement — PV d'un client / projet avec date, lieu et immeuble. */
+    public function lieuxPrelevement(Request $request): JsonResponse
+    {
+        $data = $request->validate($this->filtresPv());
+
+        return $this->guard($request, fn () => ['data' => $this->rapports->lieux($data)]);
+    }
+
+    /** @return array<string, mixed> */
+    private function filtresPv(): array
+    {
+        return [
+            'client_id' => 'nullable|integer',
+            'site_id' => 'nullable|integer',
+            'type_essai' => ['nullable', Rule::in(BetonPv::TYPES)],
+            'type_prelevement' => 'nullable|string|max:60',
+            'entreprise' => 'nullable|string|max:160',
+            'du' => 'nullable|date',
+            'au' => 'nullable|date',
+            'numero' => 'nullable|string|max:60',
+        ];
     }
 
     /** GET /beton/commentaires — paramétrage des commentaires automatiques. */
@@ -229,6 +297,8 @@ class BetonController extends Controller
             'temperature_ambiante' => 'nullable|numeric',
             'affaissement' => 'nullable|numeric',
             'notes' => 'nullable|string|max:2000',
+            'rapport_infos' => 'nullable|array',
+            'rapport_infos.*' => 'nullable|string|max:160',
             'eprouvettes' => 'required|array|min:1|max:60',
             'eprouvettes.*.age_valeur' => 'required|integer|min:0|max:9999',
             'eprouvettes.*.age_unite' => 'nullable|in:J,H,j,h',

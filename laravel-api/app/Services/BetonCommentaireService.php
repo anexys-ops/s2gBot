@@ -33,11 +33,11 @@ class BetonCommentaireService
      */
     public function trouver(string $type, ?string $classe, int $age, string $unite, ?float $resistance): ?BetonCommentaire
     {
-        $classe = strtoupper(trim((string) $classe));
+        $classe = $this->classeNormalisee($classe);
 
         return BetonCommentaire::query()->where('actif', true)->where('type_controle', $type)->get()
             ->filter(function (BetonCommentaire $c) use ($classe, $age, $unite, $resistance) {
-                $cClasse = strtoupper(trim((string) $c->classe_beton));
+                $cClasse = $this->classeNormalisee($c->classe_beton);
                 if ($cClasse !== '' && $cClasse !== $classe) {
                     return false;
                 }
@@ -54,7 +54,33 @@ class BetonCommentaireService
             ->first();
     }
 
-    /** Insère la résistance moyenne dans le libellé : devant « (± … » ou à la place de {resistance}. */
+    /** « B35 X M2 » → « B35 » : seule la classe de résistance compte pour choisir le commentaire. */
+    public function classeNormalisee(?string $classe): string
+    {
+        $classe = strtoupper(trim((string) $classe));
+
+        return preg_match('/^B\s*\d+/', $classe, $m) ? str_replace(' ', '', $m[0]) : $classe;
+    }
+
+    /** Résistance caractéristique visée par la classe (B25 → 25), ou null si la classe n'en donne pas. */
+    public function seuilClasse(?string $classe): ?float
+    {
+        return preg_match('/^B(\d+)$/', $this->classeNormalisee($classe), $m) ? (float) $m[1] : null;
+    }
+
+    /** Moyenne arrondie comme sur les rapports : 0,05 MPa en fendage, 0,1 MPa sinon. */
+    public function moyenne(string $typeEssai, iterable $resistances): ?float
+    {
+        $valeurs = collect($resistances)->filter(fn ($v) => $v !== null)->map(fn ($v) => (float) $v);
+        if ($valeurs->isEmpty()) {
+            return null;
+        }
+        $moyenne = $valeurs->avg();
+
+        return $typeEssai === BetonPv::TYPE_FENDAGE ? round(round($moyenne / 0.05) * 0.05, 2) : round($moyenne, 1);
+    }
+
+    /** Insère la résistance moyenne dans le libellé : « (± 0.07) » devient « (26.9± 0.07) », ou à la place de {resistance}. */
     public function texte(string $libelle, ?float $resistance): string
     {
         if ($resistance === null) {
@@ -66,7 +92,7 @@ class BetonCommentaireService
         }
         $pos = mb_strpos($libelle, '(±');
 
-        return $pos === false ? $libelle : mb_substr($libelle, 0, $pos).$valeur.' '.mb_substr($libelle, $pos);
+        return $pos === false ? $libelle : mb_substr($libelle, 0, $pos + 1).$valeur.mb_substr($libelle, $pos + 1);
     }
 
     /**
@@ -79,17 +105,18 @@ class BetonCommentaireService
         if ($serie->isEmpty() || $serie->contains(fn (BetonEprouvette $e) => $e->statut !== BetonEprouvette::STATUT_VALIDE)) {
             return null;
         }
-        $moyenne = round((float) $serie->avg('resistance'), 2);
+        $moyenne = $this->moyenne($pv->type_essai, $serie->pluck('resistance'));
         $regle = $this->trouver($this->typeControle($pv), $pv->classe_beton, $age, $unite, $moyenne);
+        $rapport = BetonPvCommentaire::query()->firstOrNew(['beton_pv_id' => $pv->id, 'age_valeur' => $age, 'age_unite' => $unite]);
+        $rapport->beton_commentaire_id = $regle?->id;
+        $rapport->resistance_moyenne = $moyenne;
+        // Un commentaire corrigé à la main n'est pas écrasé par un recalcul.
+        if (! $rapport->texte_manuel) {
+            $rapport->texte = $regle ? $this->texte($regle->libelle, $moyenne) : null;
+        }
+        $rapport->save();
 
-        return BetonPvCommentaire::query()->updateOrCreate(
-            ['beton_pv_id' => $pv->id, 'age_valeur' => $age, 'age_unite' => $unite],
-            [
-                'beton_commentaire_id' => $regle?->id,
-                'resistance_moyenne' => $moyenne,
-                'texte' => $regle ? $this->texte($regle->libelle, $moyenne) : null,
-            ],
-        );
+        return $rapport;
     }
 
     /** Après modification d'un PV (classe, âges…) : recalcule ses commentaires et retire ceux des âges disparus. */

@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
 import App from './App'
 import './index.css'
+import './theme-apple.css'
 
 registerSW({ immediate: true })
 

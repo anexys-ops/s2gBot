@@ -1,0 +1,493 @@
+/*
+ * Thème « Apple » (variante B validée) : surfaces blanches arrondies posées sur un fond chaud,
+ * ombres douces à la place des bordures, icônes rondes orange (commercial) / anthracite (labo).
+ * Chargé après index.css : ne redéfinit que l'apparence, jamais la mise en page métier.
+ */
+
+:root {
+  --color-bg: #f5f3f0;
+  --color-border: #e7e3de;
+  --color-surface-2: #f7f5f2;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --shadow-sm: 0 1px 2px rgba(60, 40, 20, 0.05);
+  --shadow-card: 0 8px 24px rgba(120, 60, 20, 0.07), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 18px 44px -14px rgba(90, 50, 20, 0.2);
+  --shadow-float: 0 12px 30px rgba(120, 60, 20, 0.12), 0 2px 4px rgba(0, 0, 0, 0.05);
+  --hairline: rgba(60, 40, 20, 0.07);
+  --grad-accent: linear-gradient(180deg, #ff8a4c 0%, #d9480f 100%);
+  --grad-slate: linear-gradient(180deg, #5c6470 0%, #2f343c 100%);
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'DM Sans', system-ui, 'Segoe UI', sans-serif;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ——— En-tête : verre dépoli léger ——— */
+.app-header {
+  background: rgba(255, 255, 255, 0.78);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  backdrop-filter: saturate(1.6) blur(18px);
+  border-bottom: 1px solid var(--hairline);
+  box-shadow: 0 1px 12px rgba(60, 40, 20, 0.05);
+}
+
+/* ——— Cartes et panneaux ——— */
+.card,
+.dashboard-card,
+.module-shell__body,
+.hub-card,
+.report-kpi,
+.bc-fiche__aside-panel {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.card--flush,
+.dossier-tab-panel--table {
+  overflow: hidden;
+}
+.dashboard-card--muted {
+  box-shadow: none;
+}
+.hub-card {
+  transition: box-shadow 0.18s, transform 0.15s;
+}
+.hub-card:hover {
+  border-color: var(--hairline);
+  box-shadow: var(--shadow-float);
+  transform: translateY(-2px);
+}
+
+/* ——— Boutons ——— */
+.btn {
+  border-radius: 999px;
+  padding: 0.5rem 1.1rem;
+  transition: background 0.15s, border-color 0.15s, filter 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn-sm {
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+}
+.btn-primary {
+  background: var(--grad-accent);
+  box-shadow: 0 4px 12px rgba(217, 72, 15, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.btn-secondary {
+  border-color: var(--hairline);
+  box-shadow: 0 1px 3px rgba(60, 40, 20, 0.08);
+}
+.btn-secondary:hover {
+  background: #fff;
+  border-color: rgba(60, 40, 20, 0.16);
+  box-shadow: 0 3px 10px rgba(60, 40, 20, 0.12);
+}
+
+/* ——— Champs ——— */
+.form-group input,
+.form-group select,
+.form-group textarea,
+.input,
+.login-input {
+  border-radius: 10px;
+  border-color: #e2ddd7;
+}
+.form-group input:not([type='checkbox']):not([type='radio']),
+.form-group select,
+.form-group textarea {
+  padding: 0.55rem 0.75rem;
+}
+
+/* ——— Tableaux ——— */
+.data-table th {
+  background: #faf8f6;
+  border-bottom-color: var(--color-border);
+  letter-spacing: 0.04em;
+}
+.data-table td {
+  border-bottom-color: #f0ece7;
+}
+.data-table tbody tr:last-child td {
+  border-bottom-color: transparent;
+}
+.data-table tbody tr:hover {
+  background: #fff7f1;
+}
+
+/* ——— Fenêtres modales ——— */
+.modal-overlay {
+  background: rgba(30, 22, 16, 0.38);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.modal-box {
+  border-radius: 22px;
+  box-shadow: 0 30px 70px -18px rgba(40, 20, 8, 0.45);
+}
+
+/* ——— Accueil : bandeau horloge ——— */
+.dashboard-card--hero {
+  border-left: 1px solid var(--hairline);
+  background: #fff;
+}
+.dashboard-clock {
+  padding: 1rem 1.5rem;
+}
+.dashboard-clock__time {
+  font-size: 2.35rem;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.dashboard-clock__gregorian {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.dashboard-clock__hijri {
+  font-size: 0.82rem;
+}
+
+/* ——— Accueil : accès rapides en tuiles compactes à icône ronde ——— */
+.dashboard-card--shortcuts {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+.dashboard-card--shortcuts .dashboard-shortcuts-header {
+  border-bottom: none;
+  margin-bottom: 0.6rem;
+  padding-bottom: 0;
+}
+.dashboard-card--shortcuts .dashboard-shortcuts-intro {
+  display: none;
+}
+.dashboard-card--shortcuts .dashboard-shortcuts-title,
+.dashboard-shortcuts-subtitle {
+  margin: 0 0 0 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+}
+.dashboard-shortcuts-subtitle {
+  margin: 1.1rem 0 0.6rem 0.25rem;
+}
+.dashboard-shortcuts-grid {
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  gap: 0.75rem;
+}
+.dashboard-shortcut {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 0.85rem;
+  row-gap: 0.05rem;
+  align-content: center;
+  align-items: center;
+  min-height: 0;
+  padding: 0.7rem 2.1rem 0.7rem 0.9rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 6px 18px rgba(120, 60, 20, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: box-shadow 0.18s, transform 0.15s;
+}
+.dashboard-shortcut::after {
+  content: '';
+  position: absolute;
+  right: 1rem;
+  top: 50%;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-right: 2px solid #c7c2bc;
+  border-top: 2px solid #c7c2bc;
+  transform: translateY(-50%) rotate(45deg);
+}
+.dashboard-shortcut:hover {
+  border-color: var(--hairline);
+  box-shadow: var(--shadow-float);
+  transform: translateY(-2px);
+}
+.dashboard-shortcut__icon {
+  grid-row: 1 / span 2;
+  align-items: center;
+  justify-content: center;
+  width: 2.85rem;
+  height: 2.85rem;
+  margin: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--grad-accent);
+  box-shadow: 0 6px 14px rgba(217, 72, 15, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.dashboard-shortcut__icon svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.dashboard-shortcuts-grid--secondary .dashboard-shortcut__icon {
+  background: var(--grad-slate);
+  box-shadow: 0 6px 14px rgba(47, 52, 60, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.dashboard-shortcut__label {
+  align-self: end;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+.dashboard-shortcut__hint {
+  align-self: start;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ——— Accueil : indicateurs ——— */
+.dashboard-kpi--tile {
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(60, 40, 20, 0.06);
+}
+.dashboard-kpi--tile:hover {
+  border-color: var(--hairline);
+  box-shadow: var(--shadow-float);
+  transform: translateY(-2px);
+}
+.dashboard-kpi--tile-open {
+  border-color: rgba(217, 72, 15, 0.45);
+  box-shadow: 0 0 0 3px rgba(217, 72, 15, 0.12), var(--shadow-float);
+}
+.dashboard-kpi__label {
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dashboard-kpi__value {
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+.dashboard-metier-tab {
+  border-radius: 999px;
+}
+.dashboard-metier-tab:not(.dashboard-metier-tab--active):hover {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.65);
+}
+.dashboard-metier-tab--active {
+  color: #fff;
+  background: var(--grad-accent);
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(217, 72, 15, 0.3);
+}
+.dashboard-metier-tab--active .dashboard-metier-tab__icon {
+  color: #fff;
+}
+
+/* ——— Barre de contexte, menu, pied de page ——— */
+.app-context-bar {
+  background: rgba(245, 243, 240, 0.82);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  backdrop-filter: saturate(1.6) blur(18px);
+  border-bottom: 1px solid var(--hairline);
+  box-shadow: none;
+}
+.app-context-bar__btn {
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--hairline);
+  box-shadow: 0 1px 3px rgba(60, 40, 20, 0.08);
+}
+.nav-burger {
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-card);
+}
+.app-version-footer--dock {
+  background: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  backdrop-filter: saturate(1.6) blur(18px);
+  border-top: 1px solid var(--hairline);
+}
+.support-fab__trigger {
+  box-shadow: var(--shadow-float);
+}
+
+/* ——— Accueil : onglets métier, raccourcis, espaces ——— */
+.dashboard-metier-tabs {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 0.25rem;
+  border: none;
+  border-radius: 999px;
+  background: #ece8e2;
+}
+.dashboard-metier-tab:not(.dashboard-metier-tab--active) {
+  background: transparent;
+}
+.dashboard-kpi__bubble {
+  border-radius: 50%;
+}
+.dashboard-report-link {
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgba(60, 40, 20, 0.06);
+}
+.dashboard-report-link:hover {
+  border-color: var(--hairline);
+  box-shadow: var(--shadow-float);
+}
+.dashboard-panel--v2 {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+.dashboard-panel--v2:hover {
+  border-color: var(--hairline);
+  box-shadow: var(--shadow-float);
+}
+.dashboard-panel--v2 .dashboard-panel-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.85rem;
+  height: 2.85rem;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--grad-accent);
+  box-shadow: 0 6px 14px rgba(217, 72, 15, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.dashboard-panel--v2 .dashboard-panel-icon svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.dashboard-panel--labo.dashboard-panel--v2 .dashboard-panel-icon {
+  background: var(--grad-slate);
+  box-shadow: 0 6px 14px rgba(47, 52, 60, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* ——— Coque de module : bandeau discret au lieu de la barre bleue ——— */
+.module-shell__bar {
+  background: transparent;
+  border-bottom: none;
+  box-shadow: none;
+  padding: 0 0.4rem 0.45rem;
+}
+.module-shell__bar-label {
+  color: var(--color-text-muted);
+  letter-spacing: 0.1em;
+}
+.module-shell__body {
+  border-radius: var(--radius-lg);
+}
+.module-shell__header {
+  border-bottom-color: var(--color-border);
+}
+
+/* ——— Boutons icône et sélecteur de colonnes ——— */
+.ds-icon-btn {
+  border-radius: 50%;
+  border-color: var(--hairline);
+  box-shadow: 0 1px 3px rgba(60, 40, 20, 0.08);
+}
+.list-table-toolbar__columns > summary {
+  border-radius: 999px;
+  border-color: var(--hairline);
+  box-shadow: 0 1px 3px rgba(60, 40, 20, 0.08);
+}
+.list-table-toolbar__columns[open] > summary {
+  border-color: rgba(217, 72, 15, 0.35);
+  background: var(--color-accent-soft);
+}
+.dashboard-report-link__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--grad-accent);
+  box-shadow: 0 4px 10px rgba(217, 72, 15, 0.3);
+}
+.dashboard-report-link__icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* ——— Fermeture des fenêtres et assistant devis ———
+   (:root : la feuille de l'assistant est chargée à la demande, donc après ce thème.) */
+.modal-close {
+  border-radius: 50%;
+}
+:root .qw-mode-btn,
+:root .qw-nav__back,
+:root .qw-nav__next,
+:root .qw-nav__submit,
+:root .qw-add-line-btn {
+  border-radius: 999px;
+}
+:root .qw-nav__next {
+  background: var(--grad-accent);
+  box-shadow: 0 4px 12px rgba(217, 72, 15, 0.3);
+}
+:root .qw-mode-btn--active {
+  background: var(--color-accent-soft);
+}
+
+/* ——— Hubs de module (Laboratoire, Terrain…) : même tuile à icône ronde que l'accueil ——— */
+.hub-card--v2,
+.hub-card--terrain.hub-card--v2 {
+  grid-template-columns: 2.85rem minmax(0, 1fr);
+  align-items: center;
+  row-gap: 0.1rem;
+  padding: 0.85rem 1rem;
+  background: #fff;
+}
+.hub-card--v2::before {
+  display: none;
+}
+.hub-card--v2:hover,
+.hub-card--terrain.hub-card--v2:hover {
+  border-color: var(--hairline);
+  box-shadow: var(--shadow-float);
+  transform: translateY(-2px);
+}
+.hub-card--v2 .hub-card-title {
+  align-self: end;
+  font-weight: 600;
+}
+.hub-card--v2 .hub-card-desc {
+  align-self: start;
+}
+.hub-card-v2__icon {
+  align-self: center;
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--grad-slate);
+  box-shadow: 0 6px 14px rgba(47, 52, 60, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.hub-card-v2__icon svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+@media print {
+  .card,
+  .dashboard-card,
+  .module-shell__body {
+    box-shadow: none;
+  }
+}

@@ -589,7 +589,49 @@ body {
   }
 }
 
+/* ——— Menu : rubrique active en orange, croix de fermeture visible ——— */
+.nav-dropdown--route-active:not(.nav-dropdown--open) .nav-dropdown-trigger {
+  background: var(--color-accent-soft);
+  color: #9a3412;
+  border: 1px solid rgba(217, 72, 15, 0.3);
+}
+.nav-dropdown--route-active:not(.nav-dropdown--open) .nav-dropdown-trigger:hover,
+.nav-dropdown--route-active:not(.nav-dropdown--open) .nav-dropdown-trigger__label:hover,
+.nav-dropdown--route-active:not(.nav-dropdown--open) .nav-dropdown-trigger__toggle:hover {
+  background: #ffe8d6;
+  color: #7c2d12;
+}
+@media (max-width: 1100px) {
+  /* Pas de flou sur l'en-tête ici : il enfermerait le tiroir et son voile (position fixe) dans l'en-tête. */
+  .app-header {
+    background: rgba(255, 255, 255, 0.97);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .app-header-inner > .nav-burger[aria-expanded='true'] {
+    z-index: 3;
+  }
+}
+
+/* ——— Tableaux : texte long tronqué, suite en infobulle (voir useTableCellClip) ——— */
+.data-table td[data-clip] {
+  max-width: 17rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .data-table td[data-clip] {
+    max-width: 11rem;
+  }
+}
+
 @media print {
+  .data-table td[data-clip] {
+    max-width: none;
+    overflow: visible;
+    white-space: normal;
+  }
   .card,
   .dashboard-card,
   .module-shell__body {

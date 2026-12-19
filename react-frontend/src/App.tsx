@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, Outlet, useLocation, useParams } from 'react-r
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { hasPortalModule, isPortalUser, type PortalModuleKey } from './lib/portalAccess'
 import { canAccessStaffPath, staffHomePath } from './lib/staffAccess'
+import { useTableCellClip } from './hooks/useTableCellClip'
 
 // Chaque page est chargée à la demande (code-splitting par route) plutôt que
 // regroupée dans un seul bundle initial — évite de télécharger/parser tout le
@@ -427,6 +428,7 @@ function AppRoutes() {
 }
 
 export default function App() {
+  useTableCellClip()
   return (
     <AuthProvider>
       <AppRoutes />

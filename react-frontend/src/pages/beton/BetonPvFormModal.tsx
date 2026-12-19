@@ -182,7 +182,7 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
         Nombre d’éprouvettes
         <input type="number" min={1} max={60} value={ages.length} onChange={(e) => setNombre(Number(e.target.value))} />
       </label>
-      <div className="table-wrap">
+      <div className="table-wrap beton-eprouvettes">
         <table className="data-table data-table--compact">
           <thead>
             <tr><th>N° éprouvette</th><th>Âge</th><th>Unité</th><th>Date d’essai</th></tr>

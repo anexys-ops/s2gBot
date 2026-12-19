@@ -94,13 +94,13 @@ function Commentaires({ options }: { options?: BetonOptions }) {
               <thead>
                 <tr>
                   <th>Code</th><th>Type</th><th>Classe</th><th>Âge</th>
-                  <th className="data-table__num">Résistance min</th><th className="data-table__num">Résistance max</th>
-                  <th>Position</th><th>Commentaire</th><th>État</th>{peutModifier ? <th aria-label="Actions" /> : null}
+                  <th className="data-table__num" title="Résistance minimale (MPa)">R min</th><th className="data-table__num" title="Résistance maximale (MPa)">R max</th>
+                  <th>Position</th><th>Commentaire</th>{peutModifier ? <th aria-label="Actions" /> : null}
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 ? (
-                  <tr><td colSpan={10} className="muted" style={{ textAlign: 'center', padding: '1.5rem' }}>Aucun commentaire pour ces critères.</td></tr>
+                  <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: '1.5rem' }}>Aucun commentaire pour ces critères.</td></tr>
                 ) : rows.map((c) => {
                   const sansPlage = c.valeur_min === 0 && c.valeur_max === 0
                   return (
@@ -113,7 +113,6 @@ function Commentaires({ options }: { options?: BetonOptions }) {
                       <td className="data-table__num">{sansPlage ? '—' : c.valeur_max}</td>
                       <td>{c.position ?? '—'}</td>
                       <td className="beton-commentaire-cell">{c.libelle}</td>
-                      <td>{c.actif ? 'Actif' : 'Inactif'}</td>
                       {peutModifier ? (
                         <td className="data-table__actions">
                           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(c)}>Modifier</button>

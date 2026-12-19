@@ -682,6 +682,10 @@ body {
   color: #065f46;
   font-weight: 600;
 }
+/* Paramétrage : le texte du commentaire est l'information principale, on lui laisse plus de place. */
+.data-table td.beton-commentaire-cell[data-clip] {
+  max-width: 38rem;
+}
 .beton-commentaires {
   margin: 0;
   padding: 0;

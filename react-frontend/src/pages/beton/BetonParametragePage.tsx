@@ -112,7 +112,7 @@ function Commentaires({ options }: { options?: BetonOptions }) {
                       <td className="data-table__num">{sansPlage ? '—' : c.valeur_min}</td>
                       <td className="data-table__num">{sansPlage ? '—' : c.valeur_max}</td>
                       <td>{c.position ?? '—'}</td>
-                      <td>{c.libelle}</td>
+                      <td className="beton-commentaire-cell">{c.libelle}</td>
                       <td>{c.actif ? 'Actif' : 'Inactif'}</td>
                       {peutModifier ? (
                         <td className="data-table__actions">

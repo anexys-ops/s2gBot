@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculerBeton, dateEssaiBeton } from './betonCalc'
+import { calculerBeton, dateEssaiBeton, dureeBetonLisible, dureeBetonSecondes, receptionBetonProposee } from './betonCalc'
 
 describe('calculs béton (mêmes valeurs que le test serveur)', () => {
   it('compression', () => {
@@ -19,5 +19,18 @@ describe('calculs béton (mêmes valeurs que le test serveur)', () => {
     expect(dateEssaiBeton('2026-12-17', 7, 'J')).toBe('2026-12-24')
     expect(dateEssaiBeton('2026-12-17', 28, 'J')).toBe('2027-01-14')
     expect(dateEssaiBeton('2026-12-17', 36, 'H')).toBe('2026-12-18')
+  })
+  it('hauteur moyenne : h1 seule dès que h2 ou h3 vaut 0', () => {
+    expect(calculerBeton('compression', { d1: 160, h1: 320, h2: 322, h3: 0 }).moyen_hauteur).toBe(320)
+    expect(calculerBeton('compression', { d1: 160, h1: 320, h2: 0, h3: 322 }).moyen_hauteur).toBe(320)
+    expect(calculerBeton('compression', { d1: 160, h1: 320, h2: 321, h3: 322 }).moyen_hauteur).toBe(321)
+  })
+  it('durée JJ HH MM SS et date de réception proposée', () => {
+    expect(dureeBetonSecondes('01 12 00 00')).toBe(129600)
+    expect(dureeBetonSecondes('24 h')).toBeNull()
+    expect(dureeBetonLisible('01 12 00 00')).toBe('1 j 12 h 00 min 00 s')
+    expect(receptionBetonProposee('2026-12-15', '', '01 12 00 00')).toBe('2026-12-16')
+    expect(receptionBetonProposee('2026-12-15', '15:30', '01 12 00 00')).toBe('2026-12-17')
+    expect(receptionBetonProposee('2026-12-15', '', '')).toBe('2026-12-15')
   })
 })

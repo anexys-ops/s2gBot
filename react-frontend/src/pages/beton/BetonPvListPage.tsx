@@ -67,7 +67,7 @@ export default function BetonPvListPage() {
               <thead>
                 <tr>
                   <th>N° PV</th><th>Réf. labo</th><th>Prélèvement</th><th>Type</th><th>Client</th><th>Chantier</th>
-                  <th>Lieu de coulage</th><th>Classe</th><th className="data-table__num">Éprouvettes</th><th>Âges</th><th>Technicien</th><th aria-label="Actions" />
+                  <th>Lieu de prélèvement</th><th>Classe</th><th className="data-table__num">Éprouvettes</th><th>Âges</th><th>Technicien</th><th aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -78,17 +78,17 @@ export default function BetonPvListPage() {
                     <td><span className="code-badge">{p.numero_pv}</span></td>
                     <td>{p.reference_labo ?? '—'}</td>
                     <td>{formatAppDate(p.date_prelevement)}</td>
-                    <td>{p.type_essai_label}</td>
+                    <td>{p.type_essai_label}{p.antidate ? ' antidatée' : ''}</td>
                     <td>{p.client?.name ?? '—'}</td>
                     <td>{p.chantier?.name ?? '—'}</td>
-                    <td>{[p.lieu, p.immeuble].filter(Boolean).join(' — ') || '—'}</td>
+                    <td>{p.lieu || '—'}</td>
                     <td>{p.classe_beton ?? '—'}</td>
                     <td className="data-table__num">{p.eprouvettes_validees}/{p.nombre_eprouvettes}</td>
                     <td>{p.ages}</td>
                     <td>{p.technicien?.name ?? '—'}</td>
                     <td className="data-table__actions">
-                      <button type="button" className="btn btn-secondary btn-sm" disabled={openEdit.isPending} onClick={() => openEdit.mutate(p.id)}>Modifier</button>
-                      {p.eprouvettes_validees === 0 || data?.admin ? (
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={openEdit.isPending} onClick={() => openEdit.mutate(p.id)}>{p.verrouille ? 'Consulter' : 'Modifier'}</button>
+                      {!p.verrouille && (p.eprouvettes_validees === 0 || data?.admin) ? (
                         <button
                           type="button" className="btn btn-danger-outline btn-sm"
                           onClick={() => {

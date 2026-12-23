@@ -23,7 +23,7 @@ class BetonCommentaireService
             BetonPv::TYPE_CONVENANCE => 'CV',
             BetonPv::TYPE_FLEXION => 'FL',
             BetonPv::TYPE_FENDAGE => 'TR',
-            default => stripos((string) $pv->type_prelevement, 'CPDT') !== false ? 'CPDT' : 'CP',
+            default => $pv->antidate || stripos((string) $pv->type_prelevement, 'CPDT') !== false ? 'CPDT' : 'CP',
         };
     }
 
@@ -59,7 +59,10 @@ class BetonCommentaireService
     {
         $classe = strtoupper(trim((string) $classe));
 
-        return preg_match('/^B\s*\d+/', $classe, $m) ? str_replace(' ', '', $m[0]) : $classe;
+        $classe = preg_match('/^B\s*\d+/', $classe, $m) ? str_replace(' ', '', $m[0]) : $classe;
+
+        // Dans la liste du laboratoire, la classe B27 est désignée « B2 ».
+        return $classe === 'B2' ? 'B27' : $classe;
     }
 
     /** Résistance caractéristique visée par la classe (B25 → 25), ou null si la classe n'en donne pas. */
@@ -110,6 +113,8 @@ class BetonCommentaireService
         $rapport = BetonPvCommentaire::query()->firstOrNew(['beton_pv_id' => $pv->id, 'age_valeur' => $age, 'age_unite' => $unite]);
         $rapport->beton_commentaire_id = $regle?->id;
         $rapport->resistance_moyenne = $moyenne;
+        // Date d'émission proposée : lendemain de la date d'essai (modifiable sur le rapport).
+        $rapport->date_emission ??= $serie->max('date_essai')?->copy()->addDay()->toDateString();
         // Un commentaire corrigé à la main n'est pas écrasé par un recalcul.
         if (! $rapport->texte_manuel) {
             $rapport->texte = $regle ? $this->texte($regle->libelle, $moyenne) : null;

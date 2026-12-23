@@ -477,7 +477,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('beton/rapports/{rapport}', [\App\Http\Controllers\Api\BetonController::class, 'rapportShow'])->whereNumber('rapport');
     Route::put('beton/rapports/{rapport}', [\App\Http\Controllers\Api\BetonController::class, 'rapportUpdate'])->whereNumber('rapport');
     Route::post('beton/rapports/{rapport}/regenerer', [\App\Http\Controllers\Api\BetonController::class, 'rapportRegenerer'])->whereNumber('rapport');
-    Route::post('beton/rapports/{rapport}/emettre', [\App\Http\Controllers\Api\BetonController::class, 'rapportEmettre'])->whereNumber('rapport');
+    Route::post('beton/rapports/{rapport}/statut', [\App\Http\Controllers\Api\BetonController::class, 'rapportStatut'])->whereNumber('rapport');
+    Route::put('beton/rapports/{rapport}/resultats', [\App\Http\Controllers\Api\BetonController::class, 'rapportResultats'])->whereNumber('rapport');
+    Route::post('beton/reception/valider', [\App\Http\Controllers\Api\BetonController::class, 'receptionValider']);
+    Route::get('beton/circuit', [\App\Http\Controllers\Api\BetonController::class, 'circuitShow']);
+    Route::put('beton/circuit', [\App\Http\Controllers\Api\BetonController::class, 'circuitUpdate']);
+    Route::get('beton/referentiels', [\App\Http\Controllers\Api\BetonController::class, 'referentielsIndex']);
+    Route::post('beton/referentiels', [\App\Http\Controllers\Api\BetonController::class, 'referentielStore']);
+    Route::put('beton/referentiels/{referentiel}', [\App\Http\Controllers\Api\BetonController::class, 'referentielUpdate'])->whereNumber('referentiel');
+    Route::delete('beton/referentiels/{referentiel}', [\App\Http\Controllers\Api\BetonController::class, 'referentielDestroy'])->whereNumber('referentiel');
     Route::get('beton/recap', [\App\Http\Controllers\Api\BetonController::class, 'recap']);
     Route::get('beton/lieux-prelevement', [\App\Http\Controllers\Api\BetonController::class, 'lieuxPrelevement']);
     Route::post('beton/commentaires', [\App\Http\Controllers\Api\BetonController::class, 'commentaireStore']);

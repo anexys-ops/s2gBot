@@ -1,6 +1,7 @@
 import { forwardRef, type ReactNode } from 'react'
 import type { BetonRapport } from '../../api/client'
 import { formatAppDate } from '../../lib/appLocale'
+import { dureeBetonLisible } from '../../lib/betonCalc'
 import { ChartEprouvettes, ChartEvolution, fmtNombre } from './BetonCharts'
 
 const TITRES: Record<string, (r: BetonRapport) => string[]> = {
@@ -31,11 +32,12 @@ function Champ({ label, children, taille }: { label: string; children: ReactNode
   )
 }
 
-function Page({ r, numero, total, children }: { r: BetonRapport; numero: number; total: number; children: ReactNode }) {
+function Page({ r, numero, total, garde, children }: { r: BetonRapport; numero: number; total: number; garde?: boolean; children: ReactNode }) {
   return (
     <section className="bdoc-page">
       <header className="bdoc-entete">
         <img src="/s2g-logo.png" alt="S2G — Laboratoire de géotechnique et de génie civil" />
+        {garde ? <img className="bdoc-entete__accreditation" src="/semac-logo.png" alt="SEMAC Essais — accréditation AL 65/2015, NM ISO 17025" /> : null}
         <div className="bdoc-entete__ref">
           <strong>{r.reference}</strong>
           {r.type_essai_label} · {r.classe_beton ?? 'classe non précisée'}
@@ -51,7 +53,7 @@ function Page({ r, numero, total, children }: { r: BetonRapport; numero: number;
 }
 
 /** Rapport d'essai béton (PV + âge) : page de garde, résultats au modèle du laboratoire, analyse avec courbes et tableaux. */
-const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: string | null }>(({ r, qr }, ref) => {
+const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: [string, string] | null }>(({ r, qr }, ref) => {
   const type = r.type_essai
   const compression = type === 'compression' || type === 'convenance'
   const dRes = compression ? 1 : 2
@@ -62,21 +64,39 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: s
   const a28 = r.evolution.find((p) => p.age_valeur === 28 && p.age_unite === 'J')?.moyenne ?? null
   const juge = r.age_valeur === 28 && r.age_unite === 'J' && r.seuil != null && r.resistance_moyenne != null
   const conforme = juge ? (r.resistance_moyenne as number) >= (r.seuil as number) : null
-  const moyenneAffichee = fmtNombre(r.resistance_moyenne, type === 'fendage' ? 2 : 1)
+  const dMoy = type === 'fendage' ? 2 : 1
+  const moyenneAffichee = fmtNombre(r.resistance_moyenne, dMoy)
+  const total = r.annexe ? 3 : 2
+  // Signatures et codes : uniquement une fois le circuit terminé (statut 30).
+  const estSigne = r.statut === '30'
+  const serie = r.eprouvettes.filter((e) => e.courant)
+  const tailleGroupe = (i: number) => r.eprouvettes.filter((e) => e.age_label === r.eprouvettes[i].age_label).length
+  const affaissement = r.pv.affaissement_type === 'cisaillement'
+    ? `Cisaillement${r.pv.affaissement != null ? ` (${r.pv.affaissement})` : ''}`
+    : nd(r.pv.affaissement)
+  const Visa = ({ titre, visa, code }: { titre: ReactNode; visa: { nom: string | null; le: string | null } | null; code: string | null }) => (
+    <>
+      <strong>{titre}</strong>
+      {estSigne ? (
+        <>
+          <div className="bdoc-signature" />
+          {visa?.nom ? <span>{visa.nom}{visa.le ? ` — ${formatAppDate(visa.le)}` : ''}</span> : null}
+          {code ? <img src={code} alt={`Code de signature du rapport ${r.reference}`} /> : null}
+        </>
+      ) : <span className="bdoc-projet">Projet — en cours de validation (statut {r.statut})</span>}
+    </>
+  )
 
   return (
     <div className="bdoc" ref={ref}>
-      <Page r={r} numero={1} total={3}>
+      <Page r={r} numero={1} total={total} garde>
         <div className="bdoc-titre">
           <span className="bdoc-titre__surtitre">RAPPORT D’ESSAIS</span>
           <h1>{titres.map((t) => <span key={t} style={{ display: 'block' }}>{t}</span>)}</h1>
         </div>
         <div className="bdoc-garde">
           <div className="bdoc-garde__visa">
-            <strong>Responsable Activité Contrôle<br />&amp; Pilotage Technique</strong>
-            <div className="bdoc-signature" />
-            {qr ? <img src={qr} alt={`Code du rapport ${r.reference}`} /> : null}
-            <span>{r.emis ? 'Rapport émis' : 'Projet — rapport non émis'}</span>
+            <Visa titre={<>Responsable Activité Contrôle<br />&amp; Pilotage Technique</>} visa={r.visas.controle} code={qr?.[0] ?? null} />
           </div>
           <dl className="bdoc-garde__infos">
             {[
@@ -91,7 +111,7 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: s
             ].map(([k, v]) => (
               <div className="bdoc-info" key={k as string}><dt>{k}</dt><span>:</span><dd>{v || '—'}</dd></div>
             ))}
-            <div style={{ fontSize: '10px' }}>Ce document comprend 3 pages.</div>
+            <div style={{ fontSize: '10px' }}>Ce document comprend {total} pages.</div>
           </dl>
         </div>
         <div className="bdoc-avertissement">
@@ -100,7 +120,7 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: s
         </div>
       </Page>
 
-      <Page r={r} numero={2} total={3}>
+      <Page r={r} numero={2} total={total}>
         <div className="bdoc-bandeau"><span>{r.client ?? ''}</span><span>Référence rapport N° {r.numero_pv} ({r.age_label})</span></div>
         <div className="bdoc-section">
           <h2>I. Normes d’essai</h2>
@@ -117,7 +137,7 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: s
           <div className="bdoc-grille">
             <Champ label="Date de confection">{dt(r.date_prelevement)}</Champ>
             <Champ label="Date de réception">{r.pv.date_reception ? formatAppDate(r.pv.date_reception) : 'ND'}</Champ>
-            <Champ label="Lieu de coulage" taille={6}>{r.lieu || 'ND'}</Champ>
+            <Champ label="Lieu de prélèvement" taille={6}>{r.lieu || 'ND'}</Champ>
             <Champ label="Heure de coulage" taille={2}>{nd(r.pv.heure_coulage?.replace(':', ' h '))}</Champ>
             <Champ label="Béton livré par" taille={2}>{nd(infos.fournisseur)}</Champ>
             <Champ label="Nb d’éprouvettes" taille={2}>{r.pv.nombre_eprouvettes}</Champ>
@@ -136,8 +156,8 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: s
             <Champ label="Dimension nominale" taille={2}>{nd(r.pv.dimension_nominale)}</Champ>
             <Champ label="Conservation avant le démoulage">{nd(infos.conservation_avant_demoulage)}</Champ>
             <Champ label="Conservation après le démoulage">{nd(infos.conservation_apres_demoulage)}</Champ>
-            <Champ label="Durée de conservation avant le démoulage">{nd(infos.duree_avant_demoulage)}</Champ>
-            <Champ label="Durée de conservation après le démoulage">{nd(infos.duree_apres_demoulage)}</Champ>
+            <Champ label="Durée de conservation avant le démoulage">{nd(dureeBetonLisible(infos.duree_avant_demoulage))}</Champ>
+            <Champ label="Durée de conservation après le démoulage">{nd(dureeBetonLisible(infos.duree_apres_demoulage))}</Champ>
             <Champ label="Plage de T° après démoulage">{nd(infos.plage_temperature)}</Champ>
             <Champ label="Mode de conservation au labo">{nd(infos.mode_conservation_labo)}</Champ>
             <Champ label={compression ? 'Préparation des faces d’appui' : 'Méthode de rectification'}>{nd(infos.preparation_faces)}</Champ>
@@ -158,19 +178,19 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: s
             <tbody>
               {r.eprouvettes.map((e, i) => (
                 <tr key={e.numero}>
-                  <td>{e.numero}</td><td>{dt(e.date_essai)}</td><td>{r.age_label}</td>
+                  <td>{e.numero}</td><td>{dt(e.date_essai)}</td><td>{e.age_label}</td>
                   {compression ? (<><td>{fmtNombre(e.masse, 2)}</td><td>{fmtNombre(e.diametre, 1)}</td><td>{fmtNombre(e.hauteur, 1)}</td><td>{e.masse_volumique != null ? e.masse_volumique.toLocaleString('fr-FR') : '—'}</td><td>{fmtNombre(e.charge, 2)}</td><td>{e.type_rupture ?? '—'}</td></>) : null}
                   {type === 'fendage' ? (<><td>{fmtNombre(e.d1, 2)}</td><td>{fmtNombre(e.h1, 2)}</td><td>{fmtNombre(e.charge, 2)}</td><td>{e.type_rupture ?? '—'}</td></>) : null}
                   {type === 'flexion' ? (<><td>{fmtNombre(e.d1, 1)}</td><td>{fmtNombre(e.d2, 1)}</td><td>{fmtNombre(e.h1, 1)}</td><td>{fmtNombre(e.charge, 0)}</td><td>{e.type_rupture ?? '—'}</td><td>{e.etat_humidite ?? '—'}</td></>) : null}
                   <td>{fmtNombre(e.resistance, dRes)}</td>
-                  {i === 0 ? <td rowSpan={r.eprouvettes.length} className="bdoc-fort">{moyenneAffichee}</td> : null}
+                  {i === 0 || r.eprouvettes[i - 1].age_label !== e.age_label ? <td rowSpan={tailleGroupe(i)} className="bdoc-fort">{fmtNombre(e.moyenne, dMoy)}</td> : null}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <div className="bdoc-section">
-          <div className="bdoc-grille"><Champ label="Affaissement au cône sur béton frais (mm)" taille={6}>{nd(r.pv.affaissement)}</Champ></div>
+          <div className="bdoc-grille"><Champ label="Affaissement au cône sur béton frais (mm)" taille={6}>{affaissement}</Champ></div>
         </div>
         <div className="bdoc-section bdoc-commentaire">
           <strong>Commentaire (**) :</strong>{r.texte ?? '—'}
@@ -178,10 +198,11 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: s
         <p className="bdoc-nb"><strong>NB :</strong> la valeur de la résistance moyenne est arrondie à {r.norme.arrondi.replace('.', ',')} MPa près selon la norme {r.norme.essai}. (*) Si incorrecte, la référence du type le plus proche doit être indiquée.</p>
         <div className="bdoc-visas">
           <div />
-          <div>Chef Division Laboratoire<div className="bdoc-signature" /></div>
+          <div className="bdoc-visa"><Visa titre="Chef Division Laboratoire" visa={r.visas.laboratoire} code={qr?.[1] ?? null} /></div>
         </div>
       </Page>
 
+      {r.annexe ? (
       <Page r={r} numero={3} total={3}>
         <div className="bdoc-bandeau"><span>{r.client ?? ''}</span><span>Référence rapport N° {r.numero_pv} ({r.age_label})</span></div>
         <h2 className="bdoc-h2">Annexe — Analyse des résultats</h2>
@@ -201,7 +222,7 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: s
         ) : null}
         <div className="bdoc-graphes">
           <ChartEprouvettes
-            items={r.eprouvettes.map((e) => ({ label: e.numero, valeur: e.resistance }))}
+            items={serie.map((e) => ({ label: e.numero, valeur: e.resistance }))}
             moyenne={r.resistance_moyenne}
             seuil={compression ? r.seuil : null}
             classe={r.classe_beton}
@@ -216,7 +237,7 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: s
             <tr><th>Éprouvette</th><th>Résistance ({unite})</th><th>Écart à la moyenne ({unite})</th><th>Écart à la moyenne (%)</th>{r.seuil != null ? <th>Part de la classe (%)</th> : null}{compression ? <th>Masse volumique (kg/m³)</th> : null}</tr>
           </thead>
           <tbody>
-            {r.eprouvettes.map((e) => {
+            {serie.map((e) => {
               const ecart = e.resistance != null && s.moyenne != null ? e.resistance - s.moyenne : null
               return (
                 <tr key={e.numero}>
@@ -252,6 +273,7 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: s
         </table>
         <p className="bdoc-note">Statistiques calculées sur les {s.n} éprouvette(s) de la série à {r.age_label} : écart-type d’échantillon, coefficient de variation (CV) = écart-type / moyenne.</p>
       </Page>
+      ) : null}
     </div>
   )
 })

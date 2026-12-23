@@ -749,3 +749,24 @@ body {
     box-shadow: none;
   }
 }
+
+/* Contrôle de béton — V12 : durée JJ HH MM SS, boutons de table, radios, circuit de validation des rapports. */
+.beton-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.beton-duree { display: flex; gap: 0.35rem; }
+.beton-duree label { display: flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; color: var(--color-text-secondary, #6b6b6b); }
+.beton-duree input { width: 3.4rem; text-align: center; }
+.beton-champ-table { display: flex; gap: 0.35rem; align-items: center; }
+.beton-champ-table input { flex: 1; min-width: 0; }
+.beton-ajout { flex: none; width: 2.1rem; padding-inline: 0; font-weight: 700; }
+.beton-radios { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; align-items: center; min-height: 2.3rem; }
+.beton-radios label { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 400; }
+.beton-rapport-outils { padding: 0.85rem 1rem; margin-bottom: 0.85rem; }
+.beton-circuit { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.6rem; padding: 0; }
+.beton-circuit__etape { display: flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.75rem; border-radius: 999px; border: 1px solid rgba(0, 0, 0, 0.12); font-size: 0.82rem; color: var(--color-text-secondary, #6b6b6b); background: #fff; }
+.beton-circuit__etape strong { font-variant-numeric: tabular-nums; }
+.beton-circuit__etape--fait { background: #eef6ee; border-color: #b9d8b9; color: #1f5a25; }
+.beton-circuit__etape--fait strong::after { content: ' ✓'; }
+.beton-circuit__etape--courant { background: #e8731a; border-color: #e8731a; color: #fff; font-weight: 600; }
+.beton-statut { display: inline-block; min-width: 1.9rem; text-align: center; padding: 0.05rem 0.4rem; border-radius: 999px; font-weight: 700; font-size: 0.75rem; font-variant-numeric: tabular-nums; background: #f0f0f0; color: #333; }
+.beton-statut--30 { background: #1f7a2e; color: #fff; }
+.beton-statut--10, .beton-statut--20 { background: #fde9d6; color: #8a3f00; }

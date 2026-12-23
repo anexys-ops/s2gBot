@@ -12,18 +12,24 @@ const rapport: BetonRapport = {
   chantier: 'Construction d’un groupement d’habitations « Dyar Sidi Othmane » en RDC+4 étages à Casablanca', entreprise: 'SOLAFAK',
   classe_beton: 'B25', lieu: 'PH 2éme étage — immeuble 1 GH4 tranche 7', date_prelevement: '2026-12-04', resistance_moyenne: 26.9,
   texte: 'La résistance à la compression à 28jour obtenue sur les échantillons prélevées est de (26.9± 0.07) MPA, valeur conforme aux exigences spécifiées dans la norme marocaine NM 10.1.0.08 pour un béton de classe nominale B25',
-  texte_manuel: false, date_emission: '2027-01-02', emis: true,
+  texte_manuel: false, date_emission: '2027-01-02', emis: true, antidate: false, statut: '30', statut_label: 'À imprimer', annexe: true,
+  droits: { resultats: false, commentaire: false, pv: false, avancer: false, reculer: true, imprimer: true }, historique: [],
+  visas: { laboratoire: { nom: 'H. KIHEL', le: '2027-01-01' }, controle: { nom: 'B. JADIA', le: '2027-01-02' }, direction: null },
   pv: {
     id: 1, code_client: 'TI1862', type_prelevement: null, dimension_nominale: '160*320', date_reception: '2026-12-07', heure_coulage: '15:30',
     temperature_beton: null, temperature_ambiante: 20, affaissement: 110, technicien: 'A. BRI', nombre_eprouvettes: 6,
-    infos: { fournisseur: 'SPAB', numero_bl: '67005', type_echantillon: 'Ponctuelle', methode_serrage: 'Tige de piquage', confectionne_par: 'S2G', conservation_avant_demoulage: 'Sable humide', conservation_apres_demoulage: 'Sable humide', duree_avant_demoulage: '3 j', duree_apres_demoulage: '', plage_temperature: '14/18 °C', mode_conservation_labo: 'Humidité >= 95% et T°=20°± 2°C', preparation_faces: 'A la rectifieuse', temperature_essai: '21 °C' },
+    classe_beton: 'B25', nature_controle: 'Prélèvement', type_beton: 'Livré', affaissement_type: 'reel', affaissements: [], imputations: [],
+    infos: { fournisseur: 'SPAB', numero_bl: '67005', type_echantillon: 'Ponctuelle', methode_serrage: 'Tige de piquage', confectionne_par: 'S2G', conservation_avant_demoulage: 'Sable humide', conservation_apres_demoulage: 'Sable humide', duree_avant_demoulage: '03 00 00 00', duree_apres_demoulage: '', plage_temperature: '14/18 °C', mode_conservation_labo: 'Humidité >= 95% et T°=20°± 2°C', preparation_faces: 'A la rectifieuse', temperature_essai: '21 °C' },
   },
   norme: { essai: 'NM EN 12390-3 (2021)', libelle: 'Résistance à la compression', arrondi: '0.1' },
   seuil: 25,
   eprouvettes: [
-    { numero: '0703480/4', date_essai: '2027-01-01', masse: 15.18, d1: 159.8, d2: 159.8, h1: 319.8, diametre: 159.8, hauteur: 319.8, masse_volumique: 2370, charge: 600, type_rupture: 'Correcte', etat_humidite: null, resistance: 29.84 },
-    { numero: '0703480/5', date_essai: '2027-01-01', masse: 15.17, d1: 159.9, d2: 159.9, h1: 319.9, diametre: 159.9, hauteur: 319.9, masse_volumique: 2360, charge: 560, type_rupture: 'Correcte', etat_humidite: null, resistance: 27.85 },
-    { numero: '0703480/6', date_essai: '2027-01-01', masse: 15.13, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2350, charge: 460, type_rupture: 'Correcte', etat_humidite: null, resistance: 22.88 },
+    { id: 1, age_valeur: 7, age_unite: 'J' as const, age_label: '7 J', courant: false, moyenne: 18.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null,  numero: '0703480/1', date_essai: '2026-12-11', masse: 15.2, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2360, charge: 370, type_rupture: 'Correcte', etat_humidite: null, resistance: 18.4 },
+    { id: 2, age_valeur: 7, age_unite: 'J' as const, age_label: '7 J', courant: false, moyenne: 18.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null,  numero: '0703480/2', date_essai: '2026-12-11', masse: 15.2, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2360, charge: 395, type_rupture: 'Correcte', etat_humidite: null, resistance: 19.65 },
+    { id: 3, age_valeur: 7, age_unite: 'J' as const, age_label: '7 J', courant: false, moyenne: 18.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null,  numero: '0703480/3', date_essai: '2026-12-11', masse: 15.2, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2360, charge: 376, type_rupture: 'Correcte', etat_humidite: null, resistance: 18.7 },
+    { id: 4, age_valeur: 28, age_unite: 'J' as const, age_label: '28 J', courant: true, moyenne: 26.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null, numero: '0703480/4', date_essai: '2027-01-01', masse: 15.18, d1: 159.8, d2: 159.8, h1: 319.8, diametre: 159.8, hauteur: 319.8, masse_volumique: 2370, charge: 600, type_rupture: 'Correcte', etat_humidite: null, resistance: 29.84 },
+    { id: 5, age_valeur: 28, age_unite: 'J' as const, age_label: '28 J', courant: true, moyenne: 26.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null, numero: '0703480/5', date_essai: '2027-01-01', masse: 15.17, d1: 159.9, d2: 159.9, h1: 319.9, diametre: 159.9, hauteur: 319.9, masse_volumique: 2360, charge: 560, type_rupture: 'Correcte', etat_humidite: null, resistance: 27.85 },
+    { id: 6, age_valeur: 28, age_unite: 'J' as const, age_label: '28 J', courant: true, moyenne: 26.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null, numero: '0703480/6', date_essai: '2027-01-01', masse: 15.13, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2350, charge: 460, type_rupture: 'Correcte', etat_humidite: null, resistance: 22.88 },
   ],
   statistiques: { n: 3, min: 22.88, max: 29.84, moyenne: 26.86, ecart_type: 3.58, cv: 13.3, etendue: 6.96, ratio_classe: 107.4 },
   masse_volumique_moyenne: 2360,
@@ -64,6 +70,15 @@ describe('documents béton', () => {
     expect(html).toContain('✓ Classe atteinte à 28 jours')
     expect(html.match(/<svg/g)?.length).toBe(2)
     expect(html.match(/class="bdoc-page"/g)?.length).toBe(3)
+    expect(html).toContain('semac-logo.png')
+    expect(html).toContain('3 j 00 h 00 min 00 s')
+    expect(html).toContain('18,9')            // rapport cumulatif : la série à 7 j précède celle à 28 j
+    expect(html).toContain('B. JADIA')
+    // Avant le statut 30 : ni signature ni annexe quand elle n'est pas demandée.
+    const projet = renderToStaticMarkup(<BetonRapportDocument r={{ ...rapport, statut: '10', annexe: false }} qr={null} />)
+    expect(projet).toContain('Projet — en cours de validation (statut 10)')
+    expect(projet).not.toContain('B. JADIA')
+    expect(projet.match(/class="bdoc-page"/g)?.length).toBe(2)
     sauver('rapport.html', html)
   })
 

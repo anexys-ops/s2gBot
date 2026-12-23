@@ -7,7 +7,7 @@ const TABS = [
   { to: '/beton/rapports', label: 'Rapports' },
   { to: '/beton/recap', label: 'Récapitulatif' },
   { to: '/beton/lieux', label: 'Lieux de prélèvement' },
-  { to: '/beton/parametrage', label: 'Commentaires et lieux' },
+  { to: '/beton/parametrage', label: 'Paramétrage' },
 ]
 
 /** Navigation commune aux fenêtres du module « Contrôle de béton ». */

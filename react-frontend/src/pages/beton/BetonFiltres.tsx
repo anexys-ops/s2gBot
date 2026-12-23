@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { betonApi, clientsApi, sitesApi, type BetonFiltresPv } from '../../api/client'
 import SearchableSelect from '../../components/ds/SearchableSelect'
 
-export const FILTRES_VIDES: Required<BetonFiltresPv> = { client_id: '', site_id: '', type_essai: '', type_prelevement: '', entreprise: '', du: '', au: '', numero: '' }
+export const FILTRES_VIDES: Required<BetonFiltresPv> = { antidate: '', client_id: '', site_id: '', type_essai: '', type_prelevement: '', entreprise: '', du: '', au: '', numero: '' }
 
 /** Critères communs aux fenêtres Rapports, Récapitulatif et Lieux : client, chantier, entreprise, type, prélèvement, dates. */
 export default function BetonFiltres({ value, onChange, champs }: {

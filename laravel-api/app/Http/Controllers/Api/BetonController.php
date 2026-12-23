@@ -7,6 +7,7 @@ use App\Models\BetonCommentaire;
 use App\Models\BetonLieu;
 use App\Models\BetonPv;
 use App\Models\BetonPvCommentaire;
+use App\Models\BetonReferentiel;
 use App\Services\BetonCommentaireService;
 use App\Services\BetonRapportService;
 use App\Services\BetonService;
@@ -40,9 +41,11 @@ class BetonController extends Controller
             'reception_du' => 'nullable|date',
             'reception_au' => 'nullable|date',
             'numero' => 'nullable|string|max:60',
+            'reception' => 'nullable|in:a_receptionner,receptionnes',
         ]);
 
-        return $this->guard($request, fn () => ['data' => $this->beton->list($data), 'admin' => (bool) $request->user()?->isLabAdmin()]);
+        return $this->guard($request, fn () => ['data' => $this->beton->list($data), 'admin' => (bool) $request->user()?->isLabAdmin(),
+            'peut_configurer' => $this->beton->mayConfigure($request->user())]);
     }
 
     public function show(Request $request, BetonPv $pv): JsonResponse
@@ -61,7 +64,13 @@ class BetonController extends Controller
     {
         $data = $this->validatePv($request, $pv);
 
-        return $this->guard($request, fn () => $this->beton->detail($this->beton->save($pv, $data, $request->user())));
+        return $this->guard($request, function () use ($pv, $data, $request) {
+            if (! $this->rapports->peutModifierPv($pv, $request->user())) {
+                throw new InvalidArgumentException('Ce PV a des rapports en cours de validation : il ne se modifie plus qu’aux étapes 10 et 20 du circuit, et jamais au statut 30.');
+            }
+
+            return $this->beton->detail($this->beton->save($pv, $data, $request->user()));
+        });
     }
 
     /** PUT /beton/pvs/{pv}/reception — modifier la date de réception. */
@@ -70,6 +79,14 @@ class BetonController extends Controller
         $data = $request->validate(['date_reception' => 'nullable|date']);
 
         return $this->guard($request, fn () => $this->beton->detail($this->beton->updateReception($pv, $data['date_reception'] ?? null)));
+    }
+
+    /** POST /beton/reception/valider — valider la réception de plusieurs PV (ou la rouvrir avec annuler=true). */
+    public function receptionValider(Request $request): JsonResponse
+    {
+        $data = $request->validate(['ids' => 'required|array|min:1|max:500', 'ids.*' => 'integer', 'annuler' => 'nullable|boolean']);
+
+        return $this->guard($request, fn () => ['valides' => $this->beton->validerReception($data['ids'], $request->user(), (bool) ($data['annuler'] ?? false))]);
     }
 
     public function destroy(Request $request, BetonPv $pv): JsonResponse
@@ -92,6 +109,7 @@ class BetonController extends Controller
             'lab_centre_group_id' => 'nullable|integer',
             'retards' => 'nullable|boolean',
             'historique' => 'nullable|boolean',
+            'antidate' => 'nullable|boolean',
         ]);
 
         return $this->guard($request, fn () => ['data' => $this->beton->ecrasement($data)]);
@@ -115,35 +133,93 @@ class BetonController extends Controller
     /** GET /beton/rapports — rapports par PV et par âge (séries entièrement validées). */
     public function rapportsIndex(Request $request): JsonResponse
     {
-        $data = $request->validate($this->filtresPv() + ['statut' => 'nullable|in:emis,a_emettre']);
+        $data = $request->validate($this->filtresPv() + ['statut' => ['nullable', Rule::in(array_keys(BetonPvCommentaire::STATUTS))]]);
 
         return $this->guard($request, fn () => ['data' => $this->rapports->liste($data)]);
     }
 
     public function rapportShow(Request $request, BetonPvCommentaire $rapport): JsonResponse
     {
-        return $this->guard($request, fn () => $this->rapports->detail($rapport));
+        return $this->guard($request, fn () => $this->rapports->detail($rapport, $request->user()));
     }
 
-    /** PUT /beton/rapports/{rapport} — corriger le commentaire ou la date d'émission. */
+    /** PUT /beton/rapports/{rapport} — corriger le commentaire, la date d'émission ou joindre l'annexe. */
     public function rapportUpdate(Request $request, BetonPvCommentaire $rapport): JsonResponse
     {
-        $data = $request->validate(['texte' => 'sometimes|nullable|string|max:3000', 'date_emission' => 'sometimes|nullable|date']);
+        $data = $request->validate(['texte' => 'sometimes|nullable|string|max:3000', 'date_emission' => 'sometimes|nullable|date', 'annexe' => 'sometimes|boolean']);
 
-        return $this->guard($request, fn () => $this->rapports->detail($this->rapports->modifier($rapport, $data)));
+        return $this->guard($request, fn () => $this->rapports->detail($this->rapports->modifier($rapport, $data, $request->user()), $request->user()));
     }
 
     public function rapportRegenerer(Request $request, BetonPvCommentaire $rapport): JsonResponse
     {
-        return $this->guard($request, fn () => $this->rapports->detail($this->rapports->regenerer($rapport)));
+        return $this->guard($request, fn () => $this->rapports->detail($this->rapports->regenerer($rapport, $request->user()), $request->user()));
     }
 
-    /** POST /beton/rapports/{rapport}/emettre — marquer le rapport émis (ou le rouvrir avec emis=false). */
-    public function rapportEmettre(Request $request, BetonPvCommentaire $rapport): JsonResponse
+    /** POST /beton/rapports/{rapport}/statut — avancer d'une étape du circuit (ou revenir à la précédente). */
+    public function rapportStatut(Request $request, BetonPvCommentaire $rapport): JsonResponse
     {
-        $data = $request->validate(['emis' => 'nullable|boolean']);
+        $data = $request->validate(['avancer' => 'nullable|boolean', 'note' => 'nullable|string|max:500']);
 
-        return $this->guard($request, fn () => $this->rapports->detail($this->rapports->emettre($rapport, $request->user(), (bool) ($data['emis'] ?? true))));
+        return $this->guard($request, fn () => $this->rapports->detail(
+            $this->rapports->changerStatut($rapport, $request->user(), (bool) ($data['avancer'] ?? true), $data['note'] ?? null), $request->user()));
+    }
+
+    /** PUT /beton/rapports/{rapport}/resultats — corriger les résultats d'écrasement pendant le circuit. */
+    public function rapportResultats(Request $request, BetonPvCommentaire $rapport): JsonResponse
+    {
+        $rules = ['eprouvettes' => 'required|array|min:1', 'eprouvettes.*.id' => 'required|integer'];
+        foreach (\App\Models\BetonEprouvette::MESURES as $k) {
+            $rules["eprouvettes.*.$k"] = 'nullable|numeric|min:0';
+        }
+        foreach (['etat_surface', 'type_rupture', 'etat_humidite'] as $k) {
+            $rules["eprouvettes.*.$k"] = 'nullable|string|max:60';
+        }
+        $data = $request->validate($rules);
+
+        return $this->guard($request, fn () => $this->rapports->detail($this->rapports->corrigerResultats($rapport, $data['eprouvettes'], $request->user()), $request->user()));
+    }
+
+    /** GET /beton/circuit — personnes affectées à chaque étape de validation des rapports. */
+    public function circuitShow(Request $request): JsonResponse
+    {
+        return $this->guard($request, fn () => ['circuit' => $this->rapports->circuit(), 'peut_modifier' => $this->beton->mayConfigure($request->user())]);
+    }
+
+    public function circuitUpdate(Request $request): JsonResponse
+    {
+        $data = $request->validate(['01' => 'nullable|array', '01.*' => 'integer|exists:users,id', '10' => 'nullable|array', '10.*' => 'integer|exists:users,id', '20' => 'nullable|array', '20.*' => 'integer|exists:users,id']);
+
+        return $this->guardConfig($request, fn () => ['circuit' => $this->rapports->saveCircuit($data)]);
+    }
+
+    /** GET /beton/referentiels — tables de référence du PV (entreprises, livreurs, dimensions). */
+    public function referentielsIndex(Request $request): JsonResponse
+    {
+        return $this->guard($request, fn () => ['data' => $this->beton->referentiels(), 'peut_modifier' => true]);
+    }
+
+    public function referentielStore(Request $request): JsonResponse
+    {
+        $data = $request->validate(['type' => ['required', Rule::in(array_keys(BetonReferentiel::TYPES))], 'libelle' => 'required|string|max:160', 'actif' => 'nullable|boolean']);
+
+        return $this->guard($request, fn () => $this->beton->saveReferentiel(null, $data), 201);
+    }
+
+    public function referentielUpdate(Request $request, BetonReferentiel $referentiel): JsonResponse
+    {
+        $data = $request->validate(['libelle' => 'required|string|max:160', 'actif' => 'nullable|boolean']);
+
+        return $this->guard($request, fn () => $this->beton->saveReferentiel($referentiel, $data));
+    }
+
+    public function referentielDestroy(Request $request, BetonReferentiel $referentiel): JsonResponse
+    {
+        return $this->guardConfig($request, function () use ($referentiel) {
+            $referentiel->delete();
+
+            return ['ok' => true];
+        });
     }
 
     /** GET /beton/recap — tableau récapitulatif des résultats d'écrasement. */
@@ -171,6 +247,7 @@ class BetonController extends Controller
             'type_essai' => ['nullable', Rule::in(BetonPv::TYPES)],
             'type_prelevement' => 'nullable|string|max:60',
             'entreprise' => 'nullable|string|max:160',
+            'antidate' => 'nullable|boolean',
             'du' => 'nullable|date',
             'au' => 'nullable|date',
             'numero' => 'nullable|string|max:60',
@@ -287,6 +364,22 @@ class BetonController extends Controller
             'technicien_id' => 'nullable|integer|exists:users,id',
             'entreprise' => 'nullable|string|max:160',
             'classe_beton' => 'nullable|string|max:40',
+            'classe_beton_rapport' => 'nullable|string|max:60',
+            'antidate' => 'nullable|boolean',
+            'nature_controle' => ['nullable', Rule::in(array_keys(BetonPv::NATURES_CONTROLE))],
+            'type_beton' => ['nullable', Rule::in(array_keys(BetonPv::TYPES_BETON))],
+            'composition' => 'nullable|array',
+            'composition.*.nature' => 'nullable|string|max:160',
+            'composition.*.dosage' => 'nullable|string|max:160',
+            'nombre_st' => 'nullable|integer|min:0|max:60',
+            'affaissements' => 'nullable|array|max:60',
+            'affaissements.*.st' => 'nullable|string|max:40',
+            'affaissements.*.heure' => 'nullable|string|max:20',
+            'affaissements.*.affaissement' => 'nullable|string|max:40',
+            'affaissement_type' => ['nullable', Rule::in(array_keys(BetonPv::AFFAISSEMENT_TYPES))],
+            'imputations' => 'nullable|array|max:60',
+            'imputations.*.lieu' => 'nullable|string|max:255',
+            'imputations.*.immeuble' => 'nullable|string|max:160',
             'dimension_nominale' => 'nullable|string|max:40',
             'date_prelevement' => 'required|date',
             'heure_coulage' => 'nullable|date_format:H:i',

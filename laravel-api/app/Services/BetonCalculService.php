@@ -43,7 +43,8 @@ class BetonCalculService
         $moyD = $v('d2') != 0.0
             ? ($v('d1') + $v('d2') + $v('d3') + $v('d4') + $v('d5') + $v('d6')) / 6
             : $v('d1');
-        $moyH = $v('h2') != 0.0 ? ($v('h1') + $v('h2') + $v('h3')) / 3 : $v('h1');
+        // Hauteur moyenne : (h1 + h2 + h3) / 3 si h2 et h3 sont renseignées, sinon h1 seule.
+        $moyH = $v('h2') != 0.0 && $v('h3') != 0.0 ? ($v('h1') + $v('h2') + $v('h3')) / 3 : $v('h1');
         $out['moyen_diametre'] = $moyD != 0.0 ? round($moyD, 2) : null;
         $out['moyen_hauteur'] = $moyH != 0.0 ? round($moyH, 2) : null;
 

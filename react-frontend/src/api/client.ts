@@ -5136,11 +5136,19 @@ export type BetonEcrasementRow = BetonEprouvette & {
   reference_labo: string | null
   dimension_nominale: string | null
   classe_beton: string | null
+  classe_beton_rapport: string | null
   technicien: string | null
   centre: string | null
   client: string | null
   chantier: string | null
 }
+
+export type BetonCompositionLigne = { nature: string; dosage: string }
+export type BetonAffaissementLigne = { st: string; heure: string; affaissement: string }
+export type BetonImputation = { lieu: string; immeuble: string }
+export type BetonReferentielType = 'entreprise' | 'livreur' | 'dimension'
+export type BetonReferentiel = { id: number; type: BetonReferentielType; libelle: string; actif: boolean }
+export type BetonChoix = { value: string; label: string }
 
 export type BetonPv = {
   id: number
@@ -5168,6 +5176,19 @@ export type BetonPv = {
   nombre_eprouvettes: number
   ages: string
   eprouvettes_validees: number
+  classe_beton_rapport: string | null
+  antidate: boolean
+  nature_controle: string
+  type_beton: string
+  composition: Record<string, BetonCompositionLigne>
+  nombre_st: number | null
+  affaissements: BetonAffaissementLigne[]
+  affaissement_type: string
+  imputations: BetonImputation[]
+  reception_proposee: string
+  reception_validee: boolean
+  reception_validee_le: string | null
+  verrouille: boolean
   rapport_infos?: Record<string, string>
   eprouvettes?: BetonEprouvette[]
   commentaires?: BetonPvCommentaire[]
@@ -5193,6 +5214,15 @@ export type BetonPvPayload = {
   temperature_ambiante?: number | null
   affaissement?: number | null
   notes?: string | null
+  classe_beton_rapport?: string | null
+  antidate?: boolean
+  nature_controle?: string
+  type_beton?: string
+  composition?: Record<string, BetonCompositionLigne>
+  nombre_st?: number | null
+  affaissements?: BetonAffaissementLigne[]
+  affaissement_type?: string
+  imputations?: BetonImputation[]
   rapport_infos?: Record<string, string>
   eprouvettes: Array<{ age_valeur: number; age_unite: 'J' | 'H' }>
 }
@@ -5228,7 +5258,31 @@ export type BetonRapportLigne = {
   texte_manuel: boolean
   date_emission: string | null
   emis: boolean
+  antidate: boolean
+  statut: BetonRapportStatut
+  statut_label: string
+  annexe: boolean
 }
+export type BetonRapportStatut = '01' | '10' | '20' | '30'
+export type BetonRapportDroits = { resultats: boolean; commentaire: boolean; pv: boolean; avancer: boolean; reculer: boolean; imprimer: boolean }
+export type BetonRapportEprouvette = {
+  id: number
+  numero: string
+  date_essai: string | null
+  age_valeur: number
+  age_unite: 'J' | 'H'
+  age_label: string
+  courant: boolean
+  moyenne: number | null
+  verrouille: boolean
+  etat_surface: string | null
+  diametre: number | null
+  hauteur: number | null
+  masse_volumique: number | null
+  type_rupture: string | null
+  etat_humidite: string | null
+  resistance: number | null
+} & Record<BetonMesure, number | null>
 
 export type BetonEvolutionPoint = {
   age_valeur: number
@@ -5253,24 +5307,19 @@ export type BetonRapport = BetonRapportLigne & {
     technicien: string | null
     nombre_eprouvettes: number
     infos: Record<string, string>
+    classe_beton: string | null
+    nature_controle: string
+    type_beton: string
+    affaissement_type: string
+    affaissements: BetonAffaissementLigne[]
+    imputations: BetonImputation[]
   }
   norme: { essai: string; libelle: string; arrondi: string }
   seuil: number | null
-  eprouvettes: Array<{
-    numero: string
-    date_essai: string | null
-    masse: number | null
-    d1: number | null
-    d2: number | null
-    h1: number | null
-    diametre: number | null
-    hauteur: number | null
-    masse_volumique: number | null
-    charge: number | null
-    type_rupture: string | null
-    etat_humidite: string | null
-    resistance: number | null
-  }>
+  eprouvettes: BetonRapportEprouvette[]
+  droits: BetonRapportDroits
+  visas: Record<'laboratoire' | 'controle' | 'direction', { nom: string | null; le: string | null } | null>
+  historique: Array<{ id: number; action: string; de: string | null; vers: string | null; detail: string | null; par: string | null; le: string | null }>
   statistiques: BetonStatistiques
   masse_volumique_moyenne: number | null
   evolution: BetonEvolutionPoint[]
@@ -5331,7 +5380,7 @@ export type BetonLieuPrelevement = {
   eprouvettes_validees: number
   resultats: string
 }
-export type BetonFiltresPv = { client_id?: string; site_id?: string; type_essai?: string; type_prelevement?: string; entreprise?: string; du?: string; au?: string; numero?: string }
+export type BetonFiltresPv = { antidate?: string; client_id?: string; site_id?: string; type_essai?: string; type_prelevement?: string; entreprise?: string; du?: string; au?: string; numero?: string }
 
 export type BetonPvCommentaire = {
   id: number
@@ -5369,7 +5418,20 @@ export type BetonOptions = {
   lieux: string[]
   rapport_infos_defaut: Record<string, string>
   types_controle: Array<{ value: string; label: string }>
+  natures_controle: BetonChoix[]
+  types_beton: BetonChoix[]
+  affaissement_types: BetonChoix[]
+  composition: BetonChoix[]
+  methodes_serrage: string[]
+  types_echantillon: string[]
+  preparations: string[]
+  entreprises: string[]
+  livreurs: string[]
+  dimensions: string[]
+  statuts_rapport: BetonChoix[]
 }
+export type BetonCircuit = Record<'01' | '10' | '20', number[]>
+type BetonResultatSaisi = { id: number } & Partial<Record<BetonMesure, number | null>> & { etat_surface?: string | null; type_rupture?: string | null; etat_humidite?: string | null }
 
 function betonQuery(params: Record<string, string | number | boolean | undefined | null>): string {
   const q = new URLSearchParams()
@@ -5383,24 +5445,32 @@ function betonQuery(params: Record<string, string | number | boolean | undefined
 
 export const betonApi = {
   options: () => api<BetonOptions>('/beton/options'),
-  pvs: (params: { client_id?: string; site_id?: string; du?: string; au?: string; reception_du?: string; reception_au?: string; numero?: string } = {}) =>
-    api<{ data: BetonPv[]; admin?: boolean }>(`/beton/pvs${betonQuery(params)}`),
+  pvs: (params: { client_id?: string; site_id?: string; du?: string; au?: string; reception_du?: string; reception_au?: string; numero?: string; reception?: 'a_receptionner' | 'receptionnes' } = {}) =>
+    api<{ data: BetonPv[]; admin?: boolean; peut_configurer?: boolean }>(`/beton/pvs${betonQuery(params)}`),
   pv: (id: number) => api<BetonPv>(`/beton/pvs/${id}`),
   creerPv: (payload: BetonPvPayload) => api<BetonPv>('/beton/pvs', { method: 'POST', body: JSON.stringify(payload) }),
   modifierPv: (id: number, payload: BetonPvPayload) => api<BetonPv>(`/beton/pvs/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   supprimerPv: (id: number) => api<{ ok: boolean }>(`/beton/pvs/${id}`, { method: 'DELETE' }),
   reception: (id: number, date_reception: string | null) =>
     api<BetonPv>(`/beton/pvs/${id}/reception`, { method: 'PUT', body: JSON.stringify({ date_reception }) }),
-  ecrasement: (params: { type_essai: BetonTypeEssai; du?: string; au?: string; lab_centre_group_id?: string; retards?: boolean; historique?: boolean }) =>
+  ecrasement: (params: { type_essai: BetonTypeEssai; du?: string; au?: string; lab_centre_group_id?: string; retards?: boolean; historique?: boolean; antidate?: boolean }) =>
     api<{ data: BetonEcrasementRow[] }>(`/beton/ecrasement${betonQuery(params)}`),
-  saisir: (eprouvettes: Array<{ id: number } & Partial<Record<BetonMesure, number | null>> & { etat_surface?: string | null; type_rupture?: string | null; etat_humidite?: string | null }>, valider: boolean) =>
+  saisir: (eprouvettes: BetonResultatSaisi[], valider: boolean) =>
     api<{ enregistrees: number; validees: number; commentaires: BetonPvCommentaire[] }>('/beton/ecrasement', { method: 'POST', body: JSON.stringify({ eprouvettes, valider }) }),
   rapports: (params: BetonFiltresPv & { statut?: string } = {}) => api<{ data: BetonRapportLigne[] }>(`/beton/rapports${betonQuery(params)}`),
   rapport: (id: number) => api<BetonRapport>(`/beton/rapports/${id}`),
-  modifierRapport: (id: number, payload: { texte?: string | null; date_emission?: string | null }) =>
+  modifierRapport: (id: number, payload: { texte?: string | null; date_emission?: string | null; annexe?: boolean }) =>
     api<BetonRapport>(`/beton/rapports/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   regenererRapport: (id: number) => api<BetonRapport>(`/beton/rapports/${id}/regenerer`, { method: 'POST' }),
-  emettreRapport: (id: number, emis: boolean) => api<BetonRapport>(`/beton/rapports/${id}/emettre`, { method: 'POST', body: JSON.stringify({ emis }) }),
+  statutRapport: (id: number, avancer: boolean, note?: string) => api<BetonRapport>(`/beton/rapports/${id}/statut`, { method: 'POST', body: JSON.stringify({ avancer, note: note || null }) }),
+  corrigerResultats: (id: number, eprouvettes: BetonResultatSaisi[]) => api<BetonRapport>(`/beton/rapports/${id}/resultats`, { method: 'PUT', body: JSON.stringify({ eprouvettes }) }),
+  validerReception: (ids: number[], annuler = false) => api<{ valides: number }>('/beton/reception/valider', { method: 'POST', body: JSON.stringify({ ids, annuler }) }),
+  circuit: () => api<{ circuit: BetonCircuit; peut_modifier: boolean }>('/beton/circuit'),
+  modifierCircuit: (circuit: BetonCircuit) => api<{ circuit: BetonCircuit }>('/beton/circuit', { method: 'PUT', body: JSON.stringify(circuit) }),
+  referentiels: () => api<{ data: BetonReferentiel[] }>('/beton/referentiels'),
+  creerReferentiel: (type: BetonReferentielType, libelle: string) => api<BetonReferentiel>('/beton/referentiels', { method: 'POST', body: JSON.stringify({ type, libelle }) }),
+  modifierReferentiel: (id: number, payload: { libelle: string; actif: boolean }) => api<BetonReferentiel>(`/beton/referentiels/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  supprimerReferentiel: (id: number) => api<{ ok: boolean }>(`/beton/referentiels/${id}`, { method: 'DELETE' }),
   recap: (params: BetonFiltresPv = {}) => api<BetonRecap>(`/beton/recap${betonQuery(params)}`),
   lieuxPrelevement: (params: BetonFiltresPv = {}) => api<{ data: BetonLieuPrelevement[] }>(`/beton/lieux-prelevement${betonQuery(params)}`),
   commentaires: () => api<{ data: BetonCommentaire[]; peut_modifier: boolean }>('/beton/commentaires'),

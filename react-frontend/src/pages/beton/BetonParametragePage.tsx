@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { betonApi, type BetonCommentaire, type BetonCommentairePayload, type BetonLieu, type BetonOptions } from '../../api/client'
+import { betonApi, type BetonCircuit, type BetonCommentaire, type BetonCommentairePayload, type BetonLieu, type BetonOptions, type BetonReferentiel, type BetonReferentielType } from '../../api/client'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import Modal from '../../components/Modal'
 import BetonTabs from './BetonTabs'
@@ -9,24 +9,34 @@ const VIDE: BetonCommentairePayload = {
   code: '', libelle: '', type_controle: 'CP', classe_beton: null, age_valeur: 28, age_unite: 'J', valeur_min: 0, valeur_max: 0, position: null, actif: true,
 }
 
+type Vue = 'commentaires' | 'lieux' | 'entreprise' | 'livreur' | 'dimension' | 'circuit'
+const VUES: Array<[Vue, string]> = [['commentaires', 'Commentaires automatiques'], ['lieux', 'Lieux de prélèvement'], ['entreprise', 'Entreprises'],
+  ['livreur', 'Livreurs de béton'], ['dimension', 'Dimensions nominales'], ['circuit', 'Circuit de validation']]
+const TABLES: Record<BetonReferentielType, { un: string; exemple: string }> = {
+  entreprise: { un: 'Nouvelle entreprise', exemple: 'SOLAFAK' },
+  livreur: { un: 'Nouveau livreur', exemple: 'SPAB' },
+  dimension: { un: 'Nouvelle dimension', exemple: '110*220' },
+}
+
 /** Contrôle de béton — paramétrage : commentaires automatiques (par critères) et lieux de prélèvement. */
 export default function BetonParametragePage() {
-  const [vue, setVue] = useState<'commentaires' | 'lieux'>('commentaires')
+  const [vue, setVue] = useState<Vue>('commentaires')
   const { data: options } = useQuery({ queryKey: ['beton', 'options'], queryFn: betonApi.options })
 
   return (
     <ModuleEntityShell
       breadcrumbs={[{ label: 'Accueil', to: '/' }, { label: 'Laboratoire' }, { label: 'Contrôle de béton' }]}
       moduleBarLabel="Laboratoire — Contrôle de béton"
-      title="Commentaires et lieux"
+      title="Paramétrage du contrôle de béton"
       subtitle="Le commentaire d’un PV est choisi d’après le type de contrôle, la classe, l’âge et la résistance moyenne, dès que toutes les éprouvettes d’un âge sont validées."
     >
       <BetonTabs />
-      <div className="crud-actions" style={{ marginBottom: '0.75rem' }}>
-        <button type="button" className={`beton-type${vue === 'commentaires' ? ' beton-type--active' : ''}`} onClick={() => setVue('commentaires')}>Commentaires automatiques</button>
-        <button type="button" className={`beton-type${vue === 'lieux' ? ' beton-type--active' : ''}`} onClick={() => setVue('lieux')}>Lieux de prélèvement</button>
+      <div className="crud-actions" style={{ marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+        {VUES.map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={vue === k} className={`beton-type${vue === k ? ' beton-type--active' : ''}`} onClick={() => setVue(k)}>{label}</button>
+        ))}
       </div>
-      {vue === 'commentaires' ? <Commentaires options={options} /> : <Lieux />}
+      {vue === 'commentaires' ? <Commentaires options={options} /> : vue === 'lieux' ? <Lieux /> : vue === 'circuit' ? <Circuit options={options} /> : <Table key={vue} type={vue} />}
     </ModuleEntityShell>
   )
 }
@@ -313,6 +323,131 @@ function Lieux() {
         </section>
       )}
       <p className="muted" style={{ marginTop: '0.5rem' }}>{rows.length} lieu(x) sur {all.length}. Le lieu reste modifiable librement dans le PV.</p>
+    </>
+  )
+}
+
+/** Table de référence du PV (entreprises, livreurs, dimensions) : ajout, renommage, masquage, suppression. */
+function Table({ type }: { type: BetonReferentielType }) {
+  const qc = useQueryClient()
+  const [nouveau, setNouveau] = useState('')
+  const [editing, setEditing] = useState<{ id: number; libelle: string } | null>(null)
+  const { data, isLoading, error } = useQuery({ queryKey: ['beton', 'referentiels'], queryFn: betonApi.referentiels })
+  const rows = useMemo(() => (data?.data ?? []).filter((r) => r.type === type), [data, type])
+  const refresh = () => qc.invalidateQueries({ queryKey: ['beton'] })
+  const add = useMutation({ mutationFn: () => betonApi.creerReferentiel(type, nouveau.trim()), onSuccess: () => { setNouveau(''); refresh() } })
+  const update = useMutation({
+    mutationFn: (r: BetonReferentiel) => betonApi.modifierReferentiel(r.id, { libelle: r.libelle, actif: r.actif }),
+    onSuccess: () => { setEditing(null); refresh() },
+  })
+  const remove = useMutation({ mutationFn: (id: number) => betonApi.supprimerReferentiel(id), onSuccess: refresh })
+  const erreur = error ?? add.error ?? update.error ?? remove.error
+
+  return (
+    <>
+      <section className="card" style={{ padding: '0.75rem 1rem', marginBottom: '1rem' }}>
+        <form className="form-group" style={{ maxWidth: '32rem' }} onSubmit={(e) => { e.preventDefault(); if (nouveau.trim()) add.mutate() }}>
+          <label htmlFor="beton-nouvelle-valeur">{TABLES[type].un}</label>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <input id="beton-nouvelle-valeur" value={nouveau} maxLength={160} placeholder={TABLES[type].exemple} onChange={(e) => setNouveau(e.target.value)} />
+            <button type="submit" className="btn btn-primary btn-sm" disabled={add.isPending || !nouveau.trim()}>Ajouter</button>
+          </div>
+        </form>
+      </section>
+      {erreur ? <p className="error">{(erreur as Error).message}</p> : null}
+      {isLoading ? <p className="muted">Chargement…</p> : (
+        <section className="card card--flush">
+          <div className="table-wrap">
+            <table className="data-table data-table--compact">
+              <thead><tr><th>Libellé</th><th>État</th><th aria-label="Actions" /></tr></thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <tr><td colSpan={3} className="muted" style={{ textAlign: 'center', padding: '1.5rem' }}>Table vide : ajoutez une première valeur.</td></tr>
+                ) : rows.map((r) => (
+                  <tr key={r.id} style={r.actif ? undefined : { opacity: 0.55 }}>
+                    <td>
+                      {editing?.id === r.id ? (
+                        <input value={editing.libelle} maxLength={160} aria-label="Libellé" autoFocus onChange={(e) => setEditing({ id: r.id, libelle: e.target.value })} />
+                      ) : r.libelle}
+                    </td>
+                    <td>{r.actif ? 'Proposé à la saisie' : 'Masqué'}</td>
+                    <td className="data-table__actions">
+                      {editing?.id === r.id ? (
+                        <>
+                          <button type="button" className="btn btn-primary btn-sm" disabled={update.isPending || !editing.libelle.trim()} onClick={() => update.mutate({ ...r, libelle: editing.libelle.trim() })}>Enregistrer</button>
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(null)}>Annuler</button>
+                        </>
+                      ) : (
+                        <>
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing({ id: r.id, libelle: r.libelle })}>Modifier</button>
+                          <button type="button" className="btn btn-secondary btn-sm" disabled={update.isPending} onClick={() => update.mutate({ ...r, actif: !r.actif })}>{r.actif ? 'Masquer' : 'Proposer'}</button>
+                          <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => { if (window.confirm(`Supprimer « ${r.libelle} » ? Les PV déjà saisis gardent leur valeur.`)) remove.mutate(r.id) }}>Supprimer</button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      <p className="muted" style={{ marginTop: '0.5rem' }}>Ces valeurs sont proposées à la saisie du PV, où un bouton « + » permet aussi d’en ajouter.</p>
+    </>
+  )
+}
+
+const ETAPES: Array<['01' | '10' | '20', string, string]> = [
+  ['01', 'Responsable laboratoire', 'Corrige les résultats d’écrasement et le commentaire, puis passe le rapport au statut 10.'],
+  ['10', 'Responsable contrôle', 'Corrige le PV, les résultats et le commentaire, puis passe le rapport au statut 20.'],
+  ['20', 'Directeur technique', 'Corrige le PV, les résultats et le commentaire, puis passe le rapport au statut 30 (à imprimer).'],
+]
+
+/** Circuit de validation des rapports : qui intervient à chaque étape. */
+function Circuit({ options }: { options?: BetonOptions }) {
+  const qc = useQueryClient()
+  const { data, isLoading, error } = useQuery({ queryKey: ['beton', 'circuit'], queryFn: betonApi.circuit })
+  const [edition, setEdition] = useState<BetonCircuit | null>(null)
+  const circuit = edition ?? data?.circuit ?? { '01': [], '10': [], '20': [] }
+  const peutModifier = data?.peut_modifier ?? false
+  const save = useMutation({
+    mutationFn: () => betonApi.modifierCircuit(circuit),
+    onSuccess: () => { setEdition(null); qc.invalidateQueries({ queryKey: ['beton', 'circuit'] }) },
+  })
+  const basculer = (etape: '01' | '10' | '20', id: number) => setEdition({
+    ...circuit,
+    [etape]: circuit[etape].includes(id) ? circuit[etape].filter((x) => x !== id) : [...circuit[etape], id],
+  })
+
+  if (isLoading) return <p className="muted">Chargement…</p>
+  return (
+    <>
+      {error ? <p className="error">{(error as Error).message}</p> : null}
+      {save.error ? <p className="error">{(save.error as Error).message}</p> : null}
+      <p className="muted" style={{ marginTop: 0 }}>
+        Un rapport suit le circuit 01 → 10 → 20 → 30. Cochez les personnes qui interviennent à chaque étape. Tant qu’aucune personne n’est cochée pour une étape, les responsables y interviennent. L’administration du laboratoire peut toujours intervenir. Au statut 30, le rapport est verrouillé, signé et imprimable.
+      </p>
+      <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+        {ETAPES.map(([k, titre, role]) => (
+          <section className="card" key={k} style={{ padding: '0.85rem 1rem' }}>
+            <h3 className="ds-form-section__title"><span className="beton-statut">{k}</span> {titre}</h3>
+            <p className="muted" style={{ fontSize: '0.8rem' }}>{role}</p>
+            <div style={{ display: 'grid', gap: '0.3rem', maxHeight: '18rem', overflow: 'auto' }}>
+              {(options?.techniciens ?? []).map((u) => (
+                <label key={u.id} className="pdf-layout-editor__check">
+                  <input type="checkbox" checked={circuit[k].includes(u.id)} disabled={!peutModifier} onChange={() => basculer(k, u.id)} /> {u.name}
+                </label>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      {peutModifier ? (
+        <div className="crud-actions" style={{ marginTop: '0.75rem' }}>
+          <button type="button" className="btn btn-primary btn-sm" disabled={!edition || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Enregistrement…' : 'Enregistrer le circuit'}</button>
+          {edition ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEdition(null)}>Annuler</button> : null}
+        </div>
+      ) : null}
     </>
   )
 }

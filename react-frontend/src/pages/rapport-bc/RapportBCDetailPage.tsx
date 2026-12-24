@@ -175,6 +175,12 @@ export default function RapportBCDetailPage() {
   if (isLoading) return <div style={{ padding: 32, color: '#6b7280' }}>Chargement…</div>
   if (!rapport) return <div style={{ padding: 32, color: '#ef4444' }}>Rapport introuvable.</div>
 
+  // Circuit de validation paramétré : droits de modification et d'impression du statut, statuts accessibles.
+  const circuit = rapport.circuit
+  const peutModifier = circuit?.modification ?? true
+  const peutImprimer = circuit?.impression ?? true
+  const transitions = circuit?.transitions ?? []
+
   const startEdit = () => {
     setEditTitre(rapport.titre ?? '')
     setEditNotes(rapport.notes ?? '')
@@ -183,7 +189,7 @@ export default function RapportBCDetailPage() {
   }
 
   const saveEdit = () => {
-    updateMut.mutate({ titre: editTitre || undefined, notes: editNotes || undefined, statut: editStatut })
+    updateMut.mutate(peutModifier ? { titre: editTitre || undefined, notes: editNotes || undefined, statut: editStatut } : { statut: editStatut })
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -245,7 +251,7 @@ export default function RapportBCDetailPage() {
           {rapport.reference_rapport && <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>{rapport.numero}</div>}
           {rapport.titre && <div style={{ fontSize: '1rem', color: '#374151', marginTop: 4 }}>{rapport.titre}</div>}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8 }}>
-            <StatutBadge statut={rapport.statut} />
+            {circuit?.parametre ? <StatusBadge variant="info">{circuit.statut_label}</StatusBadge> : <StatutBadge statut={rapport.statut} />}
             {rapport.bon_commande && (
               <span style={{ fontSize: '0.78rem', color: '#6b7280' }}>BC : {rapport.bon_commande.numero}</span>
             )}
@@ -283,33 +289,40 @@ export default function RapportBCDetailPage() {
               </button>
             </>
           )}
-          <button
-            onClick={() => void rapportBCApi.openFile(rapportBCApi.finalPdfPath(rapport.id), 'rapport.pdf', 'print')}
-            title="Imprime le document complet : page de garde + rapport"
-            style={{ padding: '7px 14px', background: '#f3f4f6', border: '1px solid #d1d5db', borderRadius: 6, cursor: 'pointer', fontWeight: 600 }}
-          >
-            🖨 Imprimer PDF
-          </button>
-          <button onClick={startEdit} style={{ padding: '7px 14px', background: '#f3f4f6', border: '1px solid #d1d5db', borderRadius: 6, cursor: 'pointer', fontWeight: 600 }}>
-            Modifier
-          </button>
-          <button
-            onClick={() => { if (window.confirm('Supprimer ce rapport ?')) deleteMut.mutate() }}
-            style={{ padding: '7px 14px', background: '#fee2e2', border: '1px solid #fca5a5', borderRadius: 6, cursor: 'pointer', color: '#dc2626', fontWeight: 600 }}
-          >
-            Supprimer
-          </button>
+          {peutImprimer && (
+            <button
+              onClick={() => void rapportBCApi.openFile(rapportBCApi.finalPdfPath(rapport.id), 'rapport.pdf', 'print')}
+              title="Imprime le document complet : page de garde + rapport"
+              style={{ padding: '7px 14px', background: '#f3f4f6', border: '1px solid #d1d5db', borderRadius: 6, cursor: 'pointer', fontWeight: 600 }}
+            >
+              🖨 Imprimer PDF
+            </button>
+          )}
+          {(peutModifier || transitions.length > 0) && (
+            <button onClick={startEdit} style={{ padding: '7px 14px', background: '#f3f4f6', border: '1px solid #d1d5db', borderRadius: 6, cursor: 'pointer', fontWeight: 600 }}>
+              {peutModifier ? 'Modifier' : 'Changer le statut'}
+            </button>
+          )}
+          {peutModifier && (
+            <button
+              onClick={() => { if (window.confirm('Supprimer ce rapport ?')) deleteMut.mutate() }}
+              style={{ padding: '7px 14px', background: '#fee2e2', border: '1px solid #fca5a5', borderRadius: 6, cursor: 'pointer', color: '#dc2626', fontWeight: 600 }}
+            >
+              Supprimer
+            </button>
+          )}
         </div>
       </div>
 
       {/* Edition inline */}
       {editing && (
         <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 8, padding: 16, marginBottom: 20 }}>
-          <div style={{ fontWeight: 700, marginBottom: 12 }}>Modifier le rapport</div>
+          <div style={{ fontWeight: 700, marginBottom: 12 }}>{peutModifier ? 'Modifier le rapport' : 'Changer le statut du rapport'}</div>
+          {updateMut.error ? <p className="error" role="alert">{(updateMut.error as Error).message}</p> : null}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div>
               <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#374151' }}>Titre</label>
-              <input type="text" value={editTitre} onChange={(e) => setEditTitre(e.target.value)}
+              <input type="text" value={editTitre} disabled={!peutModifier} onChange={(e) => setEditTitre(e.target.value)}
                 style={{ display: 'block', width: '100%', marginTop: 4, padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6, boxSizing: 'border-box' }} />
             </div>
             <div>
@@ -317,17 +330,24 @@ export default function RapportBCDetailPage() {
               <select value={editStatut} onChange={(e) => setEditStatut(e.target.value)}
                 style={{ display: 'block', width: '100%', marginTop: 4, padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6 }}
               >
-                {statuts.map((s) => {
+                {circuit?.parametre ? (
+                  <>
+                    <option value={rapport.statut}>{circuit.statut_label}</option>
+                    {transitions.map((t) => <option key={t.code} value={t.code}>{t.libelle}</option>)}
+                  </>
+                ) : statuts.map((s) => {
                   const isPublishStatut = PUBLISH_STATUTS.includes(s)
                   if (isPublishStatut && !canPublish) return null
                   return <option key={s} value={s}>{rapportBcStatutBadgeProps(s).label}</option>
                 })}
               </select>
-              {!canPublish && <div style={{ fontSize: '0.72rem', color: '#9ca3af', marginTop: 4 }}>Les statuts Validé et Archivé sont réservés aux administrateurs.</div>}
+              {circuit?.parametre
+                ? <div style={{ fontSize: '0.72rem', color: '#9ca3af', marginTop: 4 }}>Statuts proposés : ceux que le circuit de validation autorise à votre groupe.{!peutModifier ? ' Ce statut n’autorise pas la modification : seul le statut peut changer.' : ''}</div>
+                : !canPublish && <div style={{ fontSize: '0.72rem', color: '#9ca3af', marginTop: 4 }}>Les statuts Validé et Archivé sont réservés aux administrateurs.</div>}
             </div>
             <div>
               <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#374151' }}>Notes</label>
-              <textarea value={editNotes} onChange={(e) => setEditNotes(e.target.value)} rows={3}
+              <textarea value={editNotes} disabled={!peutModifier} onChange={(e) => setEditNotes(e.target.value)} rows={3}
                 style={{ display: 'block', width: '100%', marginTop: 4, padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6, boxSizing: 'border-box', resize: 'vertical' }} />
             </div>
           </div>
@@ -356,13 +376,13 @@ export default function RapportBCDetailPage() {
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowReferencer(true)}>Référencer</button>
             ) : null}
             {/* V9 n° 2 : un seul PDF, page de garde du type choisi + rapport joint. */}
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rapportBCApi.openFile(rapportBCApi.finalPdfPath(rapport.id), `Rapport-${(rapport.reference_rapport ?? rapport.numero).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf`)}>
+            {peutImprimer ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rapportBCApi.openFile(rapportBCApi.finalPdfPath(rapport.id), `Rapport-${(rapport.reference_rapport ?? rapport.numero).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf`)}>
               Télécharger le rapport final
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rapportBCApi.openFile(`/rapport-bc/${rapport.id}/page-garde`, `Page-de-garde-${(rapport.reference_rapport ?? rapport.numero).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf`)}>
+            </button> : null}
+            {peutImprimer ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rapportBCApi.openFile(`/rapport-bc/${rapport.id}/page-garde`, `Page-de-garde-${(rapport.reference_rapport ?? rapport.numero).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf`)}>
               Télécharger la page de garde
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={openSignaletique}>Modifier la signalétique</button>
+            </button> : null}
+            {peutModifier ? <button type="button" className="btn btn-secondary btn-sm" onClick={openSignaletique}>Modifier la signalétique</button> : null}
           </div>
         </div>
         <div className="form-grid-2" style={{ fontSize: '0.85rem' }}>

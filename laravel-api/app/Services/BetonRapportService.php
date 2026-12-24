@@ -42,86 +42,114 @@ class BetonRapportService
         BetonPv::TYPE_FLEXION => ['essai' => 'NM EN 12390-5 (2021)', 'libelle' => 'Résistance à la flexion', 'arrondi' => '0.1'],
     ];
 
-    /** Étapes du circuit auxquelles une personne doit être affectée (30 = verrouillé, plus personne ne modifie). */
-    public const ETAPES = ['01', '10', '20'];
+    private const SIGNATAIRES_KEY = 'beton_signataires';
 
-    private const CIRCUIT_KEY = 'beton_circuit';
+    /** Fonctions imprimées par défaut sous les deux signatures du rapport. */
+    private const FONCTIONS = ['page1' => 'Responsable Activité Contrôle & Pilotage Technique', 'page2' => 'Chef Division Laboratoire'];
 
     public function __construct(
         private readonly BetonCommentaireService $commentaires,
         private readonly BetonCalculService $calcul,
+        private readonly CircuitService $circuit,
     ) {}
 
     /**
-     * Personnes affectées à chaque étape du circuit (identifiants d'utilisateurs).
+     * Signataires des rapports par centre (clé = identifiant du centre, ou « defaut ») : pour chaque page,
+     * la fonction, le nom et la date de dépôt de la signature — ce que contient le QR code de la page.
      *
-     * @return array<string, array<int, int>>
+     * @return array<string, array<string, array<string, string>>>
      */
-    public function circuit(): array
+    public function signataires(): array
     {
-        $cfg = ModuleSetting::query()->where('module_key', self::CIRCUIT_KEY)->value('settings') ?? [];
+        $cfg = ModuleSetting::query()->where('module_key', self::SIGNATAIRES_KEY)->value('settings') ?? [];
+        $out = [];
+        foreach (['defaut' => $cfg['defaut'] ?? []] + $cfg as $centre => $pages) {
+            $out[(string) $centre] = $this->signatairesNormalises((array) $pages);
+        }
 
-        return collect(self::ETAPES)->mapWithKeys(fn ($e) => [$e => array_values(array_map('intval', (array) ($cfg[$e] ?? [])))])->all();
+        return $out;
     }
 
     /** @param  array<string, mixed>  $data */
-    public function saveCircuit(array $data): array
+    public function saveSignataires(array $data): array
     {
-        $cfg = collect(self::ETAPES)->mapWithKeys(fn ($e) => [$e => array_values(array_unique(array_map('intval', (array) ($data[$e] ?? []))))])->all();
-        ModuleSetting::query()->updateOrCreate(['module_key' => self::CIRCUIT_KEY], ['settings' => $cfg]);
+        $cfg = [];
+        foreach ($data as $centre => $pages) {
+            $cfg[(string) $centre] = $this->signatairesNormalises((array) $pages);
+        }
+        ModuleSetting::query()->updateOrCreate(['module_key' => self::SIGNATAIRES_KEY], ['settings' => $cfg]);
 
-        return $cfg;
+        return $this->signataires();
+    }
+
+    /** Signataires applicables à un PV : ceux de son centre, complétés par les valeurs par défaut. */
+    public function signatairesPour(BetonPv $pv): array
+    {
+        $tous = $this->signataires();
+        $centre = $tous[(string) $pv->lab_centre_group_id] ?? [];
+        $out = [];
+        foreach (['page1', 'page2'] as $page) {
+            $choisi = ($centre[$page]['nom'] ?? '') !== '' ? $centre[$page] : $tous['defaut'][$page];
+            $out[$page] = $choisi + ['qr' => $choisi['nom'] !== ''
+                ? "Fonction : {$choisi['fonction']}\nNom : {$choisi['nom']}\nDate de dépôt : ".($choisi['date_depot'] !== '' ? \Illuminate\Support\Carbon::parse($choisi['date_depot'])->format('d/m/Y') : '—')
+                : null];
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, array<string, string>> */
+    private function signatairesNormalises(array $pages): array
+    {
+        $out = [];
+        foreach (['page1', 'page2'] as $page) {
+            $date = trim((string) ($pages[$page]['date_depot'] ?? ''));
+            $out[$page] = [
+                'fonction' => trim((string) ($pages[$page]['fonction'] ?? '')) ?: self::FONCTIONS[$page],
+                'nom' => trim((string) ($pages[$page]['nom'] ?? '')),
+                'date_depot' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : '',
+            ];
+        }
+
+        return $out;
     }
 
     /**
-     * Qui intervient à une étape : l'administration du laboratoire toujours ; sinon les personnes affectées à l'étape,
-     * ou les responsables tant que personne n'y est affecté.
-     */
-    public function peutAgir(?User $user, string $statut): bool
-    {
-        if (! $user || ! in_array($statut, self::ETAPES, true)) {
-            return false;
-        }
-        if ($user->isLabAdmin()) {
-            return true;
-        }
-        $affectes = $this->circuit()[$statut];
-
-        return $affectes !== [] ? in_array($user->id, $affectes, true) : $user->isResponsable();
-    }
-
-    /**
-     * Droits de l'utilisateur sur un rapport selon son statut.
+     * Droits de l'utilisateur sur un rapport selon son statut dans le circuit paramétré.
      *
-     * @return array<string, bool>
+     * @return array<string, mixed>
      */
     public function droits(BetonPvCommentaire $r, ?User $user): array
     {
-        $agit = $this->peutAgir($user, $r->statut);
+        $statut = $this->circuit->statutOuPremier('beton', $r->statut);
+        $traite = $this->circuit->peutTraiter('beton', $statut['code'], $user);
 
         return [
-            'resultats' => $agit,
-            'commentaire' => $agit,
-            'pv' => $agit && in_array($r->statut, ['10', '20'], true),
-            'avancer' => $agit,
-            'reculer' => ($agit && $r->statut !== '01') || ($r->statut === '30' && $this->peutAgir($user, '20')),
-            'imprimer' => $r->statut === '30',
+            'resultats' => $statut['modification'] && $traite,
+            'commentaire' => $statut['modification'] && $traite,
+            'pv' => $statut['modification_pv'] && $traite,
+            'imprimer' => $this->circuit->peutImprimer('beton', $statut['code'], $user),
+            'traiter' => $traite,
+            'transitions' => $this->circuit->transitions('beton', $statut['code'], $user),
         ];
     }
 
-    /** Un PV dont le circuit a commencé ne se modifie plus que par la personne chargée d'un de ses rapports à l'étape 10 ou 20 (jamais au statut 30). */
+    /**
+     * Un PV dont le circuit a commencé ne se modifie plus que par la personne qui traite un de ses rapports à un
+     * statut autorisant la modification du PV — et plus du tout dès qu'un rapport est à un statut verrouillé.
+     */
     public function peutModifierPv(BetonPv $pv, ?User $user): bool
     {
         $statuts = $pv->commentaires()->pluck('statut');
         if ($statuts->isEmpty()) {
             return true;
         }
-
-        if ($statuts->contains('30')) {
+        if ($statuts->intersect($this->circuit->codesVerrouilles('beton'))->isNotEmpty()) {
             return false;
         }
 
-        return (bool) $user?->isLabAdmin() || $statuts->contains(fn ($st) => in_array($st, ['10', '20'], true) && $this->peutAgir($user, $st));
+        return (bool) $user?->isLabAdmin() || $statuts->contains(fn ($st) => ($this->circuit->statut('beton', $st)['modification_pv'] ?? false)
+            && $this->circuit->peutTraiter('beton', $st, $user));
     }
 
     private function journal(BetonPvCommentaire $r, ?User $user, string $action, ?string $detail = null, ?string $de = null, ?string $vers = null): void
@@ -157,6 +185,10 @@ class BetonRapportService
         if (! empty($filters['statut'])) {
             $q->where('statut', $filters['statut']);
         }
+        // Statuts que l'utilisateur n'a pas le droit de consulter.
+        if (($masques = $this->circuit->codesMasques('beton', $filters['_user'] ?? null)) !== []) {
+            $q->whereNotIn('statut', $masques);
+        }
 
         return $q->orderByDesc('updated_at')->limit(500)->get()->map(fn (BetonPvCommentaire $r) => $this->ligne($r));
     }
@@ -174,18 +206,14 @@ class BetonRapportService
             ->sortBy(fn (BetonEprouvette $e) => [self::heures($e->age_valeur, $e->age_unite), $e->ordre])->values();
         $moyennes = $cumul->groupBy(fn (BetonEprouvette $e) => $e->age_unite.'|'.$e->age_valeur)
             ->map(fn (Collection $g) => $this->commentaires->moyenne($pv->type_essai, $g->pluck('resistance')));
-        $verrous = $pv->commentaires()->where('statut', '30')->get(['age_valeur', 'age_unite'])
+        $verrous = $pv->commentaires()->whereIn('statut', $this->circuit->codesVerrouilles('beton'))->get(['age_valeur', 'age_unite'])
             ->map(fn ($c) => $c->age_unite.'|'.$c->age_valeur)->all();
         $seuil = $this->commentaires->seuilClasse($pv->classe_beton);
         $norme = self::NORMES[$pv->type_essai] ?? self::NORMES[BetonPv::TYPE_COMPRESSION];
 
-        // Visas : la dernière personne ayant validé chaque étape (affichés sur le rapport une fois au statut 30).
-        $visas = $r->historiques()->where('action', 'validation')->with('user:id,name')->get()->unique('de')
-            ->mapWithKeys(fn (BetonRapportHistorique $h) => ['e'.$h->de => ['nom' => $h->user?->name, 'le' => $h->created_at?->toDateString()]]);
-
         return $this->ligne($r) + [
             'droits' => $this->droits($r, $user),
-            'visas' => ['laboratoire' => $visas['e01'] ?? null, 'controle' => $visas['e10'] ?? null, 'direction' => $visas['e20'] ?? null],
+            'signataires' => $this->signatairesPour($pv),
             'historique' => $r->historiques()->with('user:id,name')->limit(60)->get()->map(fn (BetonRapportHistorique $h) => [
                 'id' => $h->id, 'action' => $h->action, 'de' => $h->de, 'vers' => $h->vers, 'detail' => $h->detail,
                 'par' => $h->user?->name, 'le' => $h->created_at?->toIso8601String(),
@@ -246,9 +274,7 @@ class BetonRapportService
     public function modifier(BetonPvCommentaire $r, array $data, ?User $user = null): BetonPvCommentaire
     {
         if (! $this->droits($r, $user)['commentaire']) {
-            throw new InvalidArgumentException($r->statut === '30'
-                ? 'Ce rapport est au statut 30 : il est verrouillé.'
-                : 'Vous n’intervenez pas à cette étape de validation du rapport.');
+            throw new InvalidArgumentException($this->refus($r));
         }
         if (array_key_exists('annexe', $data)) {
             $r->annexe = (bool) $data['annexe'];
@@ -280,35 +306,38 @@ class BetonRapportService
         return $this->commentaires->generer($r->pv, $r->age_valeur, $r->age_unite) ?? $r;
     }
 
-    /**
-     * Fait avancer le rapport d'une étape (01 → 10 → 20 → 30) ou le renvoie à l'étape précédente.
-     * Au statut 30, le rapport est verrouillé, signé et imprimable.
-     */
-    public function changerStatut(BetonPvCommentaire $r, User $user, bool $avancer = true, ?string $note = null): BetonPvCommentaire
+    /** Message de refus : statut qui n'autorise pas la modification, ou utilisateur hors des groupes du statut. */
+    private function refus(BetonPvCommentaire $r): string
     {
-        $ordre = array_map('strval', array_keys(BetonPvCommentaire::STATUTS));
-        $i = array_search($r->statut, $ordre, true);
-        $droits = $this->droits($r, $user);
-        if ($avancer) {
-            if (! $droits['avancer']) {
-                throw new InvalidArgumentException($r->statut === '30' ? 'Ce rapport est déjà au statut 30.' : 'Vous n’intervenez pas à cette étape de validation du rapport.');
-            }
-            if (! $r->texte) {
-                throw new InvalidArgumentException('Renseignez le commentaire avant de valider le rapport.');
-            }
-            $vers = $ordre[$i + 1];
-        } else {
-            if (! $droits['reculer']) {
-                throw new InvalidArgumentException('Vous ne pouvez pas renvoyer ce rapport à l’étape précédente.');
-            }
-            $vers = $ordre[$i - 1];
+        $statut = $this->circuit->statutOuPremier('beton', $r->statut);
+
+        return $statut['modification']
+            ? "Votre groupe ne traite pas le statut {$statut['code']} — {$statut['libelle']}."
+            : "Le statut {$statut['code']} — {$statut['libelle']} n'autorise pas la modification.";
+    }
+
+    /**
+     * Fait passer le rapport à un autre statut, si le circuit paramétré autorise cette transition à l'utilisateur.
+     * Un statut sans droit de modification verrouille le rapport (date de verrouillage conservée).
+     */
+    public function changerStatut(BetonPvCommentaire $r, User $user, string $vers, ?string $note = null): BetonPvCommentaire
+    {
+        $de = $this->circuit->statutOuPremier('beton', $r->statut)['code'];
+        if (! $this->circuit->transitionAutorisee('beton', $de, $vers, $user)) {
+            throw new InvalidArgumentException("Vous ne pouvez pas faire passer ce rapport du statut {$de} au statut {$vers}.");
         }
-        $de = $r->statut;
+        $cible = $this->circuit->statut('beton', $vers);
+        $ordre = array_column($this->circuit->statuts('beton'), 'code');
+        $avance = array_search($vers, $ordre, true) > array_search($de, $ordre, true);
+        if ($avance && ! $r->texte) {
+            throw new InvalidArgumentException('Renseignez le commentaire avant de valider le rapport.');
+        }
+        $verrou = ! $cible['modification'];
         $r->statut = $vers;
-        $r->emis_at = $vers === '30' ? now() : null;
-        $r->emis_par = $vers === '30' ? $user->id : null;
+        $r->emis_at = $verrou ? now() : null;
+        $r->emis_par = $verrou ? $user->id : null;
         $r->save();
-        $this->journal($r, $user, $avancer ? 'validation' : 'renvoi', $note, $de, $vers);
+        $this->journal($r, $user, $avance ? 'validation' : 'renvoi', $note, $de, $vers);
 
         return $r;
     }
@@ -322,15 +351,13 @@ class BetonRapportService
     public function corrigerResultats(BetonPvCommentaire $r, array $items, User $user): BetonPvCommentaire
     {
         if (! $this->droits($r, $user)['resultats']) {
-            throw new InvalidArgumentException($r->statut === '30'
-                ? 'Ce rapport est au statut 30 : les résultats ne sont plus modifiables.'
-                : 'Vous n’intervenez pas à cette étape de validation du rapport.');
+            throw new InvalidArgumentException($this->refus($r));
         }
 
         return DB::transaction(function () use ($r, $items, $user) {
             $pv = $r->pv;
             $limite = self::heures($r->age_valeur, $r->age_unite);
-            $verrous = $pv->commentaires()->where('statut', '30')->get()->map(fn ($c) => $c->age_unite.'|'.$c->age_valeur)->all();
+            $verrous = $pv->commentaires()->whereIn('statut', $this->circuit->codesVerrouilles('beton'))->get()->map(fn ($c) => $c->age_unite.'|'.$c->age_valeur)->all();
             $rows = $pv->eprouvettes()->whereIn('id', collect($items)->pluck('id')->all())->lockForUpdate()->get()->keyBy('id');
             $ages = [];
             $details = [];
@@ -341,7 +368,7 @@ class BetonRapportService
                     throw new InvalidArgumentException('Cette éprouvette ne fait pas partie du rapport.');
                 }
                 if (in_array($e->age_unite.'|'.$e->age_valeur, $verrous, true)) {
-                    throw new InvalidArgumentException("L'éprouvette {$e->numero} appartient à un rapport au statut 30 : elle est verrouillée.");
+                    throw new InvalidArgumentException("L'éprouvette {$e->numero} appartient à un rapport verrouillé : elle n'est plus modifiable.");
                 }
                 $avant = $e->only([...BetonEprouvette::MESURES, 'type_rupture', 'etat_surface', 'etat_humidite']);
                 foreach (BetonEprouvette::MESURES as $k) {
@@ -585,14 +612,15 @@ class BetonRapportService
             'antidate' => (bool) $pv->antidate,
             'lieu' => $pv->lieu,
             'date_prelevement' => $pv->date_prelevement?->toDateString(),
-            'statut' => $r->statut,
-            'statut_label' => BetonPvCommentaire::STATUTS[$r->statut] ?? $r->statut,
+            'statut' => $this->circuit->statutOuPremier('beton', $r->statut)['code'],
+            'statut_label' => $this->circuit->statutOuPremier('beton', $r->statut)['libelle'],
+            'signe' => (bool) $this->circuit->statutOuPremier('beton', $r->statut)['impression'],
             'annexe' => (bool) $r->annexe,
             'resistance_moyenne' => $r->resistance_moyenne,
             'texte' => $r->texte,
             'texte_manuel' => $r->texte_manuel,
             'date_emission' => $r->date_emission?->toDateString(),
-            'emis' => $r->statut === '30',
+            'emis' => ! $this->circuit->statutOuPremier('beton', $r->statut)['modification'],
         ];
     }
 }

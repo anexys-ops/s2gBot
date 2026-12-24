@@ -768,5 +768,18 @@ body {
 .beton-circuit__etape--fait strong::after { content: ' ✓'; }
 .beton-circuit__etape--courant { background: #e8731a; border-color: #e8731a; color: #fff; font-weight: 600; }
 .beton-statut { display: inline-block; min-width: 1.9rem; text-align: center; padding: 0.05rem 0.4rem; border-radius: 999px; font-weight: 700; font-size: 0.75rem; font-variant-numeric: tabular-nums; background: #f0f0f0; color: #333; }
-.beton-statut--30 { background: #1f7a2e; color: #fff; }
-.beton-statut--10, .beton-statut--20 { background: #fde9d6; color: #8a3f00; }
+.beton-statut--verrou { background: #1f7a2e; color: #fff; }
+
+/* Circuits de validation paramétrables. */
+.circuit-statut { padding: 0.85rem 1rem; margin-bottom: 0.75rem; display: grid; gap: 0.6rem; }
+.circuit-statut__entete { display: grid; grid-template-columns: 8rem 1fr auto; gap: 0.75rem; align-items: end; }
+.circuit-statut__droits { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; }
+.circuit-statut__groupes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.5rem; }
+.circuit-selection { border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 10px; padding: 0.4rem 0.65rem; background: #fff; }
+.circuit-selection summary { cursor: pointer; display: grid; gap: 0.1rem; font-size: 0.78rem; color: var(--color-text-secondary, #6b6b6b); }
+.circuit-selection summary strong { font-size: 0.88rem; color: var(--color-text, #1d1d1f); font-weight: 600; }
+.circuit-selection__liste { display: grid; gap: 0.25rem; margin-top: 0.5rem; max-height: 14rem; overflow: auto; }
+.circuit-transition { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(14rem, 1fr) auto; gap: 0.6rem; align-items: end; margin-top: 0.4rem; }
+@media (max-width: 720px) {
+  .circuit-statut__entete, .circuit-transition { grid-template-columns: 1fr; }
+}

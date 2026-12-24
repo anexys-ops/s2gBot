@@ -133,9 +133,9 @@ class BetonController extends Controller
     /** GET /beton/rapports — rapports par PV et par âge (séries entièrement validées). */
     public function rapportsIndex(Request $request): JsonResponse
     {
-        $data = $request->validate($this->filtresPv() + ['statut' => ['nullable', Rule::in(array_keys(BetonPvCommentaire::STATUTS))]]);
+        $data = $request->validate($this->filtresPv() + ['statut' => 'nullable|string|max:20']);
 
-        return $this->guard($request, fn () => ['data' => $this->rapports->liste($data)]);
+        return $this->guard($request, fn () => ['data' => $this->rapports->liste($data + ['_user' => $request->user()])]);
     }
 
     public function rapportShow(Request $request, BetonPvCommentaire $rapport): JsonResponse
@@ -156,13 +156,13 @@ class BetonController extends Controller
         return $this->guard($request, fn () => $this->rapports->detail($this->rapports->regenerer($rapport, $request->user()), $request->user()));
     }
 
-    /** POST /beton/rapports/{rapport}/statut — avancer d'une étape du circuit (ou revenir à la précédente). */
+    /** POST /beton/rapports/{rapport}/statut — faire passer le rapport à un autre statut du circuit. */
     public function rapportStatut(Request $request, BetonPvCommentaire $rapport): JsonResponse
     {
-        $data = $request->validate(['avancer' => 'nullable|boolean', 'note' => 'nullable|string|max:500']);
+        $data = $request->validate(['vers' => 'required|string|max:20', 'note' => 'nullable|string|max:500']);
 
         return $this->guard($request, fn () => $this->rapports->detail(
-            $this->rapports->changerStatut($rapport, $request->user(), (bool) ($data['avancer'] ?? true), $data['note'] ?? null), $request->user()));
+            $this->rapports->changerStatut($rapport, $request->user(), $data['vers'], $data['note'] ?? null), $request->user()));
     }
 
     /** PUT /beton/rapports/{rapport}/resultats — corriger les résultats d'écrasement pendant le circuit. */
@@ -180,17 +180,22 @@ class BetonController extends Controller
         return $this->guard($request, fn () => $this->rapports->detail($this->rapports->corrigerResultats($rapport, $data['eprouvettes'], $request->user()), $request->user()));
     }
 
-    /** GET /beton/circuit — personnes affectées à chaque étape de validation des rapports. */
-    public function circuitShow(Request $request): JsonResponse
+    /** GET /beton/signataires — signataires des rapports par centre (fonction, nom, date de dépôt de la signature). */
+    public function signatairesShow(Request $request): JsonResponse
     {
-        return $this->guard($request, fn () => ['circuit' => $this->rapports->circuit(), 'peut_modifier' => $this->beton->mayConfigure($request->user())]);
+        return $this->guard($request, fn () => ['signataires' => $this->rapports->signataires(), 'peut_modifier' => $this->beton->mayConfigure($request->user())]);
     }
 
-    public function circuitUpdate(Request $request): JsonResponse
+    public function signatairesUpdate(Request $request): JsonResponse
     {
-        $data = $request->validate(['01' => 'nullable|array', '01.*' => 'integer|exists:users,id', '10' => 'nullable|array', '10.*' => 'integer|exists:users,id', '20' => 'nullable|array', '20.*' => 'integer|exists:users,id']);
+        $data = $request->validate([
+            'signataires' => 'required|array',
+            'signataires.*.*.fonction' => 'nullable|string|max:120',
+            'signataires.*.*.nom' => 'nullable|string|max:120',
+            'signataires.*.*.date_depot' => 'nullable|date',
+        ]);
 
-        return $this->guardConfig($request, fn () => ['circuit' => $this->rapports->saveCircuit($data)]);
+        return $this->guardConfig($request, fn () => ['signataires' => $this->rapports->saveSignataires($data['signataires'])]);
     }
 
     /** GET /beton/referentiels — tables de référence du PV (entreprises, livreurs, dimensions). */

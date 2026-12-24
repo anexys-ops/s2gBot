@@ -87,15 +87,16 @@ class BetonRapportsTest extends TestCase
         $this->postJson('/api/beton/rapports/'.$r28['id'].'/regenerer')->assertOk()->assertJsonPath('texte_manuel', false);
         $this->assertStringContainsString('valeur inférieure', $this->getJson('/api/beton/rapports/'.$r28['id'])->json('texte'));
 
-        // Circuit : 01 → 10 → 20 → 30 (verrouillé, imprimable), puis retour à 20.
+        // Circuit par défaut : 01 → 10 → 20 → 30 (verrouillé, imprimable), puis retour à 20.
         foreach (['10', '20', '30'] as $statut) {
-            $this->postJson('/api/beton/rapports/'.$r28['id'].'/statut')->assertOk()->assertJsonPath('statut', $statut);
+            $this->postJson('/api/beton/rapports/'.$r28['id'].'/statut', ['vers' => $statut])->assertOk()->assertJsonPath('statut', $statut);
         }
-        $this->getJson('/api/beton/rapports/'.$r28['id'])->assertOk()->assertJsonPath('emis', true)
+        $this->postJson('/api/beton/rapports/'.$r28['id'].'/statut', ['vers' => '01'])->assertStatus(422);   // transition non prévue
+        $this->getJson('/api/beton/rapports/'.$r28['id'])->assertOk()->assertJsonPath('emis', true)->assertJsonPath('signe', true)
             ->assertJsonPath('droits.imprimer', true)->assertJsonPath('droits.resultats', false)->assertJsonPath('date_emission', '2026-12-26');
         $this->getJson('/api/beton/rapports?statut=30')->assertOk()->assertJsonCount(1, 'data');
         $this->getJson('/api/beton/rapports?statut=01')->assertOk()->assertJsonCount(1, 'data');
-        $this->postJson('/api/beton/rapports/'.$r28['id'].'/statut', ['avancer' => false])->assertOk()->assertJsonPath('statut', '20')->assertJsonPath('emis', false);
+        $this->postJson('/api/beton/rapports/'.$r28['id'].'/statut', ['vers' => '20'])->assertOk()->assertJsonPath('statut', '20')->assertJsonPath('emis', false);
 
         // Récapitulatif : 2 PV, le premier jugé à 28 j (B30 → 26,9 non conforme).
         $recap = $this->getJson('/api/beton/recap?client_id='.$client->id.'&du=2026-11-01&au=2026-12-31')->assertOk()

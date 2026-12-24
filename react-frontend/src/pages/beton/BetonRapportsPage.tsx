@@ -12,7 +12,6 @@ type Volet = BetonTypeEssai | 'cpdt'
 const VOLETS: Array<[Volet, string]> = [
   ['compression', 'Compression'], ['cpdt', 'Compression antidatée (CPDT)'], ['fendage', 'Traction par fendage'], ['flexion', 'Traction par flexion'], ['convenance', 'Convenance'],
 ]
-const STATUTS: Array<[string, string]> = [['', 'Tous les statuts'], ['01', '01 — Responsable laboratoire'], ['10', '10 — Responsable contrôle'], ['20', '20 — Directeur technique'], ['30', '30 — À imprimer']]
 
 /** Contrôle de béton — fenêtre « Rapports » : un rapport par PV et par âge, classé par type d'essai et par statut du circuit. */
 export default function BetonRapportsPage() {
@@ -26,13 +25,15 @@ export default function BetonRapportsPage() {
     queryFn: () => betonApi.rapports({ ...f, type_essai: type, antidate, statut }),
   })
   const rows = data?.data ?? []
+  const { data: options } = useQuery({ queryKey: ['beton', 'options'], queryFn: betonApi.options })
+  const statuts: Array<[string, string]> = [['', 'Tous les statuts'], ...(options?.statuts_rapport ?? []).map((st): [string, string] => [st.value, `${st.value} — ${st.label}`])]
 
   return (
     <ModuleEntityShell
       breadcrumbs={[{ label: 'Accueil', to: '/' }, { label: 'Laboratoire' }, { label: 'Contrôle de béton' }]}
       moduleBarLabel="Laboratoire — Contrôle de béton"
       title="Rapports béton"
-      subtitle="Un rapport par PV et par âge, créé dès que toutes les éprouvettes de cet âge sont validées. Il suit le circuit 01 → 10 → 20 → 30 avant impression."
+      subtitle="Un rapport par PV et par âge, créé dès que toutes les éprouvettes de cet âge sont validées. Il suit le circuit de validation paramétré avant impression."
     >
       <BetonTabs />
       <div className="mission-task-list__filters" role="tablist" aria-label="Type d’essai">
@@ -42,7 +43,7 @@ export default function BetonRapportsPage() {
       </div>
       <BetonFiltres value={f} onChange={setF} champs={['client_id', 'site_id', 'du', 'au', 'numero']} />
       <div className="crud-actions" style={{ marginBottom: '0.75rem', flexWrap: 'wrap' }}>
-        {STATUTS.map(([v, label]) => (
+        {statuts.map(([v, label]) => (
           <button key={v} type="button" aria-pressed={statut === v} className={`beton-type${statut === v ? ' beton-type--active' : ''}`} onClick={() => setStatut(v)}>{label}</button>
         ))}
       </div>
@@ -63,7 +64,7 @@ export default function BetonRapportsPage() {
                 ) : rows.map((r) => (
                   <tr key={r.id}>
                     <td><Link to={`/beton/rapports/${r.id}`} className="code-badge">{r.reference}</Link></td>
-                    <td><span className={`beton-statut beton-statut--${r.statut}`}>{r.statut}</span> {r.statut_label}</td>
+                    <td><span className={`beton-statut${r.emis ? ' beton-statut--verrou' : ''}`}>{r.statut}</span> {r.statut_label}</td>
                     <td>{r.client ?? '—'}</td>
                     <td>{r.chantier ?? '—'}</td>
                     <td>{r.lieu || '—'}</td>

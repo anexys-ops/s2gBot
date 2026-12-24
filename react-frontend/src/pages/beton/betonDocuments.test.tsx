@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import QRCode from 'qrcode'
 import type { BetonRapport, BetonRecap } from '../../api/client'
 import BetonRapportDocument from './BetonRapportDocument'
 import { RecapDocument } from './BetonRecapPage'
@@ -12,9 +13,12 @@ const rapport: BetonRapport = {
   chantier: 'Construction d’un groupement d’habitations « Dyar Sidi Othmane » en RDC+4 étages à Casablanca', entreprise: 'SOLAFAK',
   classe_beton: 'B25', lieu: 'PH 2éme étage — immeuble 1 GH4 tranche 7', date_prelevement: '2026-12-04', resistance_moyenne: 26.9,
   texte: 'La résistance à la compression à 28jour obtenue sur les échantillons prélevées est de (26.9± 0.07) MPA, valeur conforme aux exigences spécifiées dans la norme marocaine NM 10.1.0.08 pour un béton de classe nominale B25',
-  texte_manuel: false, date_emission: '2027-01-02', emis: true, antidate: false, statut: '30', statut_label: 'À imprimer', annexe: true,
-  droits: { resultats: false, commentaire: false, pv: false, avancer: false, reculer: true, imprimer: true }, historique: [],
-  visas: { laboratoire: { nom: 'H. KIHEL', le: '2027-01-01' }, controle: { nom: 'B. JADIA', le: '2027-01-02' }, direction: null },
+  texte_manuel: false, date_emission: '2027-01-02', emis: true, antidate: false, statut: '30', statut_label: 'À imprimer', signe: true, annexe: true,
+  droits: { resultats: false, commentaire: false, pv: false, imprimer: true, traiter: true, transitions: [{ code: '20', libelle: 'Validation directeur technique' }] }, historique: [],
+  signataires: {
+    page1: { fonction: 'Responsable Contrôle Technique', nom: 'F. Hajjami', date_depot: '2015-01-01', qr: 'Fonction : Responsable Contrôle Technique\nNom : F. Hajjami\nDate de dépôt : 01/01/2015' },
+    page2: { fonction: 'Chef Division Laboratoire', nom: 'A. Bri', date_depot: '2001-01-01', qr: 'Fonction : Chef Division Laboratoire\nNom : A. Bri\nDate de dépôt : 01/01/2001' },
+  },
   pv: {
     id: 1, code_client: 'TI1862', type_prelevement: null, dimension_nominale: '160*320', date_reception: '2026-12-07', heure_coulage: '15:30',
     temperature_beton: null, temperature_ambiante: 20, affaissement: 110, technicien: 'A. BRI', nombre_eprouvettes: 6,
@@ -73,13 +77,25 @@ describe('documents béton', () => {
     expect(html).toContain('semac-logo.png')
     expect(html).toContain('3 j 00 h 00 min 00 s')
     expect(html).toContain('18,9')            // rapport cumulatif : la série à 7 j précède celle à 28 j
-    expect(html).toContain('B. JADIA')
+    expect(html).toContain('F. Hajjami — signature déposée le 01/01/2015')
+    expect(html).toContain('Chef Division Laboratoire')
     // Avant le statut 30 : ni signature ni annexe quand elle n'est pas demandée.
-    const projet = renderToStaticMarkup(<BetonRapportDocument r={{ ...rapport, statut: '10', annexe: false }} qr={null} />)
+    const projet = renderToStaticMarkup(<BetonRapportDocument r={{ ...rapport, statut: '10', signe: false, annexe: false }} qr={null} />)
     expect(projet).toContain('Projet — en cours de validation (statut 10)')
-    expect(projet).not.toContain('B. JADIA')
+    expect(projet).not.toContain('F. Hajjami')
     expect(projet.match(/class="bdoc-page"/g)?.length).toBe(2)
     sauver('rapport.html', html)
+  })
+
+  it('QR code de chaque page : fonction, nom et date de dépôt de la signature du signataire', async () => {
+    const codes = await Promise.all([rapport.signataires.page1.qr, rapport.signataires.page2.qr].map((t) => QRCode.toDataURL(t as string, { margin: 0, width: 260 })))
+    const html = renderToStaticMarkup(<BetonRapportDocument r={{ ...rapport, annexe: false }} qr={[codes[0], codes[1]]} />)
+    expect(html.match(/alt="QR code du signataire/g)?.length).toBe(2)
+    expect(html).toContain('QR code du signataire : Chef Division Laboratoire, A. Bri')
+    sauver('rapport-signe.html', html)
+    // Rapport à 28 j avec trois âges : 9 éprouvettes cumulées.
+    const neuf = [...rapport.eprouvettes.slice(0, 3).map((e, i) => ({ ...e, id: 10 + i, numero: `0703480/0${i}`, age_valeur: 3, age_label: '3 J', moyenne: 12.4 })), ...rapport.eprouvettes]
+    sauver('rapport-9.html', renderToStaticMarkup(<BetonRapportDocument r={{ ...rapport, annexe: false, eprouvettes: neuf }} qr={[codes[0], codes[1]]} />))
   })
 
   it('rapport de fendage : colonnes et arrondi propres au type', () => {

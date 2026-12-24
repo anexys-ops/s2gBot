@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { rapportBCApi, type RapportBC } from '../../api/client'
+import { circuitsApi, rapportBCApi, type RapportBC } from '../../api/client'
 import { formatAppDate } from '../../lib/appLocale'
 import ListTableToolbar from '../../components/ListTableToolbar'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
@@ -34,6 +34,10 @@ export default function RapportBCListPage() {
   const statutFilter = searchParams.get('statut') ?? ''
 
   const [toReference, setToReference] = useState<RapportBC | null>(null)
+  // Circuit de validation paramétré : ses statuts remplacent les onglets et les libellés par défaut.
+  const { data: circuit } = useQuery({ queryKey: ['circuit', 'rapport_bc'], queryFn: () => circuitsApi.get('rapport_bc'), staleTime: 60_000 })
+  const libelles = useMemo(() => new Map((circuit?.parametre ? circuit.statuts : []).map((st) => [st.code, st.libelle])), [circuit])
+  const tabs = circuit?.parametre ? [{ key: '', label: 'Tous' }, ...circuit.statuts.map((st) => ({ key: st.code, label: st.libelle }))] : TABS
   const isQueue = statutFilter === 'referencement'
 
   // Fetch all rapports without filter (for stats)
@@ -101,9 +105,10 @@ export default function RapportBCListPage() {
       moduleBarLabel="Rapports de mission"
       title="Rapports de mission"
       subtitle={`${shown.length} rapport${shown.length !== 1 ? 's' : ''}`}
+      actions={<button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate('/rapport-bc/circuit')}>Circuit de validation</button>}
     >
       <div className="mission-task-list__filters" role="group" aria-label="Filtrer par statut">
-        {TABS.map((tab) => {
+        {tabs.map((tab) => {
           const selected = statutFilter === tab.key
           const c = statCardColors(tab.key)
           return (
@@ -187,7 +192,7 @@ export default function RapportBCListPage() {
                     </> : <>
                       <td>{r.reference_rapport ?? '—'}</td>
                       <td>{r.titre ?? '—'}</td>
-                      <td><StatutBadge statut={r.statut} /></td>
+                      <td>{libelles.has(r.statut) ? <StatusBadge variant={rapportBcStatutBadgeProps(r.statut).variant} size="sm">{libelles.get(r.statut)}</StatusBadge> : <StatutBadge statut={r.statut} />}</td>
                       <td>{r.bon_commande?.numero ?? '—'}</td>
                       <td>{r.created_by?.name ?? '—'}</td>
                       <td>{formatAppDate(r.created_at)}</td>

@@ -5,6 +5,7 @@ import {
   accessGroupsApi,
   adminUsersApi,
   agenciesApi,
+  labCentreGroupsApi,
   agencesApi,
   clientsApi,
   sitesApi,
@@ -59,6 +60,7 @@ function emptyForm(agencyId: number | '' = '') {
     site_id: '' as number | '',
     access_group_ids: [] as number[],
     agency_ids: [] as number[],
+    lab_centre_group_ids: [] as number[],
     agency_id: agencyId,
   }
 }
@@ -154,6 +156,11 @@ export default function SettingsUsersPage() {
     queryFn: () => agencesApi.list(),
     enabled: allowed,
   })
+  const { data: labCentres = [] } = useQuery({
+    queryKey: ['lab-centre-groups', 'settings-users'],
+    queryFn: () => labCentreGroupsApi.list(),
+    enabled: allowed && (modal === 'create' || modal === 'edit') && needsLabAgency,
+  })
   const { data: labAgencesForm = [] } = useQuery({
     queryKey: ['agences', 'settings-users', 'form'],
     queryFn: () => agencesApi.list(),
@@ -182,7 +189,7 @@ export default function SettingsUsersPage() {
         site_id: form.site_id === '' ? undefined : form.site_id,
         access_group_ids: form.access_group_ids,
         ...(needsClient ? { agency_ids: form.agency_ids } : {}),
-        ...(needsLabAgency ? { agency_id: form.agency_id === '' ? null : form.agency_id } : {}),
+        ...(needsLabAgency ? { agency_id: form.agency_id === '' ? null : form.agency_id, lab_centre_group_ids: form.lab_centre_group_ids } : {}),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
@@ -208,7 +215,7 @@ export default function SettingsUsersPage() {
         site_id: form.site_id === '' ? null : form.site_id,
         access_group_ids: form.access_group_ids,
         ...(needsClient ? { agency_ids: form.agency_ids } : {}),
-        ...(needsLabAgency ? { agency_id: form.agency_id === '' ? null : form.agency_id } : {}),
+        ...(needsLabAgency ? { agency_id: form.agency_id === '' ? null : form.agency_id, lab_centre_group_ids: form.lab_centre_group_ids } : {}),
       }
       if (form.password.trim()) body.password = form.password
       return adminUsersApi.update(editing.id, body)
@@ -250,6 +257,7 @@ export default function SettingsUsersPage() {
       site_id: u.site_id ?? '',
       access_group_ids: (u.access_groups ?? []).map((g) => g.id),
       agency_ids: (u.agencies ?? []).map((a) => a.id),
+      lab_centre_group_ids: (u.lab_centre_groups ?? []).map((c) => c.id),
       agency_id: u.agency_id ?? '',
     })
     setFormTab('identite')
@@ -322,7 +330,7 @@ export default function SettingsUsersPage() {
                 <th>Email</th>
                 <th>Poste</th>
                 <th>Rôle</th>
-                <th>Agence labo</th>
+                <th>Agence labo · centres</th>
                 <th>Groupes</th>
                 <th>Actions</th>
               </tr>
@@ -336,7 +344,7 @@ export default function SettingsUsersPage() {
                   <td>
                     <UserRoleBadge role={u.role} />
                   </td>
-                  <td>{u.agency?.name ?? (u.agency_id ? `#${u.agency_id}` : 'Siège')}</td>
+                  <td>{u.agency?.name ?? (u.agency_id ? `#${u.agency_id}` : 'Siège')}{u.lab_centre_groups?.length ? ` · ${u.lab_centre_groups.map((c) => c.code).join(', ')}` : ''}</td>
                   <td>{(u.access_groups ?? []).map((g) => g.name).join(', ') || '—'}</td>
                   <td>
                     <div className="crud-actions">
@@ -587,6 +595,22 @@ export default function SettingsUsersPage() {
                             </option>
                           ))}
                       </select>
+                    </div>
+                    <p className="user-admin-form__panel-title" style={{ marginTop: '0.75rem' }}>Centres</p>
+                    <p className="text-muted user-admin-form__hint">Un utilisateur peut être affecté à un ou plusieurs centres.</p>
+                    <div className="beton-radios" role="group" aria-label="Centres de l’utilisateur">
+                      {labCentres.length === 0 ? <span className="text-muted">Aucun centre défini.</span> : labCentres.map((c) => (
+                        <label key={c.id}>
+                          <input
+                            type="checkbox"
+                            checked={form.lab_centre_group_ids.includes(c.id)}
+                            onChange={() => setForm((f) => ({
+                              ...f,
+                              lab_centre_group_ids: f.lab_centre_group_ids.includes(c.id) ? f.lab_centre_group_ids.filter((x) => x !== c.id) : [...f.lab_centre_group_ids, c.id],
+                            }))}
+                          /> {c.code} — {c.name}
+                        </label>
+                      ))}
                     </div>
                   </div>
                 )}

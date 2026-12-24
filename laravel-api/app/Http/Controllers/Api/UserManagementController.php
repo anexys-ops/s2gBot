@@ -19,7 +19,7 @@ class UserManagementController extends Controller
     {
         $this->authorizeUsers($request);
 
-        $q = User::query()->with(['client', 'site', 'agency', 'accessGroups', 'agencies']);
+        $q = User::query()->with(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups:id,code,name']);
         ListQuery::filter($q, $request);
         ListQuery::sort($q, $request, [
             'nom' => 'users.name',
@@ -68,6 +68,8 @@ class UserManagementController extends Controller
             'access_group_ids.*' => 'integer|exists:access_groups,id',
             'agency_ids' => 'nullable|array',
             'agency_ids.*' => 'integer|exists:agencies,id',
+            'lab_centre_group_ids' => 'nullable|array',
+            'lab_centre_group_ids.*' => 'integer|exists:lab_centre_groups,id',
         ]);
 
         $user = User::create([
@@ -89,15 +91,18 @@ class UserManagementController extends Controller
         if (array_key_exists('agency_ids', $validated)) {
             self::syncAgenciesForUser($user, $validated['agency_ids'] ?? []);
         }
+        if (array_key_exists('lab_centre_group_ids', $validated)) {
+            $user->labCentreGroups()->sync($validated['lab_centre_group_ids'] ?? []);
+        }
 
-        return response()->json($user->fresh()->load(['client', 'site', 'agency', 'accessGroups', 'agencies']), 201);
+        return response()->json($user->fresh()->load(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups:id,code,name']), 201);
     }
 
     public function show(Request $request, User $user): JsonResponse
     {
         $this->authorizeUsers($request);
 
-        return response()->json($user->load(['client', 'site', 'agency', 'accessGroups', 'agencies']));
+        return response()->json($user->load(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups:id,code,name']));
     }
 
     public function update(Request $request, User $user): JsonResponse
@@ -131,6 +136,8 @@ class UserManagementController extends Controller
             'access_group_ids.*' => 'integer|exists:access_groups,id',
             'agency_ids' => 'nullable|array',
             'agency_ids.*' => 'integer|exists:agencies,id',
+            'lab_centre_group_ids' => 'nullable|array',
+            'lab_centre_group_ids.*' => 'integer|exists:lab_centre_groups,id',
         ]);
 
         if (isset($validated['password']) && $validated['password'] !== null && $validated['password'] !== '') {
@@ -149,6 +156,11 @@ class UserManagementController extends Controller
             unset($validated['agency_ids']);
         }
 
+        if (array_key_exists('lab_centre_group_ids', $validated)) {
+            $user->labCentreGroups()->sync($validated['lab_centre_group_ids'] ?? []);
+            unset($validated['lab_centre_group_ids']);
+        }
+
         if (array_key_exists('agency_id', $validated)) {
             $validated['agency_id'] = self::resolveLabAgencyId($validated);
         }
@@ -160,7 +172,7 @@ class UserManagementController extends Controller
         $user->fill($validated);
         $user->save();
 
-        return response()->json($user->fresh()->load(['client', 'site', 'agency', 'accessGroups', 'agencies']));
+        return response()->json($user->fresh()->load(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups:id,code,name']));
     }
 
     public function destroy(Request $request, User $user): JsonResponse

@@ -11,7 +11,6 @@ import BetonPvFormModal from './BetonPvFormModal'
 import { imprimerDocumentBeton } from './betonPrint'
 import './beton-rapport.css'
 
-const ETAPES: Array<[string, string]> = [['01', 'Responsable laboratoire'], ['10', 'Responsable contrôle'], ['20', 'Directeur technique'], ['30', 'À imprimer']]
 const MESURES: Record<BetonTypeEssai, BetonMesure[]> = {
   compression: ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'h1', 'h2', 'h3', 'masse', 'charge'],
   convenance: ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'h1', 'h2', 'h3', 'masse', 'charge'],
@@ -30,7 +29,7 @@ export default function BetonRapportPage() {
   const docRef = useRef<HTMLDivElement>(null)
   const [texte, setTexte] = useState('')
   const [dateEmission, setDateEmission] = useState('')
-  const [qr, setQr] = useState<[string, string] | null>(null)
+  const [qr, setQr] = useState<[string | null, string | null] | null>(null)
   const [edits, setEdits] = useState<Record<number, Partial<Record<Champ, string>>>>({})
   const [pvEdite, setPvEdite] = useState<BetonPv | null>(null)
 
@@ -41,16 +40,16 @@ export default function BetonRapportPage() {
     setTexte(r.texte ?? '')
     setDateEmission(r.date_emission ?? '')
     setEdits({})
-    const url = `${window.location.origin}/beton/rapports/${r.id}`
-    Promise.all([QRCode.toDataURL(url, { margin: 0, width: 240 }), QRCode.toDataURL(`${url}?visa=2`, { margin: 0, width: 240 })])
-      .then(([a, b]) => setQr([a, b])).catch(() => setQr(null))
+    // Chaque QR code contient la fonction, le nom et la date de dépôt de la signature du signataire de la page.
+    const code = (texte: string | null) => (texte ? QRCode.toDataURL(texte, { margin: 0, width: 260, errorCorrectionLevel: 'M' }) : Promise.resolve(null))
+    Promise.all([code(r.signataires.page1.qr), code(r.signataires.page2.qr)]).then(([a, b]) => setQr([a, b])).catch(() => setQr(null))
   }, [r])
 
   const appliquer = (res: BetonRapport) => { qc.setQueryData(['beton', 'rapport', id], res); qc.invalidateQueries({ queryKey: ['beton', 'rapports'] }) }
   const save = useMutation({ mutationFn: () => betonApi.modifierRapport(id, { ...(texte !== (r?.texte ?? '') ? { texte } : {}), date_emission: dateEmission || null }), onSuccess: appliquer })
   const annexe = useMutation({ mutationFn: (v: boolean) => betonApi.modifierRapport(id, { annexe: v }), onSuccess: appliquer })
   const regenerer = useMutation({ mutationFn: () => betonApi.regenererRapport(id), onSuccess: appliquer })
-  const statut = useMutation({ mutationFn: (v: { avancer: boolean; note?: string }) => betonApi.statutRapport(id, v.avancer, v.note), onSuccess: appliquer })
+  const statut = useMutation({ mutationFn: (v: { vers: string; note?: string }) => betonApi.statutRapport(id, v.vers, v.note), onSuccess: appliquer })
   const corriger = useMutation({
     mutationFn: () => betonApi.corrigerResultats(id, Object.entries(edits).map(([eid, e]) => ({
       id: Number(eid),
@@ -66,7 +65,8 @@ export default function BetonRapportPage() {
   const erreur = error ?? save.error ?? annexe.error ?? regenerer.error ?? statut.error ?? corriger.error ?? ouvrirPv.error
   const d = r?.droits
   const mesures = r ? MESURES[r.type_essai] : []
-  const suivante = r ? ETAPES[ETAPES.findIndex(([k]) => k === r.statut) + 1] : undefined
+  const etapes = options?.statuts_rapport ?? []
+  const rang = (code: string) => etapes.findIndex((e) => e.value === code)
   const valeur = (e: BetonRapportEprouvette, k: Champ) => edits[e.id]?.[k] ?? (e[k] == null ? '' : String(e[k]))
   const setCell = (e: BetonRapportEprouvette, k: Champ, v: string) => setEdits((cur) => {
     const ligne = { ...cur[e.id], [k]: v }
@@ -81,9 +81,14 @@ export default function BetonRapportPage() {
     const cible = document.querySelector<HTMLInputElement>(`input[data-ligne="${Number(ligne) + (ev.key === 'ArrowDown' ? 1 : -1)}"][data-colonne="${colonne}"]`)
     if (cible) { ev.preventDefault(); cible.focus(); cible.select() }
   }
-  const renvoyer = () => {
-    const note = window.prompt('Motif du renvoi à l’étape précédente (facultatif) :', '')
-    if (note !== null) statut.mutate({ avancer: false, note })
+  const passer = (vers: string) => {
+    // Retour à un statut précédent : on demande le motif, repris dans l'historique.
+    if (r && rang(vers) < rang(r.statut)) {
+      const note = window.prompt('Motif du renvoi à un statut précédent (facultatif) :', '')
+      if (note !== null) statut.mutate({ vers, note })
+      return
+    }
+    statut.mutate({ vers })
   }
 
   return (
@@ -107,26 +112,29 @@ export default function BetonRapportPage() {
         <>
           <section className="card beton-rapport-outils">
             <ol className="beton-circuit" aria-label="Circuit de validation du rapport">
-              {ETAPES.map(([k, label]) => {
-                const etat = k === r.statut ? 'courant' : Number(k) < Number(r.statut) ? 'fait' : 'a-venir'
-                return <li key={k} className={`beton-circuit__etape beton-circuit__etape--${etat}`} aria-current={etat === 'courant' ? 'step' : undefined}><strong>{k}</strong><span>{label}</span></li>
+              {etapes.map((e) => {
+                const etat = e.value === r.statut ? 'courant' : rang(e.value) < rang(r.statut) ? 'fait' : 'a-venir'
+                return <li key={e.value} className={`beton-circuit__etape beton-circuit__etape--${etat}`} aria-current={etat === 'courant' ? 'step' : undefined}><strong>{e.value}</strong><span>{e.label}</span></li>
               })}
             </ol>
             <p className="muted" style={{ margin: '0 0 0.6rem' }}>
-              {r.statut === '30'
-                ? 'Rapport verrouillé : le PV, les résultats et le commentaire ne sont plus modifiables. Les signatures sont apposées et l’impression est disponible.'
-                : d.avancer
-                  ? `Vous intervenez à cette étape : vérifiez${d.pv ? ' le PV,' : ''} les résultats et le commentaire, puis validez. Le rapport reste sans signature ni impression jusqu’au statut 30.`
-                  : 'Vous n’intervenez pas à cette étape : le rapport est en consultation, sans signature ni impression.'}
+              {!d.resultats && !d.traiter
+                ? 'Votre groupe ne traite pas ce statut : le rapport est en consultation.'
+                : d.resultats
+                  ? `Vous traitez ce statut : vérifiez${d.pv ? ' le PV,' : ''} les résultats et le commentaire, puis faites passer le rapport au statut suivant.`
+                  : 'Ce statut n’autorise pas la modification : le PV, les résultats et le commentaire sont verrouillés.'}
+              {' '}{r.signe ? 'Les signatures sont apposées et l’impression est disponible.' : 'Le rapport reste sans signature ni impression tant que son statut n’autorise pas l’impression.'}
             </p>
             <div className="crud-actions" style={{ flexWrap: 'wrap' }}>
-              {d.avancer && suivante ? (
-                <button type="button" className="btn btn-primary btn-sm" disabled={statut.isPending || modifie || corrections > 0} title={modifie || corrections > 0 ? 'Enregistrez d’abord vos modifications' : undefined}
-                  onClick={() => statut.mutate({ avancer: true })}>
-                  Valider et passer au statut {suivante[0]} — {suivante[1]}
-                </button>
-              ) : null}
-              {d.reculer ? <button type="button" className="btn btn-secondary btn-sm" disabled={statut.isPending} onClick={renvoyer}>{r.statut === '30' ? 'Rouvrir (retour au statut 20)' : 'Renvoyer à l’étape précédente'}</button> : null}
+              {d.transitions.map((t) => {
+                const avance = rang(t.code) > rang(r.statut)
+                return (
+                  <button key={t.code} type="button" className={`btn btn-sm ${avance ? 'btn-primary' : 'btn-secondary'}`} disabled={statut.isPending || modifie || corrections > 0}
+                    title={modifie || corrections > 0 ? 'Enregistrez d’abord vos modifications' : undefined} onClick={() => passer(t.code)}>
+                    {avance ? 'Valider et passer' : 'Renvoyer'} au statut {t.code} — {t.libelle}
+                  </button>
+                )
+              })}
               {d.pv ? <button type="button" className="btn btn-secondary btn-sm" disabled={ouvrirPv.isPending || !options} onClick={() => ouvrirPv.mutate()}>Modifier le PV</button> : null}
             </div>
           </section>

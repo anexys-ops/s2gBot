@@ -28,7 +28,10 @@ class RapportBCController extends Controller
 
     private function canRead(Request $request): bool
     {
-        return $request->user()?->isLab() ?? false;
+        // Les responsables modifient déjà les rapports : ils doivent aussi pouvoir les consulter.
+        $user = $request->user();
+
+        return $user !== null && ($user->isLab() || $user->isResponsable());
     }
 
     private function canWrite(Request $request): bool
@@ -40,6 +43,57 @@ class RapportBCController extends Controller
     private function canPublish(Request $request): bool
     {
         return $request->user()?->isLabAdmin() ?? false;
+    }
+
+    private function circuit(): \App\Services\CircuitService
+    {
+        return app(\App\Services\CircuitService::class);
+    }
+
+    /**
+     * Refus lié au circuit de validation paramétré (rien tant que le circuit n'est pas paramétré).
+     * $droit : consulter, modifier, imprimer ou transition (vers $vers).
+     */
+    private function refusCircuit(Request $request, RapportBC $rapport, string $droit, ?string $vers = null): ?JsonResponse
+    {
+        $circuit = $this->circuit();
+        if (! $circuit->parametre('rapport_bc') || $circuit->statut('rapport_bc', $rapport->statut) === null) {
+            return null;
+        }
+        $user = $request->user();
+        $libelle = $circuit->libelle('rapport_bc', $rapport->statut);
+        $ok = match ($droit) {
+            'consulter' => $circuit->peutConsulter('rapport_bc', $rapport->statut, $user),
+            'modifier' => $circuit->peutModifier('rapport_bc', $rapport->statut, $user),
+            'imprimer' => $circuit->peutImprimer('rapport_bc', $rapport->statut, $user),
+            default => $vers === $rapport->statut || $circuit->transitionAutorisee('rapport_bc', $rapport->statut, (string) $vers, $user),
+        };
+        if ($ok) {
+            return null;
+        }
+        $message = match ($droit) {
+            'consulter' => "Votre groupe n'a pas accès aux rapports au statut « {$libelle} ».",
+            'modifier' => "Le statut « {$libelle} » ne vous autorise pas à modifier ce rapport.",
+            'imprimer' => "Le statut « {$libelle} » n'autorise pas l'impression de ce rapport.",
+            default => "Vous ne pouvez pas faire passer ce rapport du statut « {$libelle} » au statut « ".$circuit->libelle('rapport_bc', $vers).' ».',
+        };
+
+        return response()->json(['message' => $message], 403);
+    }
+
+    /** Droits de l'utilisateur sur un rapport d'après le circuit paramétré (tout est permis sans paramétrage). */
+    private function droitsCircuit(RapportBC $rapport, ?User $user): array
+    {
+        $circuit = $this->circuit();
+        $actif = $circuit->parametre('rapport_bc') && $circuit->statut('rapport_bc', $rapport->statut) !== null;
+
+        return [
+            'parametre' => $actif,
+            'statut_label' => $circuit->libelle('rapport_bc', $rapport->statut),
+            'modification' => ! $actif || $circuit->peutModifier('rapport_bc', $rapport->statut, $user),
+            'impression' => ! $actif || $circuit->peutImprimer('rapport_bc', $rapport->statut, $user),
+            'transitions' => $actif ? $circuit->transitions('rapport_bc', $rapport->statut, $user) : null,
+        ];
     }
 
     private function formatRapport(RapportBC $rapport): array
@@ -66,6 +120,7 @@ class RapportBCController extends Controller
             'numero'         => $rapport->numero,
             'titre'          => $rapport->titre,
             'statut'         => $rapport->statut,
+            'circuit'        => $this->droitsCircuit($rapport, request()->user()),
             'notes'          => $rapport->notes,
             'bon_commande_id' => $rapport->bon_commande_id,
             'bon_commande'   => $rapport->bonCommande ? [
@@ -502,6 +557,9 @@ class RapportBCController extends Controller
         if (! $this->canWrite($request)) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
+        if ($refus = $this->refusCircuit($request, $rapportBC, 'transition', RapportBC::STATUT_VALIDE)) {
+            return $refus;
+        }
         $data = $request->validate([
             'charge_affaires_id' => 'required|integer|exists:users,id',
             'page_garde_type'    => 'sometimes|nullable|string|in:'.implode(',', array_keys(RapportBC::PAGE_GARDE_TYPES)),
@@ -550,6 +608,9 @@ class RapportBCController extends Controller
         if (! $this->canRead($request)) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
+        if ($refus = $this->refusCircuit($request, $rapportBC, 'imprimer')) {
+            return $refus;
+        }
         $pdf = $pageGarde->coverPdf($rapportBC);
         $name = 'Page-de-garde-'.preg_replace('/[^A-Za-z0-9._-]+/', '-', (string) ($rapportBC->reference_rapport ?: $rapportBC->numero)).'.pdf';
 
@@ -567,6 +628,9 @@ class RapportBCController extends Controller
     {
         if (! $this->canRead($request)) {
             return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        if ($refus = $this->refusCircuit($request, $rapportBC, 'imprimer')) {
+            return $refus;
         }
         $result = $pageGarde->finalPdf($rapportBC);
         $name = $pageGarde->finalFilename($rapportBC);
@@ -615,6 +679,10 @@ class RapportBCController extends Controller
         }
         if ($statut !== '') {
             $query->where('statut', $statut);
+        }
+        // Circuit paramétré : les statuts que le groupe de l'utilisateur ne consulte pas sont masqués.
+        if ($this->circuit()->parametre('rapport_bc') && ($masques = $this->circuit()->codesMasques('rapport_bc', $request->user())) !== []) {
+            $query->whereNotIn('statut', $masques);
         }
 
         $rows = $query->latest()->get()->map(function (RapportBC $r) {
@@ -822,6 +890,9 @@ class RapportBCController extends Controller
         if (! $this->canRead($request)) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
+        if ($refus = $this->refusCircuit($request, $rapportBC, 'consulter')) {
+            return $refus;
+        }
 
         return response()->json($this->formatRapport($rapportBC));
     }
@@ -832,9 +903,19 @@ class RapportBCController extends Controller
             return response()->json(['message' => 'Non autorisé'], 403);
         }
 
-        // Only lab_admin can publish (set to valide/archive)
         $newStatut = $request->input('statut');
-        if ($newStatut && in_array($newStatut, [RapportBC::STATUT_VALIDE, RapportBC::STATUT_ARCHIVE], true)) {
+        $changeStatut = is_string($newStatut) && $newStatut !== '' && $newStatut !== $rapportBC->statut;
+        // Circuit paramétré : le changement de statut suit les transitions autorisées au groupe de l'utilisateur,
+        // et les autres modifications ne sont possibles que si le statut les autorise.
+        if ($changeStatut && ($refus = $this->refusCircuit($request, $rapportBC, 'transition', $newStatut))) {
+            return $refus;
+        }
+        $modificationRefusee = $this->refusCircuit($request, $rapportBC, 'modifier');
+        if (! $changeStatut && $modificationRefusee) {
+            return $modificationRefusee;
+        }
+        // Sans circuit paramétré : seul un administrateur peut valider ou archiver.
+        if (! $this->circuit()->parametre('rapport_bc') && $newStatut && in_array($newStatut, [RapportBC::STATUT_VALIDE, RapportBC::STATUT_ARCHIVE], true)) {
             if (! $this->canPublish($request)) {
                 return response()->json(['message' => 'Seul un administrateur peut valider ou archiver un rapport.'], 403);
             }
@@ -855,6 +936,11 @@ class RapportBCController extends Controller
             'ref_groupe_code'    => 'sometimes|nullable|string|max:20|regex:/^[A-Za-z0-9]+$/',
             'reference_rapport'  => 'sometimes|nullable|string|max:80',
         ]);
+
+        // Statut qui n'autorise pas la modification : seul le changement de statut est appliqué.
+        if ($modificationRefusee) {
+            $data = array_intersect_key($data, ['statut' => true]);
+        }
 
         if (! empty($data['ordre_mission_id'])) {
             $om = OrdreMission::query()->find($data['ordre_mission_id']);
@@ -896,6 +982,9 @@ class RapportBCController extends Controller
     {
         if (! $this->canPublish($request)) {
             return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        if ($refus = $this->refusCircuit($request, $rapportBC, 'modifier')) {
+            return $refus;
         }
         // Rapport déjà livré dans un BLC : le supprimer désalignerait le BLC et les Opérations.
         $bl = \App\Models\BonLivraisonLigne::query()->where('rapport_bc_id', $rapportBC->id)->with('bonLivraison:id,numero')->first();
@@ -962,6 +1051,9 @@ class RapportBCController extends Controller
         if (! $this->canRead($request)) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
+        if ($refus = $this->refusCircuit($request, $rapportBC, 'transition', RapportBC::STATUT_PRELIMINAIRE)) {
+            return $refus;
+        }
         $data = $request->validate(['validator_id' => 'nullable|exists:users,id', 'message' => 'nullable|string|max:500']);
         $from = $rapportBC->statut;
         $rapportBC->update(['statut' => 'preliminaire']);
@@ -987,6 +1079,9 @@ class RapportBCController extends Controller
     {
         if (! $this->canWrite($request)) {
             return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        if ($refus = $this->refusCircuit($request, $rapportBC, 'modifier')) {
+            return $refus;
         }
 
         $request->validate([
@@ -1028,6 +1123,9 @@ class RapportBCController extends Controller
         if (! $this->canWrite($request)) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
+        if ($refus = $this->refusCircuit($request, $rapportBC, 'modifier')) {
+            return $refus;
+        }
         if (! $rapportBC->taches()->whereKey($task->id)->exists()) {
             return response()->json(['message' => 'Cette tâche n’est pas associée au rapport.'], 404);
         }
@@ -1068,6 +1166,9 @@ class RapportBCController extends Controller
         if (! $this->canRead($request)) {
             return response()->json(['message' => 'Non autorisé'], 403);
         }
+        if ($refus = $this->refusCircuit($request, $rapportBC, 'imprimer')) {
+            return $refus;
+        }
 
         if (! $version->file_path || ! Storage::disk('local')->exists($version->file_path)) {
             return response()->json(['message' => 'Fichier introuvable'], 404);
@@ -1080,6 +1181,9 @@ class RapportBCController extends Controller
     {
         if (! $this->canPublish($request)) {
             return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        if ($refus = $this->refusCircuit($request, $rapportBC, 'modifier')) {
+            return $refus;
         }
 
         if ($version->file_path) {

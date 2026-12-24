@@ -36,6 +36,7 @@ class BetonService
         private readonly BetonCalculService $calcul,
         private readonly LabReferenceService $references,
         private readonly BetonCommentaireService $commentaires,
+        private readonly CircuitService $circuit,
     ) {}
 
     public function mayAccess(?User $user): bool
@@ -66,7 +67,7 @@ class BetonService
             'entreprises' => $this->referentiel('entreprise'),
             'livreurs' => $this->referentiel('livreur'),
             'dimensions' => $this->referentiel('dimension'),
-            'statuts_rapport' => $this->choix(BetonPvCommentaire::STATUTS),
+            'statuts_rapport' => collect($this->circuit->statuts('beton'))->map(fn ($st) => ['value' => $st['code'], 'label' => $st['libelle']])->values(),
             'lieux' => $this->commentaires->lieux(true)->pluck('libelle')->values(),
             'types_controle' => collect(BetonCommentaire::TYPES)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'techniciens' => User::query()->whereIn('role', User::ROLES_INTERNAL)->orderBy('name')->get(['id', 'name'])
@@ -128,10 +129,10 @@ class BetonService
         return $debut->addSeconds(self::dureeSecondes($pv->rapport_infos['duree_avant_demoulage'] ?? null) ?? 0)->toDateString();
     }
 
-    /** Un PV est verrouillé dès qu'un de ses rapports est au statut 30 (à imprimer). */
+    /** Un PV est verrouillé dès qu'un de ses rapports est à un statut qui n'autorise pas la modification. */
     public function verrouille(BetonPv $pv): bool
     {
-        return $pv->exists && $pv->commentaires()->where('statut', '30')->exists();
+        return $pv->exists && $pv->commentaires()->whereIn('statut', $this->circuit->codesVerrouilles('beton'))->exists();
     }
 
     /** @param  array<string, mixed>  $filters */
@@ -165,7 +166,8 @@ class BetonService
         } elseif (($filters['reception'] ?? '') === 'receptionnes') {
             $q->whereNotNull('reception_validee_at');
         }
-        $q->withCount(['commentaires as rapports_verrouilles' => fn ($w) => $w->where('statut', '30')]);
+        $verrous = $this->circuit->codesVerrouilles('beton');
+        $q->withCount(['commentaires as rapports_verrouilles' => fn ($w) => $w->whereIn('statut', $verrous)]);
 
         return $q->orderByDesc('date_prelevement')->orderByDesc('id')->limit(500)->get()
             ->map(fn (BetonPv $pv) => $this->summary($pv));
@@ -195,7 +197,7 @@ class BetonService
         }
 
         if ($pv && $this->verrouille($pv)) {
-            throw new InvalidArgumentException('Ce PV est verrouillé : un de ses rapports est au statut 30 (à imprimer).');
+            throw new InvalidArgumentException('Ce PV est verrouillé : un de ses rapports est à un statut qui n’autorise plus la modification.');
         }
 
         return DB::transaction(function () use ($pv, $data, $ages, $user) {

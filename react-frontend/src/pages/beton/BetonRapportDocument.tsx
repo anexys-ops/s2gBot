@@ -53,7 +53,7 @@ function Page({ r, numero, total, garde, children }: { r: BetonRapport; numero: 
 }
 
 /** Rapport d'essai béton (PV + âge) : page de garde, résultats au modèle du laboratoire, analyse avec courbes et tableaux. */
-const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: [string, string] | null }>(({ r, qr }, ref) => {
+const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: [string | null, string | null] | null }>(({ r, qr }, ref) => {
   const type = r.type_essai
   const compression = type === 'compression' || type === 'convenance'
   const dRes = compression ? 1 : 2
@@ -68,20 +68,22 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: [
   const moyenneAffichee = fmtNombre(r.resistance_moyenne, dMoy)
   const total = r.annexe ? 3 : 2
   // Signatures et codes : uniquement une fois le circuit terminé (statut 30).
-  const estSigne = r.statut === '30'
+  const estSigne = r.signe
   const serie = r.eprouvettes.filter((e) => e.courant)
   const tailleGroupe = (i: number) => r.eprouvettes.filter((e) => e.age_label === r.eprouvettes[i].age_label).length
   const affaissement = r.pv.affaissement_type === 'cisaillement'
     ? `Cisaillement${r.pv.affaissement != null ? ` (${r.pv.affaissement})` : ''}`
     : nd(r.pv.affaissement)
-  const Visa = ({ titre, visa, code }: { titre: ReactNode; visa: { nom: string | null; le: string | null } | null; code: string | null }) => (
+  const Visa = ({ signataire, code }: { signataire: BetonRapport['signataires']['page1']; code: string | null }) => (
     <>
-      <strong>{titre}</strong>
+      <strong>{signataire.fonction}</strong>
       {estSigne ? (
         <>
-          <div className="bdoc-signature" />
-          {visa?.nom ? <span>{visa.nom}{visa.le ? ` — ${formatAppDate(visa.le)}` : ''}</span> : null}
-          {code ? <img src={code} alt={`Code de signature du rapport ${r.reference}`} /> : null}
+          <div className="bdoc-visa__ligne">
+            <div className="bdoc-signature" />
+            {code ? <img src={code} alt={`QR code du signataire : ${signataire.fonction}, ${signataire.nom}`} /> : null}
+          </div>
+          {signataire.nom ? <span>{signataire.nom}{signataire.date_depot ? ` — signature déposée le ${formatAppDate(signataire.date_depot)}` : ''}</span> : null}
         </>
       ) : <span className="bdoc-projet">Projet — en cours de validation (statut {r.statut})</span>}
     </>
@@ -96,7 +98,7 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: [
         </div>
         <div className="bdoc-garde">
           <div className="bdoc-garde__visa">
-            <Visa titre={<>Responsable Activité Contrôle<br />&amp; Pilotage Technique</>} visa={r.visas.controle} code={qr?.[0] ?? null} />
+            <Visa signataire={r.signataires.page1} code={qr?.[0] ?? null} />
           </div>
           <dl className="bdoc-garde__infos">
             {[
@@ -198,7 +200,7 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: [
         <p className="bdoc-nb"><strong>NB :</strong> la valeur de la résistance moyenne est arrondie à {r.norme.arrondi.replace('.', ',')} MPa près selon la norme {r.norme.essai}. (*) Si incorrecte, la référence du type le plus proche doit être indiquée.</p>
         <div className="bdoc-visas">
           <div />
-          <div className="bdoc-visa"><Visa titre="Chef Division Laboratoire" visa={r.visas.laboratoire} code={qr?.[1] ?? null} /></div>
+          <div className="bdoc-visa"><Visa signataire={r.signataires.page2} code={qr?.[1] ?? null} /></div>
         </div>
       </Page>
 

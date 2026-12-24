@@ -205,6 +205,7 @@ export const adminUsersApi = {
     access_group_ids?: number[]
     agency_ids?: number[]
     agency_id?: number | null
+    lab_centre_group_ids?: number[]
   }) => api<User>('/admin/users', { method: 'POST', body: JSON.stringify(body) }),
   update: (
     id: number,
@@ -223,6 +224,7 @@ export const adminUsersApi = {
       access_group_ids: number[]
       agency_ids: number[]
       agency_id?: number | null
+      lab_centre_group_ids: number[]
     }>,
   ) => api<User>(`/admin/users/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   delete: (id: number) => api(`/admin/users/${id}`, { method: 'DELETE' }),
@@ -3104,6 +3106,7 @@ export interface User {
   site?: Site
   access_groups?: AccessGroupRow[]
   agencies?: AgencyRow[]
+  lab_centre_groups?: Array<{ id: number; code: string; name: string }>
   effective_permissions?: string[]
   /** Modules portail activés (rôles client / contact chantier). */
   effective_portal_modules?: string[]
@@ -4590,6 +4593,8 @@ export type RapportBC = {
   numero: string
   titre: string | null
   statut: string
+  /** Droits issus du circuit de validation paramétré (parametre = false : comportement d'origine). */
+  circuit?: { parametre: boolean; statut_label: string; modification: boolean; impression: boolean; transitions: Array<{ code: string; libelle: string }> | null }
   notes: string | null
   bon_commande_id: number
   bon_commande: { id: number; numero: string } | null
@@ -5261,10 +5266,35 @@ export type BetonRapportLigne = {
   antidate: boolean
   statut: BetonRapportStatut
   statut_label: string
+  /** Le statut autorise l'impression : les signatures et leurs QR codes sont apposés. */
+  signe: boolean
   annexe: boolean
 }
-export type BetonRapportStatut = '01' | '10' | '20' | '30'
-export type BetonRapportDroits = { resultats: boolean; commentaire: boolean; pv: boolean; avancer: boolean; reculer: boolean; imprimer: boolean }
+export type BetonRapportStatut = string
+export type CircuitTransition = { code: string; libelle: string }
+export type BetonRapportDroits = { resultats: boolean; commentaire: boolean; pv: boolean; imprimer: boolean; traiter: boolean; transitions: CircuitTransition[] }
+export type BetonSignataire = { fonction: string; nom: string; date_depot: string }
+/** Signataires d'un centre (clé = identifiant du centre, ou « defaut »), page 1 et page 2 du rapport. */
+export type BetonSignataires = Record<string, Record<'page1' | 'page2', BetonSignataire>>
+
+/** Circuit de validation paramétrable (rapports béton, rapports de mission). */
+export type CircuitModule = 'beton' | 'rapport_bc'
+export type CircuitStatut = {
+  code: string
+  libelle: string
+  modification: boolean
+  modification_pv: boolean
+  impression: boolean
+  groupes_consultation: number[]
+  groupes_traitement: number[]
+  utilisateurs_traitement: number[]
+  transitions: Array<{ vers: string; groupes: number[] }>
+}
+export type Circuit = { module: CircuitModule; libelle: string; statuts: CircuitStatut[]; parametre: boolean; groupes: Array<{ id: number; name: string }>; utilisateurs: Array<{ id: number; name: string }>; peut_modifier: boolean }
+export const circuitsApi = {
+  get: (module: CircuitModule) => api<Circuit>(`/circuits/${module}`),
+  save: (module: CircuitModule, statuts: CircuitStatut[]) => api<Circuit>(`/circuits/${module}`, { method: 'PUT', body: JSON.stringify({ statuts }) }),
+}
 export type BetonRapportEprouvette = {
   id: number
   numero: string
@@ -5318,7 +5348,7 @@ export type BetonRapport = BetonRapportLigne & {
   seuil: number | null
   eprouvettes: BetonRapportEprouvette[]
   droits: BetonRapportDroits
-  visas: Record<'laboratoire' | 'controle' | 'direction', { nom: string | null; le: string | null } | null>
+  signataires: Record<'page1' | 'page2', BetonSignataire & { qr: string | null }>
   historique: Array<{ id: number; action: string; de: string | null; vers: string | null; detail: string | null; par: string | null; le: string | null }>
   statistiques: BetonStatistiques
   masse_volumique_moyenne: number | null
@@ -5430,7 +5460,6 @@ export type BetonOptions = {
   dimensions: string[]
   statuts_rapport: BetonChoix[]
 }
-export type BetonCircuit = Record<'01' | '10' | '20', number[]>
 type BetonResultatSaisi = { id: number } & Partial<Record<BetonMesure, number | null>> & { etat_surface?: string | null; type_rupture?: string | null; etat_humidite?: string | null }
 
 function betonQuery(params: Record<string, string | number | boolean | undefined | null>): string {
@@ -5462,11 +5491,11 @@ export const betonApi = {
   modifierRapport: (id: number, payload: { texte?: string | null; date_emission?: string | null; annexe?: boolean }) =>
     api<BetonRapport>(`/beton/rapports/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   regenererRapport: (id: number) => api<BetonRapport>(`/beton/rapports/${id}/regenerer`, { method: 'POST' }),
-  statutRapport: (id: number, avancer: boolean, note?: string) => api<BetonRapport>(`/beton/rapports/${id}/statut`, { method: 'POST', body: JSON.stringify({ avancer, note: note || null }) }),
+  statutRapport: (id: number, vers: string, note?: string) => api<BetonRapport>(`/beton/rapports/${id}/statut`, { method: 'POST', body: JSON.stringify({ vers, note: note || null }) }),
   corrigerResultats: (id: number, eprouvettes: BetonResultatSaisi[]) => api<BetonRapport>(`/beton/rapports/${id}/resultats`, { method: 'PUT', body: JSON.stringify({ eprouvettes }) }),
   validerReception: (ids: number[], annuler = false) => api<{ valides: number }>('/beton/reception/valider', { method: 'POST', body: JSON.stringify({ ids, annuler }) }),
-  circuit: () => api<{ circuit: BetonCircuit; peut_modifier: boolean }>('/beton/circuit'),
-  modifierCircuit: (circuit: BetonCircuit) => api<{ circuit: BetonCircuit }>('/beton/circuit', { method: 'PUT', body: JSON.stringify(circuit) }),
+  signataires: () => api<{ signataires: BetonSignataires; peut_modifier: boolean }>('/beton/signataires'),
+  modifierSignataires: (signataires: BetonSignataires) => api<{ signataires: BetonSignataires }>('/beton/signataires', { method: 'PUT', body: JSON.stringify({ signataires }) }),
   referentiels: () => api<{ data: BetonReferentiel[] }>('/beton/referentiels'),
   creerReferentiel: (type: BetonReferentielType, libelle: string) => api<BetonReferentiel>('/beton/referentiels', { method: 'POST', body: JSON.stringify({ type, libelle }) }),
   modifierReferentiel: (id: number, payload: { libelle: string; actif: boolean }) => api<BetonReferentiel>(`/beton/referentiels/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),

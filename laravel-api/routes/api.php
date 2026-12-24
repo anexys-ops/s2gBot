@@ -480,8 +480,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('beton/rapports/{rapport}/statut', [\App\Http\Controllers\Api\BetonController::class, 'rapportStatut'])->whereNumber('rapport');
     Route::put('beton/rapports/{rapport}/resultats', [\App\Http\Controllers\Api\BetonController::class, 'rapportResultats'])->whereNumber('rapport');
     Route::post('beton/reception/valider', [\App\Http\Controllers\Api\BetonController::class, 'receptionValider']);
-    Route::get('beton/circuit', [\App\Http\Controllers\Api\BetonController::class, 'circuitShow']);
-    Route::put('beton/circuit', [\App\Http\Controllers\Api\BetonController::class, 'circuitUpdate']);
+    Route::get('beton/signataires', [\App\Http\Controllers\Api\BetonController::class, 'signatairesShow']);
+    Route::put('beton/signataires', [\App\Http\Controllers\Api\BetonController::class, 'signatairesUpdate']);
+    Route::get('circuits/{module}', [\App\Http\Controllers\Api\CircuitController::class, 'show'])->whereIn('module', ['beton', 'rapport_bc']);
+    Route::put('circuits/{module}', [\App\Http\Controllers\Api\CircuitController::class, 'update'])->whereIn('module', ['beton', 'rapport_bc']);
     Route::get('beton/referentiels', [\App\Http\Controllers\Api\BetonController::class, 'referentielsIndex']);
     Route::post('beton/referentiels', [\App\Http\Controllers\Api\BetonController::class, 'referentielStore']);
     Route::put('beton/referentiels/{referentiel}', [\App\Http\Controllers\Api\BetonController::class, 'referentielUpdate'])->whereNumber('referentiel');

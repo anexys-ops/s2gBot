@@ -98,6 +98,12 @@ class User extends Authenticatable
         return $this->hasMany(Dossier::class, 'created_by');
     }
 
+    /** Centres du laboratoire auxquels l'utilisateur est affecté (un ou plusieurs). */
+    public function labCentreGroups(): BelongsToMany
+    {
+        return $this->belongsToMany(LabCentreGroup::class, 'lab_centre_group_user')->withTimestamps();
+    }
+
     public function accessGroups(): BelongsToMany
     {
         return $this->belongsToMany(AccessGroup::class, 'access_group_user')->withTimestamps();

@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { betonApi, type BetonCircuit, type BetonCommentaire, type BetonCommentairePayload, type BetonLieu, type BetonOptions, type BetonReferentiel, type BetonReferentielType } from '../../api/client'
+import { betonApi, type BetonSignataire, type BetonSignataires, type BetonCommentaire, type BetonCommentairePayload, type BetonLieu, type BetonOptions, type BetonReferentiel, type BetonReferentielType } from '../../api/client'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import Modal from '../../components/Modal'
 import BetonTabs from './BetonTabs'
+import CircuitEditor from '../../components/circuit/CircuitEditor'
 
 const VIDE: BetonCommentairePayload = {
   code: '', libelle: '', type_controle: 'CP', classe_beton: null, age_valeur: 28, age_unite: 'J', valeur_min: 0, valeur_max: 0, position: null, actif: true,
 }
 
-type Vue = 'commentaires' | 'lieux' | 'entreprise' | 'livreur' | 'dimension' | 'circuit'
+type Vue = 'commentaires' | 'lieux' | 'entreprise' | 'livreur' | 'dimension' | 'circuit' | 'signataires'
 const VUES: Array<[Vue, string]> = [['commentaires', 'Commentaires automatiques'], ['lieux', 'Lieux de prélèvement'], ['entreprise', 'Entreprises'],
-  ['livreur', 'Livreurs de béton'], ['dimension', 'Dimensions nominales'], ['circuit', 'Circuit de validation']]
+  ['livreur', 'Livreurs de béton'], ['dimension', 'Dimensions nominales'], ['circuit', 'Circuit de validation'], ['signataires', 'Signataires']]
 const TABLES: Record<BetonReferentielType, { un: string; exemple: string }> = {
   entreprise: { un: 'Nouvelle entreprise', exemple: 'SOLAFAK' },
   livreur: { un: 'Nouveau livreur', exemple: 'SPAB' },
@@ -36,7 +37,7 @@ export default function BetonParametragePage() {
           <button key={k} type="button" aria-pressed={vue === k} className={`beton-type${vue === k ? ' beton-type--active' : ''}`} onClick={() => setVue(k)}>{label}</button>
         ))}
       </div>
-      {vue === 'commentaires' ? <Commentaires options={options} /> : vue === 'lieux' ? <Lieux /> : vue === 'circuit' ? <Circuit options={options} /> : <Table key={vue} type={vue} />}
+      {vue === 'commentaires' ? <Commentaires options={options} /> : vue === 'lieux' ? <Lieux /> : vue === 'circuit' ? <CircuitEditor module="beton" /> : vue === 'signataires' ? <Signataires options={options} /> : <Table key={vue} type={vue} />}
     </ModuleEntityShell>
   )
 }
@@ -397,26 +398,34 @@ function Table({ type }: { type: BetonReferentielType }) {
   )
 }
 
-const ETAPES: Array<['01' | '10' | '20', string, string]> = [
-  ['01', 'Responsable laboratoire', 'Corrige les résultats d’écrasement et le commentaire, puis passe le rapport au statut 10.'],
-  ['10', 'Responsable contrôle', 'Corrige le PV, les résultats et le commentaire, puis passe le rapport au statut 20.'],
-  ['20', 'Directeur technique', 'Corrige le PV, les résultats et le commentaire, puis passe le rapport au statut 30 (à imprimer).'],
-]
+const PAGES: Array<['page1' | 'page2', string]> = [['page1', 'Page 1 — page de garde'], ['page2', 'Page 2 — résultats']]
+const SIGNATAIRE_VIDE: BetonSignataire = { fonction: '', nom: '', date_depot: '' }
 
-/** Circuit de validation des rapports : qui intervient à chaque étape. */
-function Circuit({ options }: { options?: BetonOptions }) {
+/**
+ * Signataires des rapports, par centre : fonction, nom et date de dépôt de la signature. Ces trois informations
+ * sont imprimées sous la signature et contenues dans le QR code de la page.
+ */
+function Signataires({ options }: { options?: BetonOptions }) {
   const qc = useQueryClient()
-  const { data, isLoading, error } = useQuery({ queryKey: ['beton', 'circuit'], queryFn: betonApi.circuit })
-  const [edition, setEdition] = useState<BetonCircuit | null>(null)
-  const circuit = edition ?? data?.circuit ?? { '01': [], '10': [], '20': [] }
+  const { data, isLoading, error } = useQuery({ queryKey: ['beton', 'signataires'], queryFn: betonApi.signataires })
+  const [edition, setEdition] = useState<BetonSignataires | null>(null)
+  const valeurs = edition ?? data?.signataires ?? {}
   const peutModifier = data?.peut_modifier ?? false
   const save = useMutation({
-    mutationFn: () => betonApi.modifierCircuit(circuit),
-    onSuccess: () => { setEdition(null); qc.invalidateQueries({ queryKey: ['beton', 'circuit'] }) },
+    mutationFn: () => betonApi.modifierSignataires(valeurs),
+    onSuccess: () => { setEdition(null); qc.invalidateQueries({ queryKey: ['beton'] }) },
   })
-  const basculer = (etape: '01' | '10' | '20', id: number) => setEdition({
-    ...circuit,
-    [etape]: circuit[etape].includes(id) ? circuit[etape].filter((x) => x !== id) : [...circuit[etape], id],
+  const centres: Array<{ cle: string; titre: string }> = [
+    { cle: 'defaut', titre: 'Par défaut (centres sans signataire propre, PV sans centre)' },
+    ...(options?.centres ?? []).map((c) => ({ cle: String(c.id), titre: `Centre ${c.code} — ${c.name}` })),
+  ]
+  const maj = (cle: string, page: 'page1' | 'page2', patch: Partial<BetonSignataire>) => setEdition({
+    ...valeurs,
+    [cle]: {
+      page1: valeurs[cle]?.page1 ?? SIGNATAIRE_VIDE,
+      page2: valeurs[cle]?.page2 ?? SIGNATAIRE_VIDE,
+      [page]: { ...SIGNATAIRE_VIDE, ...valeurs[cle]?.[page], ...patch },
+    },
   })
 
   if (isLoading) return <p className="muted">Chargement…</p>
@@ -425,26 +434,28 @@ function Circuit({ options }: { options?: BetonOptions }) {
       {error ? <p className="error">{(error as Error).message}</p> : null}
       {save.error ? <p className="error">{(save.error as Error).message}</p> : null}
       <p className="muted" style={{ marginTop: 0 }}>
-        Un rapport suit le circuit 01 → 10 → 20 → 30. Cochez les personnes qui interviennent à chaque étape. Tant qu’aucune personne n’est cochée pour une étape, les responsables y interviennent. L’administration du laboratoire peut toujours intervenir. Au statut 30, le rapport est verrouillé, signé et imprimable.
+        Pour chaque centre, indiquez la fonction, le nom et la date de dépôt de la signature des deux signataires. Ces informations figurent sous la signature
+        et dans le QR code de la page, dès que le rapport est à un statut qui autorise l’impression. Un centre sans nom renseigné reprend le signataire par défaut.
       </p>
-      <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
-        {ETAPES.map(([k, titre, role]) => (
-          <section className="card" key={k} style={{ padding: '0.85rem 1rem' }}>
-            <h3 className="ds-form-section__title"><span className="beton-statut">{k}</span> {titre}</h3>
-            <p className="muted" style={{ fontSize: '0.8rem' }}>{role}</p>
-            <div style={{ display: 'grid', gap: '0.3rem', maxHeight: '18rem', overflow: 'auto' }}>
-              {(options?.techniciens ?? []).map((u) => (
-                <label key={u.id} className="pdf-layout-editor__check">
-                  <input type="checkbox" checked={circuit[k].includes(u.id)} disabled={!peutModifier} onChange={() => basculer(k, u.id)} /> {u.name}
-                </label>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
+      {centres.map((c) => (
+        <section className="card" key={c.cle} style={{ padding: '0.85rem 1rem', marginBottom: '0.75rem' }}>
+          <h3 className="ds-form-section__title">{c.titre}</h3>
+          {PAGES.map(([page, titre]) => {
+            const v = valeurs[c.cle]?.[page] ?? SIGNATAIRE_VIDE
+            return (
+              <div className="form-grid-2" key={page} style={{ gridTemplateColumns: '11rem repeat(auto-fit, minmax(180px, 1fr))', alignItems: 'end' }}>
+                <strong style={{ paddingBottom: '0.55rem' }}>{titre}</strong>
+                <label className="form-group">Fonction<input value={v.fonction} maxLength={120} disabled={!peutModifier} placeholder={page === 'page1' ? 'Responsable Contrôle Technique' : 'Chef Division Laboratoire'} onChange={(e) => maj(c.cle, page, { fonction: e.target.value })} /></label>
+                <label className="form-group">Nom<input value={v.nom} maxLength={120} disabled={!peutModifier} placeholder={page === 'page1' ? 'F. Hajjami' : 'A. Bri'} onChange={(e) => maj(c.cle, page, { nom: e.target.value })} /></label>
+                <label className="form-group">Date de dépôt de la signature<input type="date" value={v.date_depot} disabled={!peutModifier} onChange={(e) => maj(c.cle, page, { date_depot: e.target.value })} /></label>
+              </div>
+            )
+          })}
+        </section>
+      ))}
       {peutModifier ? (
-        <div className="crud-actions" style={{ marginTop: '0.75rem' }}>
-          <button type="button" className="btn btn-primary btn-sm" disabled={!edition || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Enregistrement…' : 'Enregistrer le circuit'}</button>
+        <div className="crud-actions">
+          <button type="button" className="btn btn-primary btn-sm" disabled={!edition || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Enregistrement…' : 'Enregistrer les signataires'}</button>
           {edition ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEdition(null)}>Annuler</button> : null}
         </div>
       ) : null}

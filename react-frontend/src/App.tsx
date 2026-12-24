@@ -133,6 +133,7 @@ const LabReportsListPage = lazy(() => import('./pages/labo/LabReportsListPage'))
 const LabReportViewPage = lazy(() => import('./pages/labo/LabReportViewPage'))
 const RapportBCListPage = lazy(() => import('./pages/rapport-bc/RapportBCListPage'))
 const RapportBCDetailPage = lazy(() => import('./pages/rapport-bc/RapportBCDetailPage'))
+const RapportBCCircuitPage = lazy(() => import('./pages/rapport-bc/RapportBCCircuitPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 const PortalLayout = lazy(() => import('./components/PortalLayout'))
 const PortalHomePage = lazy(() => import('./pages/portal/PortalHomePage'))
@@ -318,6 +319,7 @@ function AppRoutes() {
         <Route path="ordres-mission/:id" element={<OrdreMissionFichePage />} />
         <Route path="compta-fondation" element={<ComptaFondationPage />} />
         <Route path="rapport-bc" element={<RapportBCListPage />} />
+        <Route path="rapport-bc/circuit" element={<RapportBCCircuitPage />} />
         <Route path="rapport-bc/:id" element={<RapportBCDetailPage />} />
         <Route path="catalogue" element={<CatalogueListePage />} />
         <Route path="catalogue/essais" element={<Catalog />} />

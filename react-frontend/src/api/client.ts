@@ -5110,6 +5110,97 @@ export const mobileMeasureSubmissionsApi = {
   },
 }
 
+/* ——— Module « Essai Proctor » ——— */
+export type ProctorCalculLigne = {
+  masse_sol_humide: number | null
+  masse_sol_sec: number | null
+  masse_eau: number | null
+  masse_volumique_humide: number | null
+  masse_volumique_seche: number | null
+  teneur_eau: number | null
+}
+export type ProctorEchantillon = { id?: number; ordre: number; numero: string; mesures: Record<string, number | string | null>; calcul: ProctorCalculLigne; sr100: number | null; sr80: number | null }
+export type ProctorPvResume = {
+  id: number
+  reference_labo: string | null
+  reference_rapport: string | null
+  norme: 'nf_p94_093' | 'en_13286_2'
+  norme_label: string
+  type_proctor: 'normal' | 'modifie'
+  type_proctor_label: string
+  sigle: 'OPN' | 'OPM'
+  client: { id: number; name: string } | null
+  chantier: { id: number; name: string } | null
+  dossier_id: number | null
+  centre: { id: number; code: string } | null
+  technicien: { id: number; name: string } | null
+  date_prelevement: string | null
+  lieu_prelevement: string | null
+  date_essai: string | null
+  nature_materiau: string | null
+  nombre_echantillons: number
+  masse_volumique_seche_max: number | null
+  teneur_eau_optimale: number | null
+}
+export type ProctorPv = ProctorPvResume & {
+  code_client: string | null
+  date_reception: string | null
+  date_emission: string | null
+  profondeur: string | null
+  couleur: string | null
+  etat_reception: string | null
+  preleve_par: string
+  preleve_par_autre: string | null
+  designation_materiau: string | null
+  provenance: string | null
+  destination: string | null
+  refus: Record<string, string>
+  ps: number
+  dmax: string | null
+  type_ps: string | null
+  dame: string | null
+  moule: string | null
+  courbe_type: 1 | 2
+  commentaire: string | null
+  commentaire_manuel: boolean
+  notes: string | null
+  echantillons: ProctorEchantillon[]
+  signataires: Record<'page1' | 'page2', { fonction: string; nom: string; date_depot: string; signature?: string; qr: string | null }>
+}
+export type ProctorPvPayload = Partial<{
+  reference_labo: string | null; reference_rapport: string | null; norme: string; type_proctor: string
+  client_id: number | null; site_id: number | null; lab_centre_group_id: number | null; technicien_id: number | null
+  date_prelevement: string | null; date_reception: string | null; date_essai: string | null; date_emission: string | null
+  lieu_prelevement: string | null; profondeur: string | null; nature_materiau: string | null; couleur: string | null; etat_reception: string | null
+  preleve_par: string; preleve_par_autre: string | null; designation_materiau: string | null; provenance: string | null; destination: string | null
+  refus: Record<string, string>; ps: number | null; dmax: string | null; type_ps: string | null; dame: string | null; moule: string | null
+  courbe_type: number; commentaire: string | null; notes: string | null
+  echantillons: Array<{ mesures: Record<string, number | null> }>
+}>
+export type ProctorOptions = {
+  normes: Array<{ value: string; label: string }>
+  types: Array<{ value: string; label: string }>
+  preleve_par: Array<{ value: string; label: string }>
+  refus: Record<string, string[]>
+  lettres: string[]
+  types_ps: Array<{ value: string; label: string }>
+  techniciens: Array<{ id: number; name: string }>
+  centres: Array<{ id: number; code: string; name: string }>
+}
+export const proctorApi = {
+  options: () => api<ProctorOptions>('/proctor/options'),
+  pvs: (params: { client_id?: string; site_id?: string; norme?: string; type_proctor?: string; du?: string; au?: string; numero?: string } = {}) => {
+    const q = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => { if (v) q.set(k, v) })
+    const s = q.toString()
+    return api<{ data: ProctorPvResume[]; admin?: boolean }>(`/proctor/pvs${s ? `?${s}` : ''}`)
+  },
+  pv: (id: number) => api<ProctorPv>(`/proctor/pvs/${id}`),
+  creer: (payload: ProctorPvPayload) => api<ProctorPv>('/proctor/pvs', { method: 'POST', body: JSON.stringify(payload) }),
+  modifier: (id: number, payload: ProctorPvPayload) => api<ProctorPv>(`/proctor/pvs/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  supprimer: (id: number) => api<{ ok: boolean }>(`/proctor/pvs/${id}`, { method: 'DELETE' }),
+}
+
 /* ——— Module « Contrôle de béton » (lot A) ——— */
 export type BetonTypeEssai = 'compression' | 'fendage' | 'flexion' | 'convenance'
 export type BetonEprouvetteStatut = 'en_attente' | 'saisi' | 'valide'

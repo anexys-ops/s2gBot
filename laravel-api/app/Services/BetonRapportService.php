@@ -85,8 +85,14 @@ class BetonRapportService
     /** Signataires applicables à un PV : ceux de son centre, complétés par les valeurs par défaut. */
     public function signatairesPour(BetonPv $pv): array
     {
+        return $this->signatairesPourCentre($pv->lab_centre_group_id);
+    }
+
+    /** Signataires d'un centre (les rapports des autres essais du laboratoire s'en servent aussi). */
+    public function signatairesPourCentre(?int $centreId): array
+    {
         $tous = $this->signataires();
-        $centre = $tous[(string) $pv->lab_centre_group_id] ?? [];
+        $centre = $tous[(string) $centreId] ?? [];
         $out = [];
         foreach (['page1', 'page2'] as $page) {
             $choisi = ($centre[$page]['nom'] ?? '') !== '' || ($centre[$page]['signature'] ?? '') !== '' ? $centre[$page] : $tous['defaut'][$page];

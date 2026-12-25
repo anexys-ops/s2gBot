@@ -786,3 +786,6 @@ body {
 @media (max-width: 720px) {
   .circuit-statut__entete, .circuit-transition { grid-template-columns: 1fr; }
 }
+
+/* Essai Proctor : ligne de l'optimum dans le tableau des résultats. */
+.data-table tr.proctor-optimum td { font-weight: 700; background: #fff5ea; }

@@ -463,6 +463,14 @@ Route::middleware('auth:sanctum')->group(function () {
     // Module Facturation (lot 1) : rapports facturés / non facturés, attachement multi-devis.
     Route::get('facturation/rapports', [\App\Http\Controllers\Api\AttachementController::class, 'rapports']);
     // Module « Contrôle de béton » (lot A) : PV et éprouvettes, réception, liste d'écrasement.
+    // Module « Essai Proctor » : PV traités un par un ; son résultat (optimum) est repris par l'essai de compactage.
+    Route::get('proctor/options', [\App\Http\Controllers\Api\ProctorController::class, 'options']);
+    Route::get('proctor/pvs', [\App\Http\Controllers\Api\ProctorController::class, 'index']);
+    Route::post('proctor/pvs', [\App\Http\Controllers\Api\ProctorController::class, 'store']);
+    Route::get('proctor/pvs/{pv}', [\App\Http\Controllers\Api\ProctorController::class, 'show'])->whereNumber('pv');
+    Route::get('proctor/pvs/{pv}/resultat', [\App\Http\Controllers\Api\ProctorController::class, 'resultat'])->whereNumber('pv');
+    Route::put('proctor/pvs/{pv}', [\App\Http\Controllers\Api\ProctorController::class, 'update'])->whereNumber('pv');
+    Route::delete('proctor/pvs/{pv}', [\App\Http\Controllers\Api\ProctorController::class, 'destroy'])->whereNumber('pv');
     Route::get('beton/options', [\App\Http\Controllers\Api\BetonController::class, 'options']);
     Route::get('beton/pvs', [\App\Http\Controllers\Api\BetonController::class, 'index']);
     Route::post('beton/pvs', [\App\Http\Controllers\Api\BetonController::class, 'store']);

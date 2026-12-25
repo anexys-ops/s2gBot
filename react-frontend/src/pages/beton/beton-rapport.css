@@ -149,3 +149,28 @@
 /* Image de la signature du responsable, dans la zone de signature. */
 .bdoc-signature--image { border-color: transparent; display: flex; align-items: center; justify-content: center; }
 .bdoc-signature--image img { width: auto !important; height: 100% !important; max-width: 100%; object-fit: contain; }
+
+/* ——— Essai Proctor : courbe et rapport ——— */
+.proctor-chart__legende { display: flex; flex-wrap: wrap; gap: 1.5mm 6mm; align-items: center; border: 1px solid #555; padding: 1.6mm 3mm; font-size: 9.5px; margin-bottom: 1.5mm; }
+.proctor-chart__legende span { display: inline-flex; align-items: center; gap: 1.5mm; color: #151515; }
+.proctor-chart__legende strong { font-size: 10px; }
+.proctor-chart__cle { display: inline-block; width: 7mm; height: 0; border-top: 2px solid #257de0; }
+.proctor-chart__cle--sr100 { border-top: 2px dashed #c8640a; }
+.proctor-chart__cle--sr80 { border-top: 2px dotted #1f8a4c; }
+.proctor-ligne { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.proctor-ligne--sr100 { stroke: #c8640a; stroke-dasharray: 7 4; }
+.proctor-ligne--sr80 { stroke: #1f8a4c; stroke-dasharray: 2 4; }
+.proctor-marqueur--sr100 { fill: #c8640a; stroke: #fff; stroke-width: 1.5; }
+.proctor-marqueur--sr80 { fill: #1f8a4c; stroke: #fff; stroke-width: 1.5; }
+.pdoc-bandeau { margin: 3mm 0 1.5mm; padding: 1.2mm 3mm; background: #dfe9f7; text-align: center; font: 700 11px Georgia, 'Times New Roman', serif; text-transform: uppercase; break-after: avoid; }
+.pdoc-texte { margin: 0 0 1.2mm; font-size: 10.5px; }
+.pdoc-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8mm 6mm; }
+.pdoc-ligne { display: grid; grid-template-columns: minmax(0, 46mm) 3mm 1fr; font-size: 10.5px; align-items: baseline; }
+.pdoc-ligne span:first-child { font-weight: 700; }
+.pdoc-ligne b { font-weight: 400; }
+.pdoc-note { font-size: 9px; font-weight: 700; margin: 1.5mm 0 0; }
+.pdoc-fin { text-align: center; font-weight: 700; letter-spacing: 0.08em; margin: 2mm 0 0; font-size: 10px; }
+.pdoc-fin::before, .pdoc-fin::after { content: ' ………………………………… '; font-weight: 400; letter-spacing: 0; }
+.pdoc-visa { display: grid; gap: 1.5mm; justify-items: center; margin-bottom: 4mm; }
+.pdoc-visa .bdoc-signature { height: 15mm; }
+.pdoc-visa .pdoc-qr { width: 20mm !important; height: 20mm !important; }

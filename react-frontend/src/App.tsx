@@ -100,6 +100,8 @@ const BonLivraisonFichePage = lazy(() => import('./pages/commercial/BonLivraison
 const RapportsFacturationPage = lazy(() => import('./pages/commercial/RapportsFacturationPage'))
 const AttachementNouveauPage = lazy(() => import('./pages/commercial/AttachementNouveauPage'))
 const AttachementsListPage = lazy(() => import('./pages/commercial/AttachementsListPage'))
+const ProctorListPage = lazy(() => import('./pages/proctor/ProctorListPage'))
+const ProctorPvPage = lazy(() => import('./pages/proctor/ProctorPvPage'))
 const BetonPvListPage = lazy(() => import('./pages/beton/BetonPvListPage'))
 const BetonReceptionPage = lazy(() => import('./pages/beton/BetonReceptionPage'))
 const BetonEcrasementPage = lazy(() => import('./pages/beton/BetonEcrasementPage'))
@@ -301,6 +303,9 @@ function AppRoutes() {
         <Route path="bons-livraison" element={<BonsLivraisonListPage />} />
         <Route path="bons-livraison/:id" element={<BonLivraisonFichePage />} />
         <Route path="facturation/rapports" element={<RapportsFacturationPage />} />
+        <Route path="proctor" element={<ProctorListPage />} />
+        <Route path="proctor/nouveau" element={<ProctorPvPage />} />
+        <Route path="proctor/:id" element={<ProctorPvPage />} />
         <Route path="beton" element={<Navigate to="/beton/pvs" replace />} />
         <Route path="beton/pvs" element={<BetonPvListPage />} />
         <Route path="beton/reception" element={<BetonReceptionPage />} />

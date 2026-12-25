@@ -66,11 +66,22 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: [
   const conforme = juge ? (r.resistance_moyenne as number) >= (r.seuil as number) : null
   const dMoy = type === 'fendage' ? 2 : 1
   const moyenneAffichee = fmtNombre(r.resistance_moyenne, dMoy)
-  const total = r.annexe ? 3 : 2
+  // Composition (béton composé, ou convenance) et suivi d'affaissement (convenance) : imprimés avant les résultats,
+  // qui passent alors sur une page à part, comme sur les rapports du laboratoire.
+  const composition = r.pv.composition
+  const affaissements = r.pv.affaissements ?? []
+  const tableauxAvant = composition !== null || affaissements.length > 0
+  const romains = ['IV', 'V', 'VI']
+  const nComposition = composition !== null ? romains[0] : null
+  const nAffaissement = affaissements.length > 0 ? romains[composition !== null ? 1 : 0] : null
+  const nResultats = romains[(composition !== null ? 1 : 0) + (affaissements.length > 0 ? 1 : 0)]
+  const pageResultats = tableauxAvant ? 3 : 2
+  const total = pageResultats + (r.annexe ? 1 : 0)
+  const bandeau = <div className="bdoc-bandeau"><span>{r.client ?? ''}</span><span>Référence rapport N° {r.numero_pv} ({r.age_label})</span></div>
   // Signatures et codes : uniquement une fois le circuit terminé (statut 30).
   const estSigne = r.signe
   const serie = r.eprouvettes.filter((e) => e.courant)
-  const tailleGroupe = (i: number) => r.eprouvettes.filter((e) => e.age_label === r.eprouvettes[i].age_label).length
+  const tailleGroupe = (i: number) => r.eprouvettes.filter((e) => e.serie === r.eprouvettes[i].serie).length
   const affaissement = r.pv.affaissement_type === 'cisaillement'
     ? `Cisaillement${r.pv.affaissement != null ? ` (${r.pv.affaissement})` : ''}`
     : nd(r.pv.affaissement)
@@ -80,12 +91,57 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: [
       {estSigne ? (
         <>
           <div className="bdoc-visa__ligne">
-            <div className="bdoc-signature" />
+            <div className={`bdoc-signature${signataire.signature ? ' bdoc-signature--image' : ''}`}>
+              {signataire.signature ? <img src={signataire.signature} alt={`Signature de ${signataire.nom || signataire.fonction}`} /> : null}
+            </div>
             {code ? <img src={code} alt={`QR code du signataire : ${signataire.fonction}, ${signataire.nom}`} /> : null}
           </div>
           {signataire.nom ? <span>{signataire.nom}{signataire.date_depot ? ` — signature déposée le ${formatAppDate(signataire.date_depot)}` : ''}</span> : null}
         </>
       ) : <span className="bdoc-projet">Projet — en cours de validation (statut {r.statut})</span>}
+    </>
+  )
+  const ligneAffaissement = (
+    <div className="bdoc-section">
+      <div className="bdoc-grille"><Champ label="Affaissement au cône sur béton frais (mm)" taille={6}>{affaissement}</Champ></div>
+    </div>
+  )
+  const resultats = (
+    <>
+        <div className="bdoc-section">
+          <h2>{nResultats}. Résultats</h2>
+          <table className="bdoc-table" style={{ border: 0 }}>
+            <thead>
+              <tr>
+                <th>Numéro<br />d’éprouvette</th><th>Date<br />d’essai</th><th>Âge à<br />l’essai</th>
+                {compression ? (<><th>Masse<br />(kg)</th><th>Diamètre<br />(mm)</th><th>Hauteur<br />(mm)</th><th>Masse volumique<br />(kg/m³)</th><th>Charge<br />(kN)</th><th>Type de rupture<br />(Corr/Incor)*</th><th>RC<br />(MPa)</th><th>Moy<br />(MPa)</th></>) : null}
+                {type === 'fendage' ? (<><th>Diamètre<br />(mm)</th><th>Longueur<br />(mm)</th><th>Charge<br />(N)</th><th>Type de rupture*</th><th>fct<br />(MPa)</th><th>fct Moy<br />(MPa)</th></>) : null}
+                {type === 'flexion' ? (<><th>d1<br />(mm)</th><th>d2<br />(mm)</th><th>l<br />(mm)</th><th>Charge<br />(N)</th><th>Emplacement<br />de la rupture</th><th>État d’humidité<br />à la surface</th><th>fct<br />(MPa)</th><th>fct Moy<br />(MPa)</th></>) : null}
+              </tr>
+            </thead>
+            <tbody>
+              {r.eprouvettes.map((e, i) => (
+                <tr key={e.numero}>
+                  <td>{e.numero}</td><td>{dt(e.date_essai)}</td><td>{e.age_label}</td>
+                  {compression ? (<><td>{fmtNombre(e.masse, 2)}</td><td>{fmtNombre(e.diametre, 1)}</td><td>{fmtNombre(e.hauteur, 1)}</td><td>{e.masse_volumique != null ? e.masse_volumique.toLocaleString('fr-FR') : '—'}</td><td>{fmtNombre(e.charge, 2)}</td><td>{e.type_rupture ?? '—'}</td></>) : null}
+                  {type === 'fendage' ? (<><td>{fmtNombre(e.d1, 2)}</td><td>{fmtNombre(e.h1, 2)}</td><td>{fmtNombre(e.charge, 2)}</td><td>{e.type_rupture ?? '—'}</td></>) : null}
+                  {type === 'flexion' ? (<><td>{fmtNombre(e.d1, 1)}</td><td>{fmtNombre(e.d2, 1)}</td><td>{fmtNombre(e.h1, 1)}</td><td>{fmtNombre(e.charge, 0)}</td><td>{e.type_rupture ?? '—'}</td><td>{e.etat_humidite ?? '—'}</td></>) : null}
+                  <td>{fmtNombre(e.resistance, dRes)}</td>
+                  {i === 0 || r.eprouvettes[i - 1].serie !== e.serie ? <td rowSpan={tailleGroupe(i)} className="bdoc-fort">{fmtNombre(e.moyenne, dMoy)}</td> : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!tableauxAvant ? ligneAffaissement : null}
+        <div className="bdoc-section bdoc-commentaire">
+          <strong>Commentaire (**) :</strong>{r.texte ?? '—'}
+        </div>
+        <p className="bdoc-nb"><strong>NB :</strong> la valeur de la résistance moyenne est arrondie à {r.norme.arrondi.replace('.', ',')} MPa près selon la norme {r.norme.essai}. (*) Si incorrecte, la référence du type le plus proche doit être indiquée.</p>
+        <div className="bdoc-visas">
+          <div />
+          <div className="bdoc-visa"><Visa signataire={r.signataires.page2} code={qr?.[1] ?? null} /></div>
+        </div>
     </>
   )
 
@@ -166,46 +222,32 @@ const BetonRapportDocument = forwardRef<HTMLDivElement, { r: BetonRapport; qr: [
             <Champ label="T° de l’essai">{nd(infos.temperature_essai)}</Champ>
           </div>
         </div>
-        <div className="bdoc-section">
-          <h2>IV. Résultats</h2>
-          <table className="bdoc-table" style={{ border: 0 }}>
-            <thead>
-              <tr>
-                <th>Numéro<br />d’éprouvette</th><th>Date<br />d’essai</th><th>Âge à<br />l’essai</th>
-                {compression ? (<><th>Masse<br />(kg)</th><th>Diamètre<br />(mm)</th><th>Hauteur<br />(mm)</th><th>Masse volumique<br />(kg/m³)</th><th>Charge<br />(kN)</th><th>Type de rupture<br />(Corr/Incor)*</th><th>RC<br />(MPa)</th><th>Moy<br />(MPa)</th></>) : null}
-                {type === 'fendage' ? (<><th>Diamètre<br />(mm)</th><th>Longueur<br />(mm)</th><th>Charge<br />(N)</th><th>Type de rupture*</th><th>fct<br />(MPa)</th><th>fct Moy<br />(MPa)</th></>) : null}
-                {type === 'flexion' ? (<><th>d1<br />(mm)</th><th>d2<br />(mm)</th><th>l<br />(mm)</th><th>Charge<br />(N)</th><th>Emplacement<br />de la rupture</th><th>État d’humidité<br />à la surface</th><th>fct<br />(MPa)</th><th>fct Moy<br />(MPa)</th></>) : null}
-              </tr>
-            </thead>
-            <tbody>
-              {r.eprouvettes.map((e, i) => (
-                <tr key={e.numero}>
-                  <td>{e.numero}</td><td>{dt(e.date_essai)}</td><td>{e.age_label}</td>
-                  {compression ? (<><td>{fmtNombre(e.masse, 2)}</td><td>{fmtNombre(e.diametre, 1)}</td><td>{fmtNombre(e.hauteur, 1)}</td><td>{e.masse_volumique != null ? e.masse_volumique.toLocaleString('fr-FR') : '—'}</td><td>{fmtNombre(e.charge, 2)}</td><td>{e.type_rupture ?? '—'}</td></>) : null}
-                  {type === 'fendage' ? (<><td>{fmtNombre(e.d1, 2)}</td><td>{fmtNombre(e.h1, 2)}</td><td>{fmtNombre(e.charge, 2)}</td><td>{e.type_rupture ?? '—'}</td></>) : null}
-                  {type === 'flexion' ? (<><td>{fmtNombre(e.d1, 1)}</td><td>{fmtNombre(e.d2, 1)}</td><td>{fmtNombre(e.h1, 1)}</td><td>{fmtNombre(e.charge, 0)}</td><td>{e.type_rupture ?? '—'}</td><td>{e.etat_humidite ?? '—'}</td></>) : null}
-                  <td>{fmtNombre(e.resistance, dRes)}</td>
-                  {i === 0 || r.eprouvettes[i - 1].age_label !== e.age_label ? <td rowSpan={tailleGroupe(i)} className="bdoc-fort">{fmtNombre(e.moyenne, dMoy)}</td> : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="bdoc-section">
-          <div className="bdoc-grille"><Champ label="Affaissement au cône sur béton frais (mm)" taille={6}>{affaissement}</Champ></div>
-        </div>
-        <div className="bdoc-section bdoc-commentaire">
-          <strong>Commentaire (**) :</strong>{r.texte ?? '—'}
-        </div>
-        <p className="bdoc-nb"><strong>NB :</strong> la valeur de la résistance moyenne est arrondie à {r.norme.arrondi.replace('.', ',')} MPa près selon la norme {r.norme.essai}. (*) Si incorrecte, la référence du type le plus proche doit être indiquée.</p>
-        <div className="bdoc-visas">
-          <div />
-          <div className="bdoc-visa"><Visa signataire={r.signataires.page2} code={qr?.[1] ?? null} /></div>
-        </div>
+        {nComposition && composition ? (
+          <div className="bdoc-section">
+            <h2>{nComposition}. Composition de béton</h2>
+            <div className="bdoc-grille">
+              {composition.map((c) => <Champ key={c.cle} label={c.label}>{[c.nature, c.dosage].filter(Boolean).join(' ') || '—'}</Champ>)}
+            </div>
+          </div>
+        ) : null}
+        {nAffaissement ? (
+          <div className="bdoc-section">
+            <h2>{nAffaissement}. Suivi des essais d’affaissement</h2>
+            <table className="bdoc-table" style={{ border: 0 }}>
+              <thead><tr><th>ST</th><th>Heure (H)</th><th>Affaissement (mm)</th></tr></thead>
+              <tbody>
+                {affaissements.map((a, i) => <tr key={i}><td>{a.st || `ST${i + 1}`}</td><td>{a.heure || '—'}</td><td>{a.affaissement || '—'}</td></tr>)}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {tableauxAvant ? ligneAffaissement : resultats}
       </Page>
 
+      {tableauxAvant ? <Page r={r} numero={3} total={total}>{bandeau}{resultats}</Page> : null}
+
       {r.annexe ? (
-      <Page r={r} numero={3} total={3}>
+      <Page r={r} numero={total} total={total}>
         <div className="bdoc-bandeau"><span>{r.client ?? ''}</span><span>Référence rapport N° {r.numero_pv} ({r.age_label})</span></div>
         <h2 className="bdoc-h2">Annexe — Analyse des résultats</h2>
         <div className="bdoc-tuiles">

@@ -37,6 +37,7 @@ class CircuitController extends Controller
             'statuts.*.modification' => 'nullable|boolean',
             'statuts.*.modification_pv' => 'nullable|boolean',
             'statuts.*.impression' => 'nullable|boolean',
+            'statuts.*.final' => 'nullable|boolean',
             'statuts.*.groupes_consultation' => 'nullable|array',
             'statuts.*.groupes_consultation.*' => 'integer|exists:access_groups,id',
             'statuts.*.groupes_traitement' => 'nullable|array',

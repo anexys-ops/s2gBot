@@ -24,7 +24,7 @@ function Selection({ titre, vide, choix, valeurs, onChange, disabled }: {
   )
 }
 
-const NOUVEAU: CircuitStatut = { code: '', libelle: '', modification: true, modification_pv: true, impression: false, groupes_consultation: [], groupes_traitement: [], utilisateurs_traitement: [], transitions: [] }
+const NOUVEAU: CircuitStatut = { code: '', libelle: '', modification: true, modification_pv: true, impression: false, final: false, groupes_consultation: [], groupes_traitement: [], utilisateurs_traitement: [], transitions: [] }
 
 /**
  * Paramétrage d'un circuit de validation : statuts créés librement, droit de modification et d'impression par statut,
@@ -63,7 +63,8 @@ export default function CircuitEditor({ module }: { module: CircuitModule }) {
     <div className="circuit-editor">
       <p className="muted" style={{ marginTop: 0 }}>
         Créez les statuts du circuit dans l’ordre, puis réglez pour chacun : le droit de modification et d’impression, les groupes qui le consultent,
-        ceux qui le traitent, et les statuts vers lesquels le document peut passer. Les droits d’un statut s’appliquent à tous les utilisateurs concernés,
+        ceux qui le traitent, et les statuts vers lesquels le document peut passer. Les personnes qui traitent un statut peuvent toujours en faire les transitions ;
+        il n’est pas nécessaire de les répéter sur chaque transition. {beton ? 'Chaque utilisateur retrouve dans l’onglet « À traiter » les rapports aux statuts qu’il traite, dans « En cours » les autres (en consultation), et dans « Clôturés » ceux arrivés à un statut final.' : ''} Les droits d’un statut s’appliquent à tous les utilisateurs concernés,
         quels que soient les droits de leur groupe. {beton
           ? 'Sans groupe ni personne désignés pour traiter un statut, les responsables le traitent.'
           : 'Sans groupe désigné, tous les utilisateurs habilités aux rapports traitent le statut ; sans transition définie, tous les changements de statut restent possibles.'}
@@ -109,10 +110,14 @@ export default function CircuitEditor({ module }: { module: CircuitModule }) {
               <input type="checkbox" checked={s.impression} disabled={!peutModifier} onChange={(e) => maj(i, { impression: e.target.checked })} />
               Droit d’impression : {s.impression ? 'autorisé' : 'non autorisé'}
             </label>
+            <label className="pdf-layout-editor__check" title="Un document arrivé à un statut final est rangé dans l’onglet « Clôturés ».">
+              <input type="checkbox" checked={s.final} disabled={!peutModifier} onChange={(e) => maj(i, { final: e.target.checked })} />
+              Statut final (clôture) : {s.final ? 'oui' : 'non'}
+            </label>
           </div>
 
           <div className="circuit-statut__groupes">
-            <Selection titre="Groupes qui consultent" vide="Tous les utilisateurs" choix={data.groupes} valeurs={s.groupes_consultation} disabled={!peutModifier} onChange={(v) => maj(i, { groupes_consultation: v })} />
+            {!beton ? <Selection titre="Groupes qui consultent" vide="Tous les utilisateurs" choix={data.groupes} valeurs={s.groupes_consultation} disabled={!peutModifier} onChange={(v) => maj(i, { groupes_consultation: v })} /> : null}
             <Selection titre="Groupes qui traitent" vide={beton ? 'Les responsables' : 'Tous les utilisateurs habilités'} choix={data.groupes} valeurs={s.groupes_traitement} disabled={!peutModifier} onChange={(v) => maj(i, { groupes_traitement: v })} />
             <Selection titre="Personnes désignées en plus" vide="Aucune" choix={data.utilisateurs} valeurs={s.utilisateurs_traitement} disabled={!peutModifier} onChange={(v) => maj(i, { utilisateurs_traitement: v })} />
           </div>
@@ -129,7 +134,7 @@ export default function CircuitEditor({ module }: { module: CircuitModule }) {
                     {statuts.filter((x) => x.code && x.code !== s.code).map((x) => <option key={x.code} value={x.code}>{x.code} — {x.libelle || x.code}</option>)}
                   </select>
                 </label>
-                <Selection titre="Groupes autorisés" vide="Ceux qui traitent le statut" choix={data.groupes} valeurs={t.groupes} disabled={!peutModifier}
+                <Selection titre="Autres groupes autorisés à faire cette transition" vide="Aucun en plus de ceux qui traitent le statut" choix={data.groupes} valeurs={t.groupes} disabled={!peutModifier}
                   onChange={(v) => maj(i, { transitions: s.transitions.map((x, m) => (m === k ? { ...x, groupes: v } : x)) })} />
                 {peutModifier ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => maj(i, { transitions: s.transitions.filter((_, m) => m !== k) })}>Retirer</button> : null}
               </div>

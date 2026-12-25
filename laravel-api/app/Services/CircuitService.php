@@ -23,6 +23,19 @@ class CircuitService
     /** @var array<int, array<int, int>> */
     private array $groupes = [];
 
+    private ?int $requete = null;
+
+    /** Les valeurs mémorisées ne valent que pour la requête en cours (le service peut vivre plus longtemps qu'elle). */
+    private function parRequete(): void
+    {
+        $id = spl_object_id(request());
+        if ($this->requete !== $id) {
+            $this->requete = $id;
+            $this->cache = [];
+            $this->groupes = [];
+        }
+    }
+
     /**
      * Statuts du circuit, dans l'ordre.
      *
@@ -30,6 +43,7 @@ class CircuitService
      */
     public function statuts(string $module): array
     {
+        $this->parRequete();
         if (! isset($this->cache[$module])) {
             $saved = ModuleSetting::query()->where('module_key', 'circuit_'.$module)->value('settings')['statuts'] ?? null;
             $this->cache[$module] = array_map(fn ($s) => $this->normaliser($s), is_array($saved) && $saved !== [] ? $saved : $this->defauts($module));
@@ -65,6 +79,19 @@ class CircuitService
     public function libelle(string $module, ?string $code): string
     {
         return $this->statut($module, $code)['libelle'] ?? (string) $code;
+    }
+
+    /** @return array<int, string> codes des statuts finaux (clôture du circuit). */
+    public function codesFinaux(string $module): array
+    {
+        return array_values(array_map(fn ($s) => $s['code'], array_filter($this->statuts($module), fn ($s) => $s['final'])));
+    }
+
+    /** @return array<int, string> codes des statuts (non finaux) que l'utilisateur traite. */
+    public function codesTraites(string $module, ?User $user): array
+    {
+        return array_values(array_map(fn ($s) => $s['code'], array_filter($this->statuts($module),
+            fn ($s) => ! $s['final'] && $this->peutTraiter($module, $s['code'], $user))));
     }
 
     /** @return array<int, string> codes des statuts où la modification n'est pas autorisée. */
@@ -151,7 +178,8 @@ class CircuitService
             if (! $cible) {
                 continue;
             }
-            $ok = $user->isLabAdmin() || ($t['groupes'] !== [] ? array_intersect($t['groupes'], $groupes) !== [] : $this->peutTraiter($module, $code, $user));
+            // Qui traite le statut peut toujours en faire les transitions ; les groupes de la transition s'y ajoutent.
+            $ok = $this->peutTraiter($module, $code, $user) || array_intersect($t['groupes'], $groupes) !== [];
             if ($ok) {
                 $out[] = ['code' => $cible['code'], 'libelle' => $cible['libelle']];
             }
@@ -218,7 +246,7 @@ class CircuitService
                 ['code' => '01', 'libelle' => 'Validation responsable laboratoire', 'modification' => true, 'modification_pv' => false, 'impression' => false, 'transitions' => [['vers' => '10']]],
                 ['code' => '10', 'libelle' => 'Validation responsable contrôle', 'modification' => true, 'modification_pv' => true, 'impression' => false, 'transitions' => [['vers' => '20'], ['vers' => '01']]],
                 ['code' => '20', 'libelle' => 'Validation directeur technique', 'modification' => true, 'modification_pv' => true, 'impression' => false, 'transitions' => [['vers' => '30'], ['vers' => '10']]],
-                ['code' => '30', 'libelle' => 'À imprimer', 'modification' => false, 'modification_pv' => false, 'impression' => true, 'transitions' => [['vers' => '20']]],
+                ['code' => '30', 'libelle' => 'À imprimer', 'modification' => false, 'modification_pv' => false, 'impression' => true, 'final' => true, 'transitions' => [['vers' => '20']]],
             ];
         }
         $libelles = ['brouillon' => 'Brouillon', 'referencement' => 'Référencement', 'preliminaire' => 'Préliminaire', 'valide' => 'Validé', 'archive' => 'Archivé'];
@@ -240,6 +268,9 @@ class CircuitService
             'modification' => (bool) ($s['modification'] ?? true),
             'modification_pv' => (bool) ($s['modification_pv'] ?? ($s['modification'] ?? true)) && (bool) ($s['modification'] ?? true),
             'impression' => (bool) ($s['impression'] ?? false),
+            // Statut final : clôture du circuit. Par défaut, un statut verrouillé d'où l'on ne repart pas.
+            'final' => array_key_exists('final', $s) ? (bool) $s['final']
+                : ! ($s['modification'] ?? true) && array_filter((array) ($s['transitions'] ?? [])) === [],
             'groupes_consultation' => $ids($s['groupes_consultation'] ?? []),
             'groupes_traitement' => $ids($s['groupes_traitement'] ?? []),
             // Personnes désignées nommément, en plus des groupes.
@@ -254,6 +285,8 @@ class CircuitService
     /** @return array<int, int> */
     private function groupesDe(User $user): array
     {
+        $this->parRequete();
+
         return $this->groupes[$user->id] ??= $user->accessGroups()->pluck('access_groups.id')->map(fn ($id) => (int) $id)->all();
     }
 }

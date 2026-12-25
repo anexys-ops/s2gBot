@@ -399,7 +399,26 @@ function Table({ type }: { type: BetonReferentielType }) {
 }
 
 const PAGES: Array<['page1' | 'page2', string]> = [['page1', 'Page 1 — page de garde'], ['page2', 'Page 2 — résultats']]
-const SIGNATAIRE_VIDE: BetonSignataire = { fonction: '', nom: '', date_depot: '' }
+const SIGNATAIRE_VIDE: BetonSignataire = { fonction: '', nom: '', date_depot: '', signature: '' }
+
+/** Réduit l'image de signature (600 px de large au plus) et la rend en PNG, pour qu'elle reste légère à enregistrer et à imprimer. */
+function lireSignature(fichier: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(fichier)
+    const img = new Image()
+    img.onload = () => {
+      const echelle = Math.min(1, 600 / img.width)
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(img.width * echelle))
+      canvas.height = Math.max(1, Math.round(img.height * echelle))
+      canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      resolve(canvas.toDataURL('image/png'))
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible : choisissez un fichier PNG ou JPEG.')) }
+    img.src = url
+  })
+}
 
 /**
  * Signataires des rapports, par centre : fonction, nom et date de dépôt de la signature. Ces trois informations
@@ -419,6 +438,12 @@ function Signataires({ options }: { options?: BetonOptions }) {
     { cle: 'defaut', titre: 'Par défaut (centres sans signataire propre, PV sans centre)' },
     ...(options?.centres ?? []).map((c) => ({ cle: String(c.id), titre: `Centre ${c.code} — ${c.name}` })),
   ]
+  const [erreurImage, setErreurImage] = useState('')
+  const importer = (cle: string, page: 'page1' | 'page2', fichier: File | undefined) => {
+    if (!fichier) return
+    setErreurImage('')
+    lireSignature(fichier).then((signature) => maj(cle, page, { signature })).catch((e: Error) => setErreurImage(e.message))
+  }
   const maj = (cle: string, page: 'page1' | 'page2', patch: Partial<BetonSignataire>) => setEdition({
     ...valeurs,
     [cle]: {
@@ -433,8 +458,9 @@ function Signataires({ options }: { options?: BetonOptions }) {
     <>
       {error ? <p className="error">{(error as Error).message}</p> : null}
       {save.error ? <p className="error">{(save.error as Error).message}</p> : null}
+      {erreurImage ? <p className="error" role="alert">{erreurImage}</p> : null}
       <p className="muted" style={{ marginTop: 0 }}>
-        Pour chaque centre, indiquez la fonction, le nom et la date de dépôt de la signature des deux signataires. Ces informations figurent sous la signature
+        Pour chaque centre, indiquez la fonction, le nom, la date de dépôt et l’image de la signature des deux signataires. L’image est placée dans la zone de signature du rapport. Ces informations figurent sous la signature
         et dans le QR code de la page, dès que le rapport est à un statut qui autorise l’impression. Un centre sans nom renseigné reprend le signataire par défaut.
       </p>
       {centres.map((c) => (
@@ -448,6 +474,21 @@ function Signataires({ options }: { options?: BetonOptions }) {
                 <label className="form-group">Fonction<input value={v.fonction} maxLength={120} disabled={!peutModifier} placeholder={page === 'page1' ? 'Responsable Contrôle Technique' : 'Chef Division Laboratoire'} onChange={(e) => maj(c.cle, page, { fonction: e.target.value })} /></label>
                 <label className="form-group">Nom<input value={v.nom} maxLength={120} disabled={!peutModifier} placeholder={page === 'page1' ? 'F. Hajjami' : 'A. Bri'} onChange={(e) => maj(c.cle, page, { nom: e.target.value })} /></label>
                 <label className="form-group">Date de dépôt de la signature<input type="date" value={v.date_depot} disabled={!peutModifier} onChange={(e) => maj(c.cle, page, { date_depot: e.target.value })} /></label>
+                <div className="form-group">
+                  <span>Image de la signature</span>
+                  <div className="beton-signature-import">
+                    {v.signature ? <img src={v.signature} alt={`Signature de ${v.nom || 'ce responsable'}`} /> : <span className="muted">Aucune image</span>}
+                    {peutModifier ? (
+                      <>
+                        <label className="btn btn-secondary btn-sm">
+                          {v.signature ? 'Remplacer' : 'Importer'}
+                          <input type="file" accept="image/png,image/jpeg" hidden aria-label={`Importer la signature — ${c.titre}, ${titre}`} onChange={(e) => { importer(c.cle, page, e.target.files?.[0]); e.target.value = '' }} />
+                        </label>
+                        {v.signature ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => maj(c.cle, page, { signature: '' })}>Retirer</button> : null}
+                      </>
+                    ) : null}
+                  </div>
+                </div>
               </div>
             )
           })}

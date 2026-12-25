@@ -33,4 +33,10 @@ describe('calculs béton (mêmes valeurs que le test serveur)', () => {
     expect(receptionBetonProposee('2026-12-15', '15:30', '01 12 00 00')).toBe('2026-12-17')
     expect(receptionBetonProposee('2026-12-15', '', '')).toBe('2026-12-15')
   })
+  it('âge en jours et heures : la date d’essai part de l’heure de coulage dès qu’il y a des heures', () => {
+    expect(dateEssaiBeton('2026-12-10', 7, 'J')).toBe('2026-12-17')
+    expect(dateEssaiBeton('2026-12-10', 7, 'J', 8, '20:00')).toBe('2026-12-18')
+    expect(dateEssaiBeton('2026-12-10', 7, 'J', 8, '')).toBe('2026-12-17')
+    expect(dateEssaiBeton('2026-12-10', 16, 'H', 0, '20:00')).toBe('2026-12-11')
+  })
 })

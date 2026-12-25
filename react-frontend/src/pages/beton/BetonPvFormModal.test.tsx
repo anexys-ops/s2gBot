@@ -35,9 +35,22 @@ describe('formulaire du PV béton', () => {
     expect((screen.getByLabelText('Ciment — nature') as HTMLInputElement).disabled).toBe(true)
     expect(screen.getByPlaceholderText('Choisir un livreur')).toBeTruthy()
 
+    // V13 : confectionné par l'entreprise → composition grisée aussi ; en convenance elle reste saisissable même en béton livré.
+    fireEvent.click(screen.getByLabelText('Confectionné par l’entreprise'))
+    expect((screen.getByLabelText('Ciment — nature') as HTMLInputElement).disabled).toBe(true)
+    fireEvent.click(screen.getByLabelText('Livré'))
+    fireEvent.change(screen.getByLabelText('Type d’essai *'), { target: { value: 'convenance' } })
+    expect((screen.getByLabelText('Ciment — nature') as HTMLInputElement).disabled).toBe(false)
+    fireEvent.change(screen.getByLabelText('Type d’essai *'), { target: { value: 'compression' } })
+    // V13 : lieu en saisie libre (pas de liste), plus de champ « Type de prélèvement ».
+    expect(screen.getByLabelText('Lieu de prélèvement *').getAttribute('list')).toBeNull()
+    expect(screen.queryByLabelText('Type de prélèvement')).toBeNull()
+
     // Le nombre d'éprouvettes génère les lignes ; la classe béton rapport reprend la classe.
     fireEvent.change(screen.getByLabelText('Nombre d’éprouvettes *'), { target: { value: '4' } })
     expect(screen.getAllByLabelText(/^Âge de l’éprouvette/)).toHaveLength(4)
+    // V13 : âge en jours et heures, la date prévue suit (7 j + 30 h → un jour de plus).
+    expect(screen.getAllByLabelText(/^Heures en plus pour l’éprouvette/)).toHaveLength(4)
     fireEvent.change(screen.getByLabelText('Classe de béton *'), { target: { value: 'B27' } })
     expect((screen.getByLabelText('Classe béton rapport *') as HTMLInputElement).value).toBe('B27')
   })
@@ -48,8 +61,18 @@ describe('formulaire du PV béton', () => {
     fireEvent.change(screen.getByLabelText('Nombre de ST'), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('tab', { name: 'Conservation des échantillons / Slump' }))
     expect(screen.getAllByLabelText(/^Affaissement — ligne/)).toHaveLength(3)
-    fireEvent.change(screen.getByLabelText('Durée de conservation avant le démoulage — JJ'), { target: { value: '1' } })
-    expect((screen.getByLabelText('Durée de conservation avant le démoulage — HH') as HTMLInputElement).value).toBe('00')
+    // V13 : on peut taper deux chiffres dans les heures et les minutes ; les cases vides se complètent en quittant le champ.
+    const hh = screen.getByLabelText('Durée de conservation avant le démoulage — HH') as HTMLInputElement
+    fireEvent.change(hh, { target: { value: '1' } })
+    expect(hh.value).toBe('1')
+    fireEvent.change(hh, { target: { value: '12' } })
+    expect(hh.value).toBe('12')
+    fireEvent.change(screen.getByLabelText('Durée de conservation avant le démoulage — MM'), { target: { value: '30' } })
+    fireEvent.blur(hh)
+    expect((screen.getByLabelText('Durée de conservation avant le démoulage — JJ') as HTMLInputElement).value).toBe('00')
+    expect((screen.getByLabelText('Durée de conservation avant le démoulage — MM') as HTMLInputElement).value).toBe('30')
+    // Toutes les dimensions de la table sont proposées.
+    expect(Array.from((screen.getByLabelText(/^Dimension nominale/) as HTMLSelectElement).options).map((o) => o.value)).toEqual(['160*320', '150*300'])
 
     fireEvent.click(screen.getByRole('tab', { name: 'Imputation' }))
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter une ligne' }))

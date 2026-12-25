@@ -9,8 +9,8 @@ const circuit: Circuit = {
   groupes: [{ id: 1, name: 'Direction & Responsables' }, { id: 9, name: 'Responsable contrôle technique' }],
   utilisateurs: [{ id: 47, name: 'A. Bri' }],
   statuts: [
-    { code: '01', libelle: 'Responsable laboratoire', modification: true, modification_pv: false, impression: false, groupes_consultation: [], groupes_traitement: [], utilisateurs_traitement: [47], transitions: [{ vers: '30', groupes: [] }] },
-    { code: '30', libelle: 'À imprimer', modification: false, modification_pv: false, impression: true, groupes_consultation: [], groupes_traitement: [9], utilisateurs_traitement: [], transitions: [] },
+    { code: '01', libelle: 'Responsable laboratoire', modification: true, modification_pv: false, impression: false, final: false, groupes_consultation: [], groupes_traitement: [], utilisateurs_traitement: [47], transitions: [{ vers: '30', groupes: [] }] },
+    { code: '30', libelle: 'À imprimer', modification: false, modification_pv: false, impression: true, final: true, groupes_consultation: [], groupes_traitement: [9], utilisateurs_traitement: [], transitions: [] },
   ],
 }
 

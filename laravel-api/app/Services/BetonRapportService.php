@@ -89,7 +89,7 @@ class BetonRapportService
         $centre = $tous[(string) $pv->lab_centre_group_id] ?? [];
         $out = [];
         foreach (['page1', 'page2'] as $page) {
-            $choisi = ($centre[$page]['nom'] ?? '') !== '' ? $centre[$page] : $tous['defaut'][$page];
+            $choisi = ($centre[$page]['nom'] ?? '') !== '' || ($centre[$page]['signature'] ?? '') !== '' ? $centre[$page] : $tous['defaut'][$page];
             $out[$page] = $choisi + ['qr' => $choisi['nom'] !== ''
                 ? "Fonction : {$choisi['fonction']}\nNom : {$choisi['nom']}\nDate de dépôt : ".($choisi['date_depot'] !== '' ? \Illuminate\Support\Carbon::parse($choisi['date_depot'])->format('d/m/Y') : '—')
                 : null];
@@ -108,6 +108,8 @@ class BetonRapportService
                 'fonction' => trim((string) ($pages[$page]['fonction'] ?? '')) ?: self::FONCTIONS[$page],
                 'nom' => trim((string) ($pages[$page]['nom'] ?? '')),
                 'date_depot' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : '',
+                // Image de la signature (PNG ou JPEG), affichée dans la zone de signature du rapport.
+                'signature' => preg_match('#^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$#', (string) ($pages[$page]['signature'] ?? '')) ? (string) $pages[$page]['signature'] : '',
             ];
         }
 
@@ -185,10 +187,15 @@ class BetonRapportService
         if (! empty($filters['statut'])) {
             $q->where('statut', $filters['statut']);
         }
-        // Statuts que l'utilisateur n'a pas le droit de consulter.
-        if (($masques = $this->circuit->codesMasques('beton', $filters['_user'] ?? null)) !== []) {
-            $q->whereNotIn('statut', $masques);
-        }
+        // Onglets : à traiter (statuts dont l'utilisateur a la charge), en cours (les autres, en consultation), clôturés.
+        $finaux = $this->circuit->codesFinaux('beton');
+        $traites = $this->circuit->codesTraites('beton', $filters['_user'] ?? null);
+        match ($filters['onglet'] ?? '') {
+            'a_traiter' => $q->whereIn('statut', $traites),
+            'en_cours' => $q->whereNotIn('statut', array_merge($traites, $finaux)),
+            'clotures' => $q->whereIn('statut', $finaux),
+            default => null,
+        };
 
         return $q->orderByDesc('updated_at')->limit(500)->get()->map(fn (BetonPvCommentaire $r) => $this->ligne($r));
     }
@@ -204,6 +211,7 @@ class BetonRapportService
             ->filter(fn (BetonEprouvette $e) => self::heures($e->age_valeur, $e->age_unite) <= $limite
                 && ($e->statut === BetonEprouvette::STATUT_VALIDE || ($e->age_valeur === $r->age_valeur && $e->age_unite === $r->age_unite)))
             ->sortBy(fn (BetonEprouvette $e) => [self::heures($e->age_valeur, $e->age_unite), $e->ordre])->values();
+        $compositionVisible = $pv->type_beton === 'compose' || $pv->type_essai === BetonPv::TYPE_CONVENANCE;
         $moyennes = $cumul->groupBy(fn (BetonEprouvette $e) => $e->age_unite.'|'.$e->age_valeur)
             ->map(fn (Collection $g) => $this->commentaires->moyenne($pv->type_essai, $g->pluck('resistance')));
         $verrous = $pv->commentaires()->whereIn('statut', $this->circuit->codesVerrouilles('beton'))->get(['age_valeur', 'age_unite'])
@@ -224,7 +232,11 @@ class BetonRapportService
                 'nature_controle' => BetonPv::NATURES_CONTROLE[$pv->nature_controle] ?? $pv->nature_controle,
                 'type_beton' => BetonPv::TYPES_BETON[$pv->type_beton] ?? $pv->type_beton,
                 'affaissement_type' => $pv->affaissement_type,
-                'affaissements' => $pv->affaissements ?? [],
+                'affaissements' => $pv->type_essai === BetonPv::TYPE_CONVENANCE ? ($pv->affaissements ?? []) : [],
+                // Composition imprimée avant les résultats : béton composé, et toujours en convenance.
+                'composition' => $compositionVisible ? collect(BetonPv::COMPOSITION)->map(fn ($label, $k) => [
+                    'cle' => $k, 'label' => $label, 'nature' => (string) ($pv->composition[$k]['nature'] ?? ''), 'dosage' => (string) ($pv->composition[$k]['dosage'] ?? ''),
+                ])->values()->all() : null,
                 'imputations' => $pv->imputations ?? [],
                 'code_client' => $pv->client?->prolab_code,
                 'type_prelevement' => $pv->type_prelevement,
@@ -247,7 +259,8 @@ class BetonRapportService
                 'date_essai' => $e->date_essai?->toDateString(),
                 'age_valeur' => $e->age_valeur,
                 'age_unite' => $e->age_unite,
-                'age_label' => $e->age_valeur.' '.($e->age_unite === 'H' ? 'H' : 'J'),
+                'age_label' => $e->ageLabel(),
+                'serie' => $e->age_valeur.' '.($e->age_unite === 'H' ? 'H' : 'J'),
                 'courant' => $e->age_valeur === $r->age_valeur && $e->age_unite === $r->age_unite,
                 'moyenne' => $moyennes[$e->age_unite.'|'.$e->age_valeur] ?? null,
                 'verrouille' => in_array($e->age_unite.'|'.$e->age_valeur, $verrous, true),

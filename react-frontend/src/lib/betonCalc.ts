@@ -42,13 +42,17 @@ export function calculerBeton(type: BetonTypeEssai, m: Partial<Record<string, nu
   return out
 }
 
-/** Date d'essai = date de prélèvement + âge (jours ou heures). */
-export function dateEssaiBeton(datePrelevement: string, age: number, unite: 'J' | 'H'): string {
+/**
+ * Date d'essai = date de prélèvement + âge (jours et heures). Dès que l'âge compte des heures,
+ * on part de l'heure de coulage — même règle que le serveur.
+ */
+export function dateEssaiBeton(datePrelevement: string, age: number, unite: 'J' | 'H', heures = 0, heureCoulage = ''): string {
   if (!datePrelevement) return ''
-  const d = new Date(`${datePrelevement}T00:00:00`)
+  const avecHeures = unite === 'H' || heures > 0
+  const d = new Date(`${datePrelevement}T${avecHeures && /^\d{2}:\d{2}/.test(heureCoulage) ? heureCoulage.slice(0, 5) : '00:00'}:00`)
   if (Number.isNaN(d.getTime())) return ''
   if (unite === 'H') d.setHours(d.getHours() + age)
-  else d.setDate(d.getDate() + age)
+  else { d.setDate(d.getDate() + age); d.setHours(d.getHours() + heures) }
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }

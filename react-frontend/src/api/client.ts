@@ -5122,6 +5122,7 @@ export type BetonEprouvette = {
   numero: string
   age_valeur: number
   age_unite: 'J' | 'H'
+  age_heures: number
   age_label: string
   date_essai: string
   statut: BetonEprouvetteStatut
@@ -5229,7 +5230,7 @@ export type BetonPvPayload = {
   affaissement_type?: string
   imputations?: BetonImputation[]
   rapport_infos?: Record<string, string>
-  eprouvettes: Array<{ age_valeur: number; age_unite: 'J' | 'H' }>
+  eprouvettes: Array<{ age_valeur: number; age_unite: 'J' | 'H'; age_heures?: number }>
 }
 
 export type BetonStatistiques = {
@@ -5273,7 +5274,7 @@ export type BetonRapportLigne = {
 export type BetonRapportStatut = string
 export type CircuitTransition = { code: string; libelle: string }
 export type BetonRapportDroits = { resultats: boolean; commentaire: boolean; pv: boolean; imprimer: boolean; traiter: boolean; transitions: CircuitTransition[] }
-export type BetonSignataire = { fonction: string; nom: string; date_depot: string }
+export type BetonSignataire = { fonction: string; nom: string; date_depot: string; signature?: string }
 /** Signataires d'un centre (clé = identifiant du centre, ou « defaut »), page 1 et page 2 du rapport. */
 export type BetonSignataires = Record<string, Record<'page1' | 'page2', BetonSignataire>>
 
@@ -5285,6 +5286,7 @@ export type CircuitStatut = {
   modification: boolean
   modification_pv: boolean
   impression: boolean
+  final: boolean
   groupes_consultation: number[]
   groupes_traitement: number[]
   utilisateurs_traitement: number[]
@@ -5302,6 +5304,8 @@ export type BetonRapportEprouvette = {
   age_valeur: number
   age_unite: 'J' | 'H'
   age_label: string
+  /** Série de l'éprouvette (âge nominal, « 7 J ») : les éprouvettes d'une même série partagent leur moyenne. */
+  serie: string
   courant: boolean
   moyenne: number | null
   verrouille: boolean
@@ -5342,6 +5346,7 @@ export type BetonRapport = BetonRapportLigne & {
     type_beton: string
     affaissement_type: string
     affaissements: BetonAffaissementLigne[]
+    composition: Array<{ cle: string; label: string; nature: string; dosage: string }> | null
     imputations: BetonImputation[]
   }
   norme: { essai: string; libelle: string; arrondi: string }
@@ -5486,7 +5491,7 @@ export const betonApi = {
     api<{ data: BetonEcrasementRow[] }>(`/beton/ecrasement${betonQuery(params)}`),
   saisir: (eprouvettes: BetonResultatSaisi[], valider: boolean) =>
     api<{ enregistrees: number; validees: number; commentaires: BetonPvCommentaire[] }>('/beton/ecrasement', { method: 'POST', body: JSON.stringify({ eprouvettes, valider }) }),
-  rapports: (params: BetonFiltresPv & { statut?: string } = {}) => api<{ data: BetonRapportLigne[] }>(`/beton/rapports${betonQuery(params)}`),
+  rapports: (params: BetonFiltresPv & { statut?: string; onglet?: 'a_traiter' | 'en_cours' | 'clotures' } = {}) => api<{ data: BetonRapportLigne[] }>(`/beton/rapports${betonQuery(params)}`),
   rapport: (id: number) => api<BetonRapport>(`/beton/rapports/${id}`),
   modifierRapport: (id: number, payload: { texte?: string | null; date_emission?: string | null; annexe?: boolean }) =>
     api<BetonRapport>(`/beton/rapports/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),

@@ -66,7 +66,7 @@ class BetonV12Test extends TestCase
             ->assertJsonPath('classe_beton_rapport', 'B27 hydrofuge')
             ->assertJsonPath('nature_controle', 'etude')
             ->assertJsonPath('type_beton', 'livre')
-            ->assertJsonPath('composition', [])                      // béton livré : pas de composition
+            ->assertJsonPath('composition.ciment.nature', 'CPJ 45')    // convenance : composition toujours saisie, même en béton livré
             ->assertJsonCount(2, 'affaissements')
             ->assertJsonPath('affaissements.0.affaissement', '120')
             ->assertJsonPath('affaissements.1.st', 'ST2')
@@ -118,7 +118,7 @@ class BetonV12Test extends TestCase
                 'groupes_traitement' => [$gControle->id], 'groupes_consultation' => [$gControle->id],
                 'transitions' => [['vers' => '15'], ['vers' => '01', 'groupes' => [$gControle->id]]]],
             ['code' => '15', 'libelle' => 'Relecture qualité', 'modification' => false, 'impression' => false, 'transitions' => [['vers' => '30'], ['vers' => '10']]],
-            ['code' => '30', 'libelle' => 'À imprimer', 'modification' => false, 'impression' => true, 'transitions' => [['vers' => '15']]],
+            ['code' => '30', 'libelle' => 'À imprimer', 'modification' => false, 'impression' => true, 'final' => true, 'transitions' => [['vers' => '15']]],
         ];
         $this->putJson('/api/circuits/beton', ['statuts' => [['code' => '10'], ['code' => '10']]])->assertStatus(422);
         $this->putJson('/api/circuits/beton', ['statuts' => [['code' => '10', 'transitions' => [['vers' => '99']]]]])->assertStatus(422);
@@ -187,12 +187,15 @@ class BetonV12Test extends TestCase
         $this->putJson('/api/beton/pvs/'.$pv['id'], $payload)->assertStatus(422);
         $this->postJson('/api/beton/rapports/'.$r7['id'].'/statut', ['vers' => '15'])->assertStatus(422);   // 01 ne mène qu'à 10
         $this->postJson('/api/beton/rapports/'.$r7['id'].'/statut', ['vers' => '10'])->assertOk()->assertJsonPath('statut', '10')->assertJsonCount(0, 'droits.transitions');
-        // Le statut 10 n'est consultable que par le groupe contrôle : il disparaît de la liste des autres.
-        $this->getJson('/api/beton/rapports')->assertOk()->assertJsonCount(1, 'data');
+        // Onglets du responsable laboratoire : le rapport à 3 j (statut 01) reste à traiter, celui passé à 10 est « en cours ».
+        $this->getJson('/api/beton/rapports?onglet=a_traiter')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $r3['id']);
+        $this->getJson('/api/beton/rapports?onglet=en_cours')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $r7['id']);
+        $this->getJson('/api/beton/rapports?onglet=clotures')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/beton/rapports/'.$r7['id'])->assertOk()->assertJsonPath('droits.resultats', false);   // en cours : consultation seule
 
         // Statut 10 : le groupe contrôle modifie le PV, les résultats et le commentaire.
         $this->actingAs($respControle, 'sanctum');
-        $this->getJson('/api/beton/rapports')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/beton/rapports?onglet=a_traiter')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $r7['id']);
         $this->getJson('/api/beton/rapports/'.$r7['id'])->assertOk()->assertJsonPath('droits.pv', true)->assertJsonCount(2, 'droits.transitions');
         $this->putJson('/api/beton/pvs/'.$pv['id'], ['lieu' => 'Voiles RDC'] + $payload)->assertOk()->assertJsonPath('lieu', 'Voiles RDC');
         $this->putJson('/api/beton/rapports/'.$r7['id'], ['texte' => 'Commentaire du contrôle.', 'annexe' => true])->assertOk()
@@ -205,6 +208,9 @@ class BetonV12Test extends TestCase
         $this->getJson('/api/beton/rapports/'.$r7['id'])->assertOk()->assertJsonPath('droits.commentaire', false)->assertJsonPath('droits.imprimer', false);
         $this->postJson('/api/beton/rapports/'.$r7['id'].'/statut', ['vers' => '30'])->assertOk()->assertJsonPath('statut', '30')
             ->assertJsonPath('droits.imprimer', true)->assertJsonPath('droits.commentaire', false)->assertJsonPath('emis', true)->assertJsonPath('signe', true);
+
+        $this->getJson('/api/beton/rapports?onglet=clotures')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $r7['id']);
+        $this->getJson('/api/beton/rapports?onglet=en_cours')->assertOk()->assertJsonCount(0, 'data');
 
         // Statut 30 : PV, résultats et commentaire verrouillés — y compris pour l'administration.
         $this->actingAs($admin, 'sanctum');
@@ -265,7 +271,6 @@ class BetonV12Test extends TestCase
         $this->putJson('/api/rapport-bc/'.$rapport->id, ['titre' => 'Interdit'])->assertForbidden();
         $this->putJson('/api/rapport-bc/'.$rapport->id, ['statut' => 'valide'])->assertForbidden();
         $groupe->users()->attach($responsable->id);
-        $this->app->forgetInstance(\App\Services\CircuitService::class);
         $this->getJson('/api/rapport-bc/'.$rapport->id)->assertOk()->assertJsonPath('circuit.modification', false)->assertJsonPath('circuit.impression', false);
         $this->putJson('/api/rapport-bc/'.$rapport->id, ['titre' => 'Toujours interdit'])->assertForbidden();   // droit de modification du statut : non autorisé
         $this->getJson('/api/rapport-bc/'.$rapport->id.'/final-pdf')->assertForbidden();
@@ -278,5 +283,57 @@ class BetonV12Test extends TestCase
         $this->actingAs($admin, 'sanctum');
         $this->putJson('/api/admin/users/'.$responsable->id, ['lab_centre_group_ids' => [$mo->id, $ca->id]])->assertOk()->assertJsonCount(2, 'lab_centre_groups');
         $this->putJson('/api/admin/users/'.$responsable->id, ['lab_centre_group_ids' => [$ca->id]])->assertOk()->assertJsonPath('lab_centre_groups.0.code', 'CA');
+    }
+
+    public function test_v13_age_en_jours_et_heures_transitions_et_signature(): void
+    {
+        Carbon::setTestNow('2026-12-24 09:00:00');
+        $admin = User::factory()->create(['role' => User::ROLE_LAB_ADMIN]);
+        $labo = User::factory()->create(['role' => User::ROLE_LAB_TECHNICIAN]);
+        $gLabo = AccessGroup::query()->create(['name' => 'Dépouillement', 'permissions' => []]);
+        $gControle = AccessGroup::query()->create(['name' => 'Contrôle', 'permissions' => []]);
+        $gLabo->users()->attach($labo->id);
+        $this->actingAs($admin, 'sanctum');
+
+        // Âge en jours et heures : 7 j 8 h à partir d'un coulage à 20 h → essai le lendemain du 7e jour ; 0 j 16 h reste une série « 16 H ».
+        $pv = $this->postJson('/api/beton/pvs', ['numero_pv' => 'AGE-1', 'type_essai' => 'compression', 'type_beton' => 'confectionne', 'classe_beton' => 'B25',
+            'date_prelevement' => '2026-12-10', 'heure_coulage' => '20:00', 'lieu' => 'Dalle', 'composition' => ['ciment' => ['nature' => 'CPJ 45']],
+            'eprouvettes' => [['age_valeur' => 7], ['age_valeur' => 7, 'age_heures' => 8], ['age_valeur' => 0, 'age_heures' => 16]],
+        ])->assertCreated()
+            ->assertJsonPath('composition', [])                       // béton confectionné par l'entreprise : composition grisée
+            ->assertJsonPath('eprouvettes.0.age_label', '7 J')->assertJsonPath('eprouvettes.0.date_essai', '2026-12-17')
+            ->assertJsonPath('eprouvettes.1.age_label', '7 J 8 H')->assertJsonPath('eprouvettes.1.age_heures', 8)->assertJsonPath('eprouvettes.1.date_essai', '2026-12-18')
+            ->assertJsonPath('eprouvettes.2.age_label', '16 H')->assertJsonPath('eprouvettes.2.age_unite', 'H')->assertJsonPath('eprouvettes.2.date_essai', '2026-12-11')
+            ->assertJsonPath('ages', '7 / 7 j 8 h / 16 h')->json();
+        $ids = array_column($pv['eprouvettes'], 'id');
+        $this->postJson('/api/beton/ecrasement', ['valider' => true, 'eprouvettes' => [
+            ['id' => $ids[0], 'charge' => 400] + self::MESURES, ['id' => $ids[1], 'charge' => 410] + self::MESURES]])->assertOk();
+        $r = $this->getJson('/api/beton/rapports?onglet=a_traiter')->assertOk()->assertJsonCount(1, 'data')->json('data.0');
+        // Les deux éprouvettes forment la série « 7 J » ; chacune garde son âge exact dans le rapport.
+        $this->getJson('/api/beton/rapports/'.$r['id'])->assertOk()->assertJsonCount(2, 'eprouvettes')
+            ->assertJsonPath('eprouvettes.1.age_label', '7 J 8 H')->assertJsonPath('eprouvettes.1.serie', '7 J')
+            ->assertJsonPath('pv.composition', null);
+
+        // Circuit saisi « à la Bouchra » : le groupe porté par la transition est celui qui REÇOIT le rapport.
+        // Celui qui traite le statut doit quand même pouvoir faire la transition.
+        $this->putJson('/api/circuits/beton', ['statuts' => [
+            ['code' => '01', 'libelle' => 'Laboratoire', 'groupes_traitement' => [$gLabo->id], 'transitions' => [['vers' => '10', 'groupes' => [$gControle->id]]]],
+            ['code' => '10', 'libelle' => 'Contrôle', 'groupes_traitement' => [$gControle->id], 'transitions' => [['vers' => 'ZZ']]],
+            ['code' => 'ZZ', 'libelle' => 'Imprimer', 'modification' => false, 'impression' => true],
+        ]])->assertOk()->assertJsonPath('statuts.2.final', true)->assertJsonPath('statuts.0.final', false);
+        $this->actingAs($labo, 'sanctum');
+        $this->getJson('/api/beton/rapports?onglet=a_traiter')->assertOk()->assertJsonCount(1, 'data');
+        $this->postJson('/api/beton/rapports/'.$r['id'].'/statut', ['vers' => '10'])->assertOk()->assertJsonPath('statut', '10')->assertJsonCount(0, 'droits.transitions');
+        $this->getJson('/api/beton/rapports?onglet=a_traiter')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/beton/rapports?onglet=en_cours')->assertOk()->assertJsonCount(1, 'data');
+
+        // Image de signature d'un signataire : reprise dans le rapport ; une valeur qui n'est pas une image est écartée.
+        $this->actingAs($admin, 'sanctum');
+        $image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        $this->putJson('/api/beton/signataires', ['signataires' => ['defaut' => [
+            'page1' => ['nom' => 'F. Hajjami', 'signature' => $image], 'page2' => ['nom' => 'A. Bri', 'signature' => 'javascript:alert(1)']]]])->assertOk()
+            ->assertJsonPath('signataires.defaut.page1.signature', $image)->assertJsonPath('signataires.defaut.page2.signature', '');
+        $this->getJson('/api/beton/rapports/'.$r['id'])->assertOk()->assertJsonPath('signataires.page1.signature', $image);
+        Carbon::setTestNow();
     }
 }

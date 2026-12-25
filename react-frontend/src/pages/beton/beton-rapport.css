@@ -145,3 +145,7 @@
 .bdoc-visa .bdoc-signature, .bdoc-visa img { height: 13mm; }
 .bdoc-visa img { width: 13mm; }
 .bdoc-pied { padding-top: 2mm; }
+
+/* Image de la signature du responsable, dans la zone de signature. */
+.bdoc-signature--image { border-color: transparent; display: flex; align-items: center; justify-content: center; }
+.bdoc-signature--image img { width: auto !important; height: 100% !important; max-width: 100%; object-fit: contain; }

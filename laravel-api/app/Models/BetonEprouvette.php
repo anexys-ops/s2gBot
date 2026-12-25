@@ -20,7 +20,7 @@ class BetonEprouvette extends Model
     protected $table = 'beton_eprouvettes';
 
     protected $fillable = [
-        'beton_pv_id', 'ordre', 'numero', 'age_valeur', 'age_unite', 'date_essai', 'statut',
+        'beton_pv_id', 'ordre', 'numero', 'age_valeur', 'age_unite', 'age_heures', 'date_essai', 'statut',
         'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'h1', 'h2', 'h3', 'moyen_diametre', 'moyen_hauteur',
         'masse', 'charge', 'masse_volumique', 'resistance', 'etat_surface', 'type_rupture', 'etat_humidite',
         'date_ecrasement', 'saisi_par', 'valide_par', 'valide_at',
@@ -36,8 +36,21 @@ class BetonEprouvette extends Model
             'valide_at' => 'datetime',
             'ordre' => 'integer',
             'age_valeur' => 'integer',
+            'age_heures' => 'integer',
             'masse_volumique' => 'integer',
         ];
+    }
+
+    /** Âge affiché : « 7 J », « 16 H » ou « 7 J 8 H » (jours et heures). */
+    public function ageLabel(): string
+    {
+        return $this->age_valeur.' '.($this->age_unite === 'H' ? 'H' : 'J').($this->age_unite !== 'H' && $this->age_heures > 0 ? ' '.$this->age_heures.' H' : '');
+    }
+
+    /** Âge total en heures, pour ordonner et comparer les éprouvettes. */
+    public function ageEnHeures(): int
+    {
+        return $this->age_unite === 'H' ? $this->age_valeur : $this->age_valeur * 24 + (int) $this->age_heures;
     }
 
     public function pv(): BelongsTo

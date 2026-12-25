@@ -10,28 +10,33 @@ import SearchableSelect from '../../components/ds/SearchableSelect'
 import { dateEssaiBeton, dureeBetonSecondes, receptionBetonProposee } from '../../lib/betonCalc'
 import { formatAppDate } from '../../lib/appLocale'
 
-type AgeRow = { age_valeur: number; age_unite: 'J' | 'H' }
+/** Âge d'une éprouvette, saisi en jours et en heures (7 j 8 h). */
+type AgeRow = { jours: number; heures: number }
 type Onglet = 'signaletique' | 'conservation' | 'imputation'
 
-const DEFAULT_AGES: AgeRow[] = [7, 7, 7, 28, 28, 28].map((a) => ({ age_valeur: a, age_unite: 'J' }))
+const DEFAULT_AGES: AgeRow[] = [7, 7, 7, 28, 28, 28].map((a) => ({ jours: a, heures: 0 }))
 const ONGLETS: Array<[Onglet, string]> = [['signaletique', 'Signalétique'], ['conservation', 'Conservation des échantillons / Slump'], ['imputation', 'Imputation']]
 const today = () => new Date().toISOString().slice(0, 10)
 const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')))
 
 /** Durée « JJ HH MM SS » : quatre cases, enregistrées en une seule valeur. */
 function DureeInput({ label, value, onChange, disabled, requis }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean; requis?: boolean }) {
-  const parts = /^\s*(\d{1,3})\D+(\d{1,2})\D+(\d{1,2})\D+(\d{1,2})\s*$/.exec(value)?.slice(1) ?? ['', '', '', '']
+  // Les quatre cases gardent ce qui est tapé (sinon « 1 » devenait « 01 » et le second chiffre était refusé).
+  const [parts, setParts] = useState<string[]>(() => /^\s*(\d{1,3})\D+(\d{1,2})\D+(\d{1,2})\D+(\d{1,2})\s*$/.exec(value)?.slice(1) ?? ['', '', '', ''])
   const set = (i: number, v: string) => {
     const next = parts.map((p, j) => (j === i ? v.replace(/\D/g, '').slice(0, i === 0 ? 3 : 2) : p))
+    setParts(next)
     onChange(next.every((p) => p === '') ? '' : next.map((p) => (p === '' ? '00' : p.padStart(2, '0'))).join(' '))
   }
+  // En quittant une case, on complète à deux chiffres (« 5 » → « 05 »).
+  const completer = () => { if (parts.some((p) => p !== '')) setParts(parts.map((p) => (p === '' ? '00' : p.padStart(2, '0')))) }
   return (
     <div className="form-group">
       <span>{label}{requis ? ' *' : ''}</span>
       <div className="beton-duree" role="group" aria-label={label}>
         {['JJ', 'HH', 'MM', 'SS'].map((u, i) => (
           <label key={u}>
-            <input inputMode="numeric" value={parts[i]} placeholder="00" disabled={disabled} aria-label={`${label} — ${u}`} onChange={(e) => set(i, e.target.value)} />
+            <input inputMode="numeric" value={parts[i]} placeholder="00" disabled={disabled} aria-label={`${label} — ${u}`} maxLength={i === 0 ? 3 : 2} onChange={(e) => set(i, e.target.value)} onBlur={completer} />
             <span>{u}</span>
           </label>
         ))}
@@ -55,7 +60,6 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
     numero_pv: pv?.numero_pv ?? '',
     type_essai: (pv?.type_essai ?? 'compression') as BetonTypeEssai,
     antidate: pv?.antidate ?? false,
-    type_prelevement: pv?.type_prelevement ?? '',
     nature_controle: pv?.nature_controle ?? 'prelevement',
     type_beton: pv?.type_beton ?? 'compose',
     client_id: pv?.client ? String(pv.client.id) : '',
@@ -77,7 +81,7 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
     notes: pv?.notes ?? '',
   })
   const [ages, setAges] = useState<AgeRow[]>(
-    pv?.eprouvettes?.length ? pv.eprouvettes.map((e) => ({ age_valeur: e.age_valeur, age_unite: e.age_unite })) : DEFAULT_AGES,
+    pv?.eprouvettes?.length ? pv.eprouvettes.map((e) => (e.age_unite === 'H' ? { jours: 0, heures: e.age_valeur } : { jours: e.age_valeur, heures: e.age_heures ?? 0 })) : DEFAULT_AGES,
   )
   const [infos, setInfos] = useState<Record<string, string>>({ ...options.rapport_infos_defaut, ...(pv?.rapport_infos ?? {}) })
   const [composition, setComposition] = useState<Record<string, BetonCompositionLigne>>(Array.isArray(pv?.composition) ? {} : { ...(pv?.composition ?? {}) })
@@ -99,6 +103,8 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
 
   const convenance = f.type_essai === 'convenance'
   const livre = f.type_beton === 'livre'
+  // Composition : saisie pour un béton composé, et toujours en convenance ; grisée sinon (livré, confectionné par l'entreprise).
+  const compositionActive = convenance || f.type_beton === 'compose'
   const nbSt = convenance ? Math.max(0, Math.min(60, Number(f.nombre_st) || 0)) : 0
   const lignesSt = Array.from({ length: nbSt }, (_, i) => affaissements[i] ?? { st: `ST${i + 1}`, heure: '', affaissement: '' })
   const receptionProposee = receptionBetonProposee(f.date_prelevement, f.heure_coulage, infos.duree_avant_demoulage ?? '')
@@ -107,7 +113,7 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
     const count = Math.max(1, Math.min(60, n || 1))
     setAges((cur) => {
       if (count <= cur.length) return cur.slice(0, count)
-      const last = cur[cur.length - 1] ?? { age_valeur: 28, age_unite: 'J' as const }
+      const last = cur[cur.length - 1] ?? { jours: 28, heures: 0 }
       return [...cur, ...Array.from({ length: count - cur.length }, () => ({ ...last }))]
     })
   }
@@ -153,7 +159,6 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
         numero_pv: f.numero_pv.trim(),
         type_essai: f.type_essai,
         antidate: f.type_essai === 'compression' && f.antidate,
-        type_prelevement: f.type_prelevement || null,
         nature_controle: f.nature_controle,
         type_beton: f.type_beton,
         client_id: f.client_id ? Number(f.client_id) : null,
@@ -173,11 +178,11 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
         affaissement: num(f.affaissement),
         nombre_st: convenance ? nbSt : null,
         affaissements: lignesSt,
-        composition: livre ? {} : composition,
+        composition: compositionActive ? composition : {},
         imputations,
         notes: f.notes || null,
         rapport_infos: livre ? infos : { ...infos, fournisseur: '' },
-        eprouvettes: ages,
+        eprouvettes: ages.map((a) => ({ age_valeur: a.jours, age_unite: 'J' as const, age_heures: a.heures })),
       }
       return pv ? betonApi.modifierPv(pv.id, payload) : betonApi.creerPv(payload)
     },
@@ -215,8 +220,7 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
               </label>
               <label className="form-group">
                 Lieu de prélèvement *
-                <input list="beton-lieux" value={f.lieu} maxLength={255} onChange={(e) => set('lieu', e.target.value)} placeholder="Poteaux RDC" />
-                <datalist id="beton-lieux">{options.lieux.map((l) => <option key={l} value={l} />)}</datalist>
+                <input value={f.lieu} maxLength={255} onChange={(e) => set('lieu', e.target.value)} placeholder="Saisie libre : Poteaux RDC…" />
               </label>
               <label className="form-group">
                 Client
@@ -272,10 +276,6 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
                 <select value={infos.methode_serrage ?? ''} onChange={(e) => setInfo('methode_serrage', e.target.value)}>
                   {[...new Set([...options.methodes_serrage, infos.methode_serrage ?? ''])].filter(Boolean).map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
-              </label>
-              <label className="form-group">
-                Type de prélèvement
-                <input value={f.type_prelevement} maxLength={60} onChange={(e) => set('type_prelevement', e.target.value)} />
               </label>
               {f.type_essai === 'compression' ? (
                 <label className="pdf-layout-editor__check" style={{ alignSelf: 'end' }}>
@@ -359,7 +359,7 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
                       {(['nature', 'dosage'] as const).map((k) => (
                         <td key={k}>
                           <input
-                            value={livre ? '' : composition[m.value]?.[k] ?? ''} disabled={livre} maxLength={160} aria-label={`${m.label} — ${k === 'nature' ? 'nature' : 'dosage'}`}
+                            value={compositionActive ? composition[m.value]?.[k] ?? '' : ''} disabled={!compositionActive} maxLength={160} aria-label={`${m.label} — ${k === 'nature' ? 'nature' : 'dosage'}`}
                             onChange={(e) => setComposition((cur) => ({ ...cur, [m.value]: { nature: cur[m.value]?.nature ?? '', dosage: cur[m.value]?.dosage ?? '', [k]: e.target.value } }))}
                           />
                         </td>
@@ -369,32 +369,35 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
                 </tbody>
               </table>
             </div>
-            {livre ? <p className="muted" style={{ fontSize: '0.8rem' }}>Béton livré : la composition n’est pas saisie.</p> : null}
+            {!compositionActive ? <p className="muted" style={{ fontSize: '0.8rem' }}>Béton livré ou confectionné par l’entreprise : la composition n’est pas saisie (sauf en convenance).</p> : null}
 
             <h3 className="ds-form-section__title" style={{ marginTop: '1rem' }}>Éprouvettes générées</h3>
             <div className="table-wrap beton-eprouvettes">
               <table className="data-table data-table--compact">
                 <thead>
-                  <tr><th>N° éprouvette</th><th>Âge</th><th>Unité</th><th>Date prévue de l’essai</th></tr>
+                  <tr><th>N° éprouvette</th><th>Âge (jours)</th><th>+ heures</th><th>Date prévue de l’essai</th></tr>
                 </thead>
                 <tbody>
                   {ages.map((a, i) => {
-                    const date = dateEssaiBeton(f.date_prelevement, a.age_valeur, a.age_unite)
+                    const date = a.jours === 0 && a.heures > 0
+                      ? dateEssaiBeton(f.date_prelevement, a.heures, 'H', 0, f.heure_coulage)
+                      : dateEssaiBeton(f.date_prelevement, a.jours, 'J', a.heures, f.heure_coulage)
                     return (
                       <tr key={i}>
                         <td className="data-table__code">{(f.numero_pv.trim() || '…')}/{i + 1}</td>
                         <td>
                           <input
-                            type="number" min={0} max={9999} value={a.age_valeur} style={{ width: '6rem' }}
+                            type="number" min={0} max={9999} value={a.jours} style={{ width: '6rem' }}
                             aria-label={`Âge de l’éprouvette ${i + 1}`}
-                            onChange={(e) => setAges((cur) => cur.map((r, j) => (j === i ? { ...r, age_valeur: Math.max(0, Number(e.target.value) || 0) } : r)))}
-                          />
+                            onChange={(e) => setAges((cur) => cur.map((r, j) => (j === i ? { ...r, jours: Math.max(0, Number(e.target.value) || 0) } : r)))}
+                          /> j
                         </td>
                         <td>
-                          <select value={a.age_unite} aria-label={`Unité de l’âge ${i + 1}`} onChange={(e) => setAges((cur) => cur.map((r, j) => (j === i ? { ...r, age_unite: e.target.value as 'J' | 'H' } : r)))}>
-                            <option value="J">jours</option>
-                            <option value="H">heures</option>
-                          </select>
+                          <input
+                            type="number" min={0} max={999} value={a.heures} style={{ width: '5rem' }}
+                            aria-label={`Heures en plus pour l’éprouvette ${i + 1}`}
+                            onChange={(e) => setAges((cur) => cur.map((r, j) => (j === i ? { ...r, heures: Math.max(0, Number(e.target.value) || 0) } : r)))}
+                          /> h
                         </td>
                         <td>{date ? formatAppDate(date) : '—'}</td>
                       </tr>
@@ -465,10 +468,17 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
               <label className="form-group">
                 Dimension nominale *
                 <span className="beton-champ-table">
-                  <input list="beton-dimensions" value={f.dimension_nominale} maxLength={40} onChange={(e) => set('dimension_nominale', e.target.value)} placeholder="160*320" />
-                  <BoutonTable type="dimension" valeur={f.dimension_nominale} liste={options.dimensions} titre="Ajouter cette dimension à la table" />
+                  <select value={f.dimension_nominale} onChange={(e) => set('dimension_nominale', e.target.value)}>
+                    {[...new Set([...options.dimensions, f.dimension_nominale])].filter(Boolean).map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                  <button type="button" className="btn btn-secondary btn-sm beton-ajout" title="Ajouter une dimension à la table" aria-label="Ajouter une dimension à la table" disabled={verrouille || ajouterReferentiel.isPending}
+                    onClick={() => {
+                      const d = window.prompt('Nouvelle dimension nominale (ex. 110*220) :', '')?.trim()
+                      if (!d) return
+                      set('dimension_nominale', d)
+                      if (!options.dimensions.includes(d)) ajouterReferentiel.mutate({ type: 'dimension', libelle: d })
+                    }}>+</button>
                 </span>
-                <datalist id="beton-dimensions">{options.dimensions.map((l) => <option key={l} value={l} />)}</datalist>
               </label>
               <label className="form-group">
                 Méthode de préparation des faces d’appui *

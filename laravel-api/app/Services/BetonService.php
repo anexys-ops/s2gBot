@@ -216,9 +216,10 @@ class BetonService
             if (! $pv->classe_beton_rapport) {
                 $pv->classe_beton_rapport = $pv->classe_beton;
             }
-            if (array_key_exists('composition', $data) || $pv->type_beton === 'livre') {
-                // Béton livré : pas de composition (tableau grisé à la saisie).
-                $pv->composition = $pv->type_beton === 'livre' ? null : (collect($data['composition'] ?? [])->only(array_keys(BetonPv::COMPOSITION))
+            // La composition se saisit pour un béton composé, et toujours en convenance ; sinon le tableau est grisé.
+            $avecComposition = $pv->type_beton === 'compose' || $pv->type_essai === BetonPv::TYPE_CONVENANCE;
+            if (array_key_exists('composition', $data) || ! $avecComposition) {
+                $pv->composition = ! $avecComposition ? null : (collect($data['composition'] ?? [])->only(array_keys(BetonPv::COMPOSITION))
                     ->map(fn ($l) => ['nature' => trim((string) ($l['nature'] ?? '')), 'dosage' => trim((string) ($l['dosage'] ?? ''))])
                     ->filter(fn ($l) => $l['nature'] !== '' || $l['dosage'] !== '')->all() ?: null);
             }
@@ -253,11 +254,17 @@ class BetonService
                 $ordre = $i + 1;
                 $valeur = max(0, (int) ($age['age_valeur'] ?? 0));
                 $unite = strtoupper((string) ($age['age_unite'] ?? 'J')) === 'H' ? 'H' : 'J';
+                $heures = $unite === 'H' ? 0 : max(0, (int) ($age['age_heures'] ?? 0));
+                // Un âge saisi en heures seulement (0 j 16 h) reste une série « 16 H ».
+                if ($unite === 'J' && $valeur === 0 && $heures > 0) {
+                    [$valeur, $unite, $heures] = [$heures, 'H', 0];
+                }
                 $attrs = [
                     'numero' => $pv->numero_pv.'/'.$ordre,
                     'age_valeur' => $valeur,
                     'age_unite' => $unite,
-                    'date_essai' => $this->dateEssai($pv->date_prelevement, $valeur, $unite),
+                    'age_heures' => $heures,
+                    'date_essai' => $this->dateEssai($pv, $valeur, $unite, $heures),
                 ];
                 $row = $existing->get($ordre);
                 if ($row) {
@@ -425,18 +432,22 @@ class BetonService
         });
     }
 
-    private function dateEssai(mixed $datePrelevement, int $valeur, string $unite): string
+    /** Date d'essai = prélèvement + âge. Dès que l'âge compte des heures, on part de l'heure de coulage. */
+    private function dateEssai(BetonPv $pv, int $valeur, string $unite, int $heures = 0): string
     {
-        $date = Carbon::parse($datePrelevement)->startOfDay();
+        $date = Carbon::parse($pv->date_prelevement)->startOfDay();
+        if (($unite === 'H' || $heures > 0) && preg_match('/^(\d{2}):(\d{2})/', (string) $pv->heure_coulage, $m)) {
+            $date->setTime((int) $m[1], (int) $m[2]);
+        }
 
-        return ($unite === 'H' ? $date->addHours($valeur) : $date->addDays($valeur))->toDateString();
+        return ($unite === 'H' ? $date->addHours($valeur) : $date->addDays($valeur)->addHours($heures))->toDateString();
     }
 
     /** @return array<string, mixed> */
     private function summary(BetonPv $pv): array
     {
         $eps = $pv->eprouvettes;
-        $ages = $eps->map(fn (BetonEprouvette $e) => $e->age_valeur.($e->age_unite === 'H' ? ' h' : ''))->unique()->values();
+        $ages = $eps->map(fn (BetonEprouvette $e) => $e->age_valeur.($e->age_unite === 'H' ? ' h' : '').($e->age_unite !== 'H' && $e->age_heures > 0 ? ' j '.$e->age_heures.' h' : ''))->unique()->values();
 
         return [
             'id' => $pv->id,
@@ -492,7 +503,8 @@ class BetonService
             'numero' => $e->numero,
             'age_valeur' => $e->age_valeur,
             'age_unite' => $e->age_unite,
-            'age_label' => $e->age_valeur.' '.$e->age_unite,
+            'age_heures' => (int) $e->age_heures,
+            'age_label' => $e->ageLabel(),
             'date_essai' => $e->date_essai?->toDateString(),
             'statut' => $e->statut,
             'moyen_diametre' => $e->moyen_diametre,

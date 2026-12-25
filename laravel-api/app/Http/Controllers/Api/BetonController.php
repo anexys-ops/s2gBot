@@ -133,7 +133,7 @@ class BetonController extends Controller
     /** GET /beton/rapports — rapports par PV et par âge (séries entièrement validées). */
     public function rapportsIndex(Request $request): JsonResponse
     {
-        $data = $request->validate($this->filtresPv() + ['statut' => 'nullable|string|max:20']);
+        $data = $request->validate($this->filtresPv() + ['statut' => 'nullable|string|max:20', 'onglet' => 'nullable|in:a_traiter,en_cours,clotures']);
 
         return $this->guard($request, fn () => ['data' => $this->rapports->liste($data + ['_user' => $request->user()])]);
     }
@@ -193,6 +193,8 @@ class BetonController extends Controller
             'signataires.*.*.fonction' => 'nullable|string|max:120',
             'signataires.*.*.nom' => 'nullable|string|max:120',
             'signataires.*.*.date_depot' => 'nullable|date',
+            // Image de signature en data URL : 400 Ko au plus une fois encodée.
+            'signataires.*.*.signature' => 'nullable|string|max:550000',
         ]);
 
         return $this->guardConfig($request, fn () => ['signataires' => $this->rapports->saveSignataires($data['signataires'])]);
@@ -400,6 +402,7 @@ class BetonController extends Controller
             'eprouvettes' => 'required|array|min:1|max:60',
             'eprouvettes.*.age_valeur' => 'required|integer|min:0|max:9999',
             'eprouvettes.*.age_unite' => 'nullable|in:J,H,j,h',
+            'eprouvettes.*.age_heures' => 'nullable|integer|min:0|max:999',
         ]);
     }
 

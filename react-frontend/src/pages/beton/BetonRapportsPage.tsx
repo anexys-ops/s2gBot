@@ -9,6 +9,12 @@ import BetonFiltres, { FILTRES_VIDES } from './BetonFiltres'
 import { fmtNombre } from './BetonCharts'
 
 type Volet = BetonTypeEssai | 'cpdt'
+type Onglet = 'a_traiter' | 'en_cours' | 'clotures'
+const ONGLETS: Array<[Onglet, string, string]> = [
+  ['a_traiter', 'Rapports à traiter', 'Aucun rapport à votre niveau de traitement.'],
+  ['en_cours', 'En cours', 'Aucun rapport en cours de validation chez d’autres intervenants.'],
+  ['clotures', 'Clôturés', 'Aucun rapport clôturé.'],
+]
 const VOLETS: Array<[Volet, string]> = [
   ['compression', 'Compression'], ['cpdt', 'Compression antidatée (CPDT)'], ['fendage', 'Traction par fendage'], ['flexion', 'Traction par flexion'], ['convenance', 'Convenance'],
 ]
@@ -18,11 +24,12 @@ export default function BetonRapportsPage() {
   const [f, setF] = useState(FILTRES_VIDES)
   const [volet, setVolet] = useState<Volet>('compression')
   const [statut, setStatut] = useState('')
+  const [onglet, setOnglet] = useState<Onglet>('a_traiter')
   const type = volet === 'cpdt' ? 'compression' : volet
   const antidate = type === 'compression' ? (volet === 'cpdt' ? '1' : '0') : ''
   const { data, isLoading, error } = useQuery({
-    queryKey: ['beton', 'rapports', f, volet, statut],
-    queryFn: () => betonApi.rapports({ ...f, type_essai: type, antidate, statut }),
+    queryKey: ['beton', 'rapports', f, volet, statut, onglet],
+    queryFn: () => betonApi.rapports({ ...f, type_essai: type, antidate, statut, onglet }),
   })
   const rows = data?.data ?? []
   const { data: options } = useQuery({ queryKey: ['beton', 'options'], queryFn: betonApi.options })
@@ -33,7 +40,7 @@ export default function BetonRapportsPage() {
       breadcrumbs={[{ label: 'Accueil', to: '/' }, { label: 'Laboratoire' }, { label: 'Contrôle de béton' }]}
       moduleBarLabel="Laboratoire — Contrôle de béton"
       title="Rapports béton"
-      subtitle="Un rapport par PV et par âge, créé dès que toutes les éprouvettes de cet âge sont validées. Il suit le circuit de validation paramétré avant impression."
+      subtitle="Un rapport par PV et par âge, créé dès que toutes les éprouvettes de cet âge sont validées. Chaque intervenant traite les rapports arrivés à son niveau du circuit."
     >
       <BetonTabs />
       <div className="mission-task-list__filters" role="tablist" aria-label="Type d’essai">
@@ -41,6 +48,16 @@ export default function BetonRapportsPage() {
           <button key={k} type="button" role="tab" aria-selected={volet === k} className={`beton-type${volet === k ? ' beton-type--active' : ''}`} onClick={() => setVolet(k)}>{label}</button>
         ))}
       </div>
+      <div className="mission-task-list__filters" role="tablist" aria-label="Avancement des rapports" style={{ marginTop: '0.5rem' }}>
+        {ONGLETS.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={onglet === k} className={`beton-type${onglet === k ? ' beton-type--active' : ''}`} onClick={() => setOnglet(k)}>{label}</button>
+        ))}
+      </div>
+      <p className="muted" style={{ margin: '0 0 0.6rem', fontSize: '0.85rem' }}>
+        {onglet === 'a_traiter' ? 'Rapports aux statuts que vous traitez : vous pouvez les modifier si le statut l’autorise, puis les faire passer au statut suivant.'
+          : onglet === 'en_cours' ? 'Rapports en cours de validation à un autre niveau que le vôtre : en consultation seulement.'
+            : 'Rapports arrivés à un statut final du circuit.'}
+      </p>
       <BetonFiltres value={f} onChange={setF} champs={['client_id', 'site_id', 'du', 'au', 'numero']} />
       <div className="crud-actions" style={{ marginBottom: '0.75rem', flexWrap: 'wrap' }}>
         {statuts.map(([v, label]) => (
@@ -60,7 +77,7 @@ export default function BetonRapportsPage() {
               </thead>
               <tbody>
                 {rows.length === 0 ? (
-                  <tr><td colSpan={11} className="muted" style={{ textAlign: 'center', padding: '1.5rem' }}>Aucun rapport de ce type : ils apparaissent ici après validation des écrasements.</td></tr>
+                  <tr><td colSpan={11} className="muted" style={{ textAlign: 'center', padding: '1.5rem' }}>{ONGLETS.find(([k]) => k === onglet)?.[2]}</td></tr>
                 ) : rows.map((r) => (
                   <tr key={r.id}>
                     <td><Link to={`/beton/rapports/${r.id}`} className="code-badge">{r.reference}</Link></td>

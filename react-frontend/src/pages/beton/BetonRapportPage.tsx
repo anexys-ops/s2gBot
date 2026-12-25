@@ -5,6 +5,7 @@ import QRCode from 'qrcode'
 import { betonApi, type BetonMesure, type BetonPv, type BetonRapport, type BetonRapportEprouvette, type BetonTypeEssai } from '../../api/client'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import { formatAppDate } from '../../lib/appLocale'
+import { calculerBeton } from '../../lib/betonCalc'
 import BetonTabs from './BetonTabs'
 import BetonRapportDocument from './BetonRapportDocument'
 import BetonPvFormModal from './BetonPvFormModal'
@@ -78,9 +79,18 @@ export default function BetonRapportPage() {
   const naviguer = (ev: KeyboardEvent<HTMLInputElement>) => {
     if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return
     const { ligne, colonne } = ev.currentTarget.dataset
-    const cible = document.querySelector<HTMLInputElement>(`input[data-ligne="${Number(ligne) + (ev.key === 'ArrowDown' ? 1 : -1)}"][data-colonne="${colonne}"]`)
-    if (cible) { ev.preventDefault(); cible.focus(); cible.select() }
+    const pas = ev.key === 'ArrowDown' ? 1 : -1
+    ev.preventDefault()
+    // Même colonne de la ligne suivante / précédente ; les lignes verrouillées (sans case de saisie) sont sautées.
+    for (let l = Number(ligne) + pas; l >= 0 && l < (r?.eprouvettes.length ?? 0); l += pas) {
+      const cible = document.querySelector<HTMLInputElement>(`input[data-ligne="${l}"][data-colonne="${colonne}"]`)
+      if (cible) { cible.focus(); cible.select(); return }
+    }
   }
+  /** Résistance recalculée au fil de la saisie, avec les mêmes formules que le serveur. */
+  const enDirect = (e: BetonRapportEprouvette) => (r
+    ? calculerBeton(r.type_essai, Object.fromEntries(mesures.map((k) => [k, toNum(valeur(e, k))]))).resistance
+    : null)
   const passer = (vers: string) => {
     // Retour à un statut précédent : on demande le motif, repris dans l'historique.
     if (r && rang(vers) < rang(r.statut)) {
@@ -171,7 +181,7 @@ export default function BetonRapportPage() {
                     <tr>
                       <th>N° éprouvette</th><th>Âge</th><th>Date d’essai</th>
                       {mesures.map((k) => <th key={k} className="data-table__num">{k.length === 2 ? k.toUpperCase() : k === 'masse' ? 'Masse' : 'Charge'} ({unite(k, r.type_essai)})</th>)}
-                      <th>Type de rupture</th><th className="data-table__num">Résistance (MPa)</th>
+                      <th>Type de rupture</th><th className="data-table__num">Résistance (MPa), en direct</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -186,7 +196,10 @@ export default function BetonRapportPage() {
                           </td>
                         ))}
                         <td>{e.verrouille ? (e.type_rupture ?? '—') : <input className="beton-grid__text" value={valeur(e, 'type_rupture')} aria-label={`Type de rupture — ${e.numero}`} data-ligne={i} data-colonne="type_rupture" onKeyDown={naviguer} onChange={(ev) => setCell(e, 'type_rupture', ev.target.value)} />}</td>
-                        <td className="data-table__num beton-grid__calc">{e.resistance ?? '—'}{e.verrouille ? ' 🔒' : ''}</td>
+                        <td className="data-table__num beton-grid__calc beton-grid__calc--main">
+                          {e.verrouille ? `${e.resistance ?? '—'} 🔒` : (enDirect(e) ?? '—')}
+                          {!e.verrouille && edits[e.id] && enDirect(e) !== e.resistance ? <span className="muted"> (avant : {e.resistance ?? '—'})</span> : null}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -196,7 +209,7 @@ export default function BetonRapportPage() {
                 <button type="button" className="btn btn-primary btn-sm" disabled={corrections === 0 || corriger.isPending} onClick={() => corriger.mutate()}>
                   {corriger.isPending ? 'Enregistrement…' : `Enregistrer les corrections (${corrections})`}
                 </button>
-                <span className="muted">Les calculs, la moyenne et le commentaire automatique sont refaits ; la correction est tracée dans l’historique.</span>
+                <span className="muted">La résistance se recalcule pendant la saisie. À l’enregistrement, la moyenne et le commentaire automatique sont refaits et la correction est tracée dans l’historique. Flèches ↑ et ↓ : même colonne, ligne voisine.</span>
               </div>
             </section>
           ) : null}

@@ -22,18 +22,18 @@ const rapport: BetonRapport = {
   pv: {
     id: 1, code_client: 'TI1862', type_prelevement: null, dimension_nominale: '160*320', date_reception: '2026-12-07', heure_coulage: '15:30',
     temperature_beton: null, temperature_ambiante: 20, affaissement: 110, technicien: 'A. BRI', nombre_eprouvettes: 6,
-    classe_beton: 'B25', nature_controle: 'Prélèvement', type_beton: 'Livré', affaissement_type: 'reel', affaissements: [], imputations: [],
+    classe_beton: 'B25', nature_controle: 'Prélèvement', type_beton: 'Livré', affaissement_type: 'reel', affaissements: [], composition: null, imputations: [],
     infos: { fournisseur: 'SPAB', numero_bl: '67005', type_echantillon: 'Ponctuelle', methode_serrage: 'Tige de piquage', confectionne_par: 'S2G', conservation_avant_demoulage: 'Sable humide', conservation_apres_demoulage: 'Sable humide', duree_avant_demoulage: '03 00 00 00', duree_apres_demoulage: '', plage_temperature: '14/18 °C', mode_conservation_labo: 'Humidité >= 95% et T°=20°± 2°C', preparation_faces: 'A la rectifieuse', temperature_essai: '21 °C' },
   },
   norme: { essai: 'NM EN 12390-3 (2021)', libelle: 'Résistance à la compression', arrondi: '0.1' },
   seuil: 25,
   eprouvettes: [
-    { id: 1, age_valeur: 7, age_unite: 'J' as const, age_label: '7 J', courant: false, moyenne: 18.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null,  numero: '0703480/1', date_essai: '2026-12-11', masse: 15.2, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2360, charge: 370, type_rupture: 'Correcte', etat_humidite: null, resistance: 18.4 },
-    { id: 2, age_valeur: 7, age_unite: 'J' as const, age_label: '7 J', courant: false, moyenne: 18.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null,  numero: '0703480/2', date_essai: '2026-12-11', masse: 15.2, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2360, charge: 395, type_rupture: 'Correcte', etat_humidite: null, resistance: 19.65 },
-    { id: 3, age_valeur: 7, age_unite: 'J' as const, age_label: '7 J', courant: false, moyenne: 18.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null,  numero: '0703480/3', date_essai: '2026-12-11', masse: 15.2, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2360, charge: 376, type_rupture: 'Correcte', etat_humidite: null, resistance: 18.7 },
-    { id: 4, age_valeur: 28, age_unite: 'J' as const, age_label: '28 J', courant: true, moyenne: 26.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null, numero: '0703480/4', date_essai: '2027-01-01', masse: 15.18, d1: 159.8, d2: 159.8, h1: 319.8, diametre: 159.8, hauteur: 319.8, masse_volumique: 2370, charge: 600, type_rupture: 'Correcte', etat_humidite: null, resistance: 29.84 },
-    { id: 5, age_valeur: 28, age_unite: 'J' as const, age_label: '28 J', courant: true, moyenne: 26.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null, numero: '0703480/5', date_essai: '2027-01-01', masse: 15.17, d1: 159.9, d2: 159.9, h1: 319.9, diametre: 159.9, hauteur: 319.9, masse_volumique: 2360, charge: 560, type_rupture: 'Correcte', etat_humidite: null, resistance: 27.85 },
-    { id: 6, age_valeur: 28, age_unite: 'J' as const, age_label: '28 J', courant: true, moyenne: 26.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null, numero: '0703480/6', date_essai: '2027-01-01', masse: 15.13, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2350, charge: 460, type_rupture: 'Correcte', etat_humidite: null, resistance: 22.88 },
+    { id: 1, age_valeur: 7, age_unite: 'J' as const, age_label: '7 J', serie: '7 J', courant: false, moyenne: 18.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null,  numero: '0703480/1', date_essai: '2026-12-11', masse: 15.2, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2360, charge: 370, type_rupture: 'Correcte', etat_humidite: null, resistance: 18.4 },
+    { id: 2, age_valeur: 7, age_unite: 'J' as const, age_label: '7 J', serie: '7 J', courant: false, moyenne: 18.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null,  numero: '0703480/2', date_essai: '2026-12-11', masse: 15.2, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2360, charge: 395, type_rupture: 'Correcte', etat_humidite: null, resistance: 19.65 },
+    { id: 3, age_valeur: 7, age_unite: 'J' as const, age_label: '7 J', serie: '7 J', courant: false, moyenne: 18.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null,  numero: '0703480/3', date_essai: '2026-12-11', masse: 15.2, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2360, charge: 376, type_rupture: 'Correcte', etat_humidite: null, resistance: 18.7 },
+    { id: 4, age_valeur: 28, age_unite: 'J' as const, age_label: '28 J', serie: '28 J', courant: true, moyenne: 26.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null, numero: '0703480/4', date_essai: '2027-01-01', masse: 15.18, d1: 159.8, d2: 159.8, h1: 319.8, diametre: 159.8, hauteur: 319.8, masse_volumique: 2370, charge: 600, type_rupture: 'Correcte', etat_humidite: null, resistance: 29.84 },
+    { id: 5, age_valeur: 28, age_unite: 'J' as const, age_label: '28 J', serie: '28 J', courant: true, moyenne: 26.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null, numero: '0703480/5', date_essai: '2027-01-01', masse: 15.17, d1: 159.9, d2: 159.9, h1: 319.9, diametre: 159.9, hauteur: 319.9, masse_volumique: 2360, charge: 560, type_rupture: 'Correcte', etat_humidite: null, resistance: 27.85 },
+    { id: 6, age_valeur: 28, age_unite: 'J' as const, age_label: '28 J', serie: '28 J', courant: true, moyenne: 26.9, verrouille: true, etat_surface: 'Plane', d3: null, d4: null, d5: null, d6: null, h2: null, h3: null, numero: '0703480/6', date_essai: '2027-01-01', masse: 15.13, d1: 160, d2: 160, h1: 320, diametre: 160, hauteur: 320, masse_volumique: 2350, charge: 460, type_rupture: 'Correcte', etat_humidite: null, resistance: 22.88 },
   ],
   statistiques: { n: 3, min: 22.88, max: 29.84, moyenne: 26.86, ecart_type: 3.58, cv: 13.3, etendue: 6.96, ratio_classe: 107.4 },
   masse_volumique_moyenne: 2360,
@@ -94,8 +94,31 @@ describe('documents béton', () => {
     expect(html).toContain('QR code du signataire : Chef Division Laboratoire, A. Bri')
     sauver('rapport-signe.html', html)
     // Rapport à 28 j avec trois âges : 9 éprouvettes cumulées.
-    const neuf = [...rapport.eprouvettes.slice(0, 3).map((e, i) => ({ ...e, id: 10 + i, numero: `0703480/0${i}`, age_valeur: 3, age_label: '3 J', moyenne: 12.4 })), ...rapport.eprouvettes]
+    const neuf = [...rapport.eprouvettes.slice(0, 3).map((e, i) => ({ ...e, id: 10 + i, numero: `0703480/0${i}`, age_valeur: 3, age_label: '3 J', serie: '3 J', moyenne: 12.4 })), ...rapport.eprouvettes]
     sauver('rapport-9.html', renderToStaticMarkup(<BetonRapportDocument r={{ ...rapport, annexe: false, eprouvettes: neuf }} qr={[codes[0], codes[1]]} />))
+  })
+
+  it('convenance : composition et suivi d’affaissement avant les résultats, qui passent en page 3', () => {
+    const html = renderToStaticMarkup(<BetonRapportDocument qr={null} r={{
+      ...rapport, annexe: false, type_essai: 'convenance', type_essai_label: 'Convenance',
+      eprouvettes: rapport.eprouvettes.map((e, i) => (i === 4 ? { ...e, age_label: '28 J 8 H' } : e)),
+      signataires: { ...rapport.signataires, page2: { ...rapport.signataires.page2, signature: 'data:image/png;base64,AAAA' } },
+      pv: { ...rapport.pv, composition: [{ cle: 'ciment', label: 'Ciment', nature: 'CPJ55', dosage: '310 kg/m³' }, { cle: 'eau', label: 'Eau', nature: '', dosage: '' }],
+        affaissements: [{ st: 'ST0', heure: '12 h 50', affaissement: '210' }, { st: 'ST1', heure: '13 h 00', affaissement: '200' }] },
+    }} />)
+    expect(html).toContain('IV. Composition de béton')
+    expect(html).toContain('CPJ55 310 kg/m³')
+    expect(html).toContain('V. Suivi des essais d’affaissement')
+    expect(html).toContain('VI. Résultats')
+    expect(html).toContain('28 J 8 H')                                  // âge en jours et heures, dans la série « 28 J »
+    expect(html).toContain('alt="Signature de A. Bri"')
+    expect(html.match(/class="bdoc-page"/g)?.length).toBe(3)
+    expect(html).toContain('page 3/3')
+    sauver('rapport-convenance.html', html)
+    // Béton composé hors convenance : composition seule, résultats numérotés V.
+    const compose = renderToStaticMarkup(<BetonRapportDocument qr={null} r={{ ...rapport, annexe: false, pv: { ...rapport.pv, composition: [{ cle: 'ciment', label: 'Ciment', nature: 'CPJ45', dosage: '1 sac' }] } }} />)
+    expect(compose).toContain('V. Résultats')
+    expect(compose).not.toContain('Suivi des essais d’affaissement')
   })
 
   it('rapport de fendage : colonnes et arrondi propres au type', () => {

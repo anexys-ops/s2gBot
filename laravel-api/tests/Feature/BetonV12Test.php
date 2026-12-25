@@ -219,8 +219,13 @@ class BetonV12Test extends TestCase
         $this->putJson('/api/beton/rapports/'.$r7['id'].'/resultats', ['eprouvettes' => [['id' => $ids[5], 'charge' => 500] + self::MESURES]])->assertStatus(422);
         $this->getJson('/api/beton/pvs/'.$pv['id'])->assertOk()->assertJsonPath('verrouille', true);
         // Le rapport à 3 j (toujours à 01) ne peut pas corriger une éprouvette de 7 j, qui n'en fait pas partie.
+        // Un groupe est désigné au statut 01 : même l'administrateur ne le traite pas à sa place.
+        $this->getJson('/api/beton/rapports/'.$r3['id'])->assertOk()->assertJsonPath('droits.traiter', false);
+        $this->getJson('/api/beton/rapports?onglet=a_traiter')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($respLabo, 'sanctum');
         $this->putJson('/api/beton/rapports/'.$r3['id'].'/resultats', ['eprouvettes' => [['id' => $ids[5], 'charge' => 500] + self::MESURES]])->assertStatus(422);
         $this->putJson('/api/beton/rapports/'.$r3['id'].'/resultats', ['eprouvettes' => [['id' => $ids[0], 'charge' => 380] + self::MESURES]])->assertOk();
+        $this->actingAs($admin, 'sanctum');
         // Un statut encore utilisé ne peut pas être supprimé du circuit.
         $this->putJson('/api/circuits/beton', ['statuts' => array_slice($circuit, 0, 3)])->assertStatus(422);
         // Renvoi au statut 15, tracé dans l'historique.

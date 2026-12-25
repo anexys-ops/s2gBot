@@ -68,7 +68,7 @@ export default function CircuitEditor({ module }: { module: CircuitModule }) {
         quels que soient les droits de leur groupe. {beton
           ? 'Sans groupe ni personne désignés pour traiter un statut, les responsables le traitent.'
           : 'Sans groupe désigné, tous les utilisateurs habilités aux rapports traitent le statut ; sans transition définie, tous les changements de statut restent possibles.'}
-        {' '}L’administration du laboratoire peut toujours intervenir, sauf sur un statut où la modification n’est pas autorisée.
+        {' '}Dès qu’un groupe ou une personne est désigné pour traiter un statut, eux seuls le traitent : un administrateur qui n’en fait pas partie le voit en consultation.
       </p>
       {!data.parametre ? <p className="beton-message" role="status">Ce circuit n’a pas encore été paramétré : les statuts ci-dessous sont ceux par défaut.</p> : null}
       {save.error ? <p className="error" role="alert">{(save.error as Error).message}</p> : null}

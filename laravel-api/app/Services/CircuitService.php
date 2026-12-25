@@ -102,7 +102,7 @@ class CircuitService
 
     /**
      * Traiter un statut : en modifier les données (si le statut l'autorise) et le faire passer à un autre statut.
-     * Sans groupe ni personne désignés : les responsables pour le béton, tous les utilisateurs habilités pour les rapports de mission.
+     * Sans groupe ni personne désignés : les responsables et l'administration pour le béton, tous les utilisateurs habilités pour les rapports de mission.
      */
     public function peutTraiter(string $module, ?string $code, ?User $user): bool
     {
@@ -110,12 +110,14 @@ class CircuitService
         if (! $user || ! $s) {
             return false;
         }
-        if ($user->isLabAdmin()) {
-            return true;
-        }
+        // Dès qu'un groupe ou une personne est désigné, eux seuls traitent le statut — y compris face à un administrateur,
+        // sinon chaque administrateur verrait tous les rapports « à traiter ». L'administrateur garde la main sur le paramétrage.
         if ($s['groupes_traitement'] !== [] || $s['utilisateurs_traitement'] !== []) {
             return in_array($user->id, $s['utilisateurs_traitement'], true)
                 || array_intersect($s['groupes_traitement'], $this->groupesDe($user)) !== [];
+        }
+        if ($user->isLabAdmin()) {
+            return true;
         }
 
         return $module === 'beton' ? $user->isResponsable() : true;

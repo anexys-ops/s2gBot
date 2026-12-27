@@ -13,14 +13,27 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('invoices', function (Blueprint $table) {
-            $table->index(['client_id', 'status'], 'invoices_client_status_idx');
-            $table->index(['status', 'due_date'], 'invoices_status_due_idx');
-        });
+        // Ces index sont déjà posés par 2026_04_21_100000 sur une base vierge : ne créer que les manquants.
+        $wanted = [
+            'invoices' => [
+                'invoices_client_status_idx' => ['client_id', 'status'],
+                'invoices_status_due_idx' => ['status', 'due_date'],
+            ],
+            'orders' => [
+                'orders_client_status_idx' => ['client_id', 'status'],
+            ],
+        ];
 
-        Schema::table('orders', function (Blueprint $table) {
-            $table->index(['client_id', 'status'], 'orders_client_status_idx');
-        });
+        foreach ($wanted as $tableName => $indexes) {
+            foreach ($indexes as $name => $columns) {
+                if (Schema::hasIndex($tableName, $name)) {
+                    continue;
+                }
+                Schema::table($tableName, function (Blueprint $table) use ($columns, $name) {
+                    $table->index($columns, $name);
+                });
+            }
+        }
     }
 
     public function down(): void

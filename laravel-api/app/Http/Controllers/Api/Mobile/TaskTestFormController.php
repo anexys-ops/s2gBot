@@ -88,7 +88,8 @@ class TaskTestFormController extends Controller
             'updated_at' => $pairs->orderBy('sort_date', $dir),
             'statut' => $pairs->orderByRaw('form_status IS NULL, form_status '.$dir),
             'technicien' => $pairs->orderByRaw('technicien_name IS NULL, technicien_name '.$dir),
-            default => $pairs->orderByRaw('sort_fold IS NULL, sort_fold '.$dir)->orderByDesc('sort_date'),
+            // L'agrégat est répété : MariaDB refuse l'alias d'une fonction de groupe dans une expression de tri (erreur 1247).
+            default => $pairs->orderByRaw('MIN(smp.fold_number) IS NULL, MIN(smp.fold_number) '.$dir)->orderByDesc('sort_date'),
         };
 
         $allRows = $pairs->get();

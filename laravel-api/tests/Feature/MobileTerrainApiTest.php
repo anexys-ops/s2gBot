@@ -426,6 +426,19 @@ class MobileTerrainApiTest extends TestCase
         $this->get('/api/rapport-bc/'.$rapport->id.'/versions/'.$version->id.'/download')->assertOk();
     }
 
+    public function test_lab_task_forms_listing_answers_for_every_sort_order(): void
+    {
+        [$user] = $this->seedMission();
+
+        foreach (['fold', 'updated_at', 'statut', 'technicien'] as $sort) {
+            foreach (['asc', 'desc'] as $dir) {
+                $this->actingAs($user, 'sanctum')
+                    ->getJson('/api/mobile/task-forms?sort='.$sort.'&dir='.$dir)
+                    ->assertOk();
+            }
+        }
+    }
+
     private function seedMission(): array
     {
         $client = Client::query()->create(['name' => 'Client mobile', 'phone' => '+212600000000']);

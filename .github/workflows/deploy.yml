@@ -1,12 +1,20 @@
-# Déploiement production s2gBot
+# Déploiement s2gBot vers l'ANCIEN serveur (SSH port 167, Docker) — déclenchement manuel uniquement.
 #
-# Stratégie :
+# Depuis la reprise de décembre 2026, l'application tourne dans un conteneur sans accès SSH :
+# la livraison se fait par archive contrôlée, depuis un poste d'administration, hors Git et CI.
+# Ce workflow ne part donc plus à chaque push sur main : une fusion ne déploie plus rien.
+#
+# Il reste lançable à la main (Actions → Deploy production → Run workflow) pour l'ancienne cible,
+# à condition de saisir « ancien-serveur » dans le champ de confirmation. Sans cette saisie,
+# le job est ignoré et aucun secret n'est lu.
+#
+# Stratégie (ancienne cible) :
 #   1. Le runner GitHub checkout le code complet (le secret reste côté GitHub).
 #   2. rsync vers le serveur via SSH (port 167) — plus besoin de git/PAT sur le serveur.
 #   3. SSH pour exécuter docker-prod-refresh.sh.
 #
 # Secrets requis (Settings → Secrets and variables → Actions) :
-#   DEPLOY_HOST      — hôte SSH du serveur prod
+#   DEPLOY_HOST      — hôte SSH du serveur
 #   DEPLOY_USER      — utilisateur SSH (ex. deploy ou root)
 #   DEPLOY_SSH_KEY   — clé privée PEM (ed25519 recommandé, sans passphrase)
 #   DEPLOY_PATH      — chemin absolu cible sur le serveur (ex. /opt/s2gBot)
@@ -16,10 +24,12 @@
 name: Deploy production
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Saisir « ancien-serveur » pour déployer vers l'ancienne cible SSH"
+        required: true
+        type: string
 
 concurrency:
   group: deploy-production
@@ -30,6 +40,7 @@ permissions:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.confirmation == 'ancien-serveur'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code

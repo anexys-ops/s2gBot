@@ -17,7 +17,8 @@ return new class extends Migration
                 $table->foreignId('cancelled_by')->nullable()->constrained('users')->nullOnDelete();
                 $table->string('reason', 500)->nullable();
                 $table->timestamps();
-                $table->index(['bon_commande_ligne_id', 'reception_index']);
+                // Nom explicite : le nom généré dépasse les 64 caractères admis par MySQL/MariaDB.
+                $table->index(['bon_commande_ligne_id', 'reception_index'], 'src_bcl_reception_idx');
             });
         }
     }

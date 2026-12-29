@@ -22,7 +22,14 @@ return new class extends Migration
         if (! Schema::hasTable('bc_ligne_planning_affectations')) {
             Schema::create('bc_ligne_planning_affectations', function (Blueprint $table) {
                 $table->id();
-                $table->foreignId('bon_commande_ligne_id')->constrained('bons_commande_lignes')->cascadeOnDelete();
+                // bons_commande_lignes n'est créée que par la migration du 2026-04-23 : sur une base
+                // MySQL/MariaDB vierge, la contrainte est posée ensuite par
+                // 2026_12_27_100000_repair_fresh_install_schema_gaps (SQLite ne vérifie pas la cible).
+                if (Schema::hasTable('bons_commande_lignes') || Schema::getConnection()->getDriverName() === 'sqlite') {
+                    $table->foreignId('bon_commande_ligne_id')->constrained('bons_commande_lignes')->cascadeOnDelete();
+                } else {
+                    $table->unsignedBigInteger('bon_commande_ligne_id');
+                }
                 $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
                 $table->date('date_debut');
                 $table->date('date_fin');

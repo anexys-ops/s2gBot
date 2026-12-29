@@ -21,7 +21,7 @@ class ProctorCalculService
     public function calculer(string $norme, array $m): array
     {
         $v = fn (string $k): float => (float) str_replace(',', '.', (string) ($m[$k] ?? 0));
-        $out = ['masse_sol_humide' => null, 'masse_sol_sec' => null, 'masse_eau' => null, 'masse_volumique_humide' => null, 'masse_volumique_seche' => null, 'teneur_eau' => null];
+        $out = ['masse_sol_humide' => null, 'masse_sol_sec' => null, 'masse_sol_sec_teneur' => null, 'masse_eau' => null, 'masse_volumique_humide' => null, 'masse_volumique_seche' => null, 'teneur_eau' => null];
 
         if ($norme === 'en_13286_2') {
             // M'3 = seconde pesée − contenant ; eau = (M'1+M'2) − (M'3+M'2) ; w = 100 × eau / M'3
@@ -46,24 +46,28 @@ class ProctorCalculService
             return $this->arrondir($out);
         }
 
-        // NF P 94-093
+        // NF P 94-093 — deux masses de sol sec : celle de la prise de teneur en eau (pesée à la tare),
+        // et celle du moule Proctor, déduite du sol humide et de la teneur en eau.
         if ($v('masse_totale_humide') != 0.0 && $v('masse_moule') != 0.0) {
             $out['masse_sol_humide'] = $v('masse_totale_humide') - $v('masse_moule');
         }
+        if ($v('masse_humide_tare') != 0.0 && $v('masse_seche_tare') != 0.0) {
+            $out['masse_eau'] = $v('masse_humide_tare') - $v('masse_seche_tare');
+        }
         if ($v('masse_tare') != 0.0 && $v('masse_seche_tare') != 0.0) {
-            $out['masse_sol_sec'] = $v('masse_seche_tare') - $v('masse_tare');
+            $out['masse_sol_sec_teneur'] = $v('masse_seche_tare') - $v('masse_tare');
+        }
+        if ($out['masse_eau'] && $out['masse_sol_sec_teneur']) {
+            $out['teneur_eau'] = $out['masse_eau'] / $out['masse_sol_sec_teneur'] * 100;
+        }
+        if ($out['masse_sol_humide'] && $out['teneur_eau']) {
+            $out['masse_sol_sec'] = $out['masse_sol_humide'] / (1 + $out['teneur_eau'] / 100);
         }
         if ($v('volume_moule') != 0.0 && $out['masse_sol_humide']) {
             $out['masse_volumique_humide'] = $out['masse_sol_humide'] / $v('volume_moule');
         }
         if ($v('volume_moule') != 0.0 && $out['masse_sol_sec']) {
             $out['masse_volumique_seche'] = $out['masse_sol_sec'] / $v('volume_moule');
-        }
-        if ($v('masse_humide_tare') != 0.0 && $v('masse_seche_tare') != 0.0) {
-            $out['masse_eau'] = $v('masse_humide_tare') - $v('masse_seche_tare');
-        }
-        if ($out['masse_eau'] && $out['masse_sol_sec']) {
-            $out['teneur_eau'] = $out['masse_eau'] / $out['masse_sol_sec'] * 100;
         }
 
         return $this->arrondir($out);

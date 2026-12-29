@@ -27,7 +27,7 @@ class ProctorPv extends Model
         'reference_labo', 'reference_rapport', 'norme', 'type_proctor', 'client_id', 'site_id', 'dossier_id', 'lab_centre_group_id', 'technicien_id',
         'date_prelevement', 'lieu_prelevement', 'date_reception', 'date_essai', 'date_emission', 'profondeur', 'nature_materiau', 'couleur',
         'etat_reception', 'preleve_par', 'preleve_par_autre', 'designation_materiau', 'provenance', 'destination', 'refus', 'ps', 'dmax', 'type_ps',
-        'dame', 'moule', 'courbe_type', 'commentaire', 'commentaire_manuel', 'masse_volumique_seche_max', 'teneur_eau_optimale', 'notes', 'created_by',
+        'dame', 'moule', 'courbe_type', 'commentaire', 'commentaire_manuel', 'masse_volumique_seche_max', 'teneur_eau_optimale', 'masse_volumique_corrigee', 'teneur_eau_corrigee', 'notes', 'created_by',
     ];
 
     protected function casts(): array
@@ -35,7 +35,7 @@ class ProctorPv extends Model
         return [
             'date_prelevement' => 'date:Y-m-d', 'date_reception' => 'date:Y-m-d', 'date_essai' => 'date:Y-m-d', 'date_emission' => 'date:Y-m-d',
             'refus' => 'array', 'ps' => 'float', 'courbe_type' => 'integer', 'commentaire_manuel' => 'boolean',
-            'masse_volumique_seche_max' => 'float', 'teneur_eau_optimale' => 'float',
+            'masse_volumique_seche_max' => 'float', 'teneur_eau_optimale' => 'float', 'masse_volumique_corrigee' => 'float', 'teneur_eau_corrigee' => 'float',
         ];
     }
 

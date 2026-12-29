@@ -135,7 +135,18 @@ class BetonController extends Controller
     {
         $data = $request->validate($this->filtresPv() + ['statut' => 'nullable|string|max:20', 'onglet' => 'nullable|in:a_traiter,en_cours,clotures']);
 
-        return $this->guard($request, fn () => ['data' => $this->rapports->liste($data + ['_user' => $request->user()])]);
+        return $this->guard($request, fn () => [
+            'data' => $this->rapports->liste($data + ['_user' => $request->user()]),
+            'statuts' => $this->rapports->statutsOnglet($data['onglet'] ?? null, $request->user()),
+        ]);
+    }
+
+    /** POST /beton/rapports/statut-suivant — faire passer plusieurs rapports à leur statut suivant en une fois. */
+    public function rapportsSuivant(Request $request): JsonResponse
+    {
+        $data = $request->validate(['ids' => 'required|array|min:1|max:200', 'ids.*' => 'integer']);
+
+        return $this->guard($request, fn () => $this->rapports->passerAuSuivant($data['ids'], $request->user()));
     }
 
     public function rapportShow(Request $request, BetonPvCommentaire $rapport): JsonResponse

@@ -5114,6 +5114,7 @@ export const mobileMeasureSubmissionsApi = {
 export type ProctorCalculLigne = {
   masse_sol_humide: number | null
   masse_sol_sec: number | null
+  masse_sol_sec_teneur?: number | null
   masse_eau: number | null
   masse_volumique_humide: number | null
   masse_volumique_seche: number | null
@@ -5161,6 +5162,8 @@ export type ProctorPv = ProctorPvResume & {
   dame: string | null
   moule: string | null
   courbe_type: 1 | 2
+  masse_volumique_corrigee: number | null
+  teneur_eau_corrigee: number | null
   commentaire: string | null
   commentaire_manuel: boolean
   notes: string | null
@@ -5174,7 +5177,7 @@ export type ProctorPvPayload = Partial<{
   lieu_prelevement: string | null; profondeur: string | null; nature_materiau: string | null; couleur: string | null; etat_reception: string | null
   preleve_par: string; preleve_par_autre: string | null; designation_materiau: string | null; provenance: string | null; destination: string | null
   refus: Record<string, string>; ps: number | null; dmax: string | null; type_ps: string | null; dame: string | null; moule: string | null
-  courbe_type: number; commentaire: string | null; notes: string | null
+  courbe_type: number; masse_volumique_corrigee: number | null; teneur_eau_corrigee: number | null; commentaire: string | null; notes: string | null
   echantillons: Array<{ mesures: Record<string, number | null> }>
 }>
 export type ProctorOptions = {
@@ -5582,7 +5585,10 @@ export const betonApi = {
     api<{ data: BetonEcrasementRow[] }>(`/beton/ecrasement${betonQuery(params)}`),
   saisir: (eprouvettes: BetonResultatSaisi[], valider: boolean) =>
     api<{ enregistrees: number; validees: number; commentaires: BetonPvCommentaire[] }>('/beton/ecrasement', { method: 'POST', body: JSON.stringify({ eprouvettes, valider }) }),
-  rapports: (params: BetonFiltresPv & { statut?: string; onglet?: 'a_traiter' | 'en_cours' | 'clotures' } = {}) => api<{ data: BetonRapportLigne[] }>(`/beton/rapports${betonQuery(params)}`),
+  rapports: (params: BetonFiltresPv & { statut?: string; onglet?: 'a_traiter' | 'en_cours' | 'clotures' } = {}) => api<{ data: BetonRapportLigne[]; statuts?: BetonChoix[] }>(`/beton/rapports${betonQuery(params)}`),
+  rapportsSuivant: (ids: number[]) =>
+    api<{ traites: Array<{ id: number; reference: string; de: string; vers: string }>; refus: Array<{ id: number; reference: string; message: string }> }>(
+      '/beton/rapports/statut-suivant', { method: 'POST', body: JSON.stringify({ ids }) }),
   rapport: (id: number) => api<BetonRapport>(`/beton/rapports/${id}`),
   modifierRapport: (id: number, payload: { texte?: string | null; date_emission?: string | null; annexe?: boolean }) =>
     api<BetonRapport>(`/beton/rapports/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),

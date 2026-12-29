@@ -206,6 +206,72 @@ class BetonRapportService
         return $q->orderByDesc('updated_at')->limit(500)->get()->map(fn (BetonPvCommentaire $r) => $this->ligne($r));
     }
 
+    /**
+     * Statuts proposés dans le filtre d'un onglet : ceux que l'utilisateur traite (à traiter), ceux qui attendent
+     * d'autres intervenants (en cours), les statuts finaux (clôturés).
+     *
+     * @return array<int, array{value: string, label: string}>
+     */
+    public function statutsOnglet(?string $onglet, ?User $user): array
+    {
+        $finaux = $this->circuit->codesFinaux('beton');
+        $traites = $this->circuit->codesTraites('beton', $user);
+        $garde = fn (array $st): bool => match ($onglet) {
+            'a_traiter' => in_array($st['code'], $traites, true),
+            'en_cours' => ! in_array($st['code'], $traites, true) && ! in_array($st['code'], $finaux, true),
+            'clotures' => in_array($st['code'], $finaux, true),
+            default => true,
+        };
+
+        return array_values(array_map(fn (array $st) => ['value' => $st['code'], 'label' => $st['libelle']],
+            array_filter($this->circuit->statuts('beton'), $garde)));
+    }
+
+    /** Statut suivant du circuit pour ce rapport : la première transition vers l'avant ouverte à l'utilisateur. */
+    public function statutSuivant(BetonPvCommentaire $r, User $user): ?string
+    {
+        $ordre = array_column($this->circuit->statuts('beton'), 'code');
+        $position = array_search($this->circuit->statutOuPremier('beton', $r->statut)['code'], $ordre, true);
+        $suivants = collect($this->circuit->transitions('beton', $r->statut, $user))->pluck('code')
+            ->filter(fn (string $code) => array_search($code, $ordre, true) > $position)
+            ->sortBy(fn (string $code) => array_search($code, $ordre, true));
+
+        return $suivants->first();
+    }
+
+    /**
+     * Validation en lot : chaque rapport sélectionné passe à son statut suivant, si l'utilisateur en a le droit.
+     * Un rapport refusé n'arrête pas les autres ; le motif est rendu avec sa référence.
+     *
+     * @param  array<int, int>  $ids
+     * @return array{traites: array<int, array<string, mixed>>, refus: array<int, array<string, mixed>>}
+     */
+    public function passerAuSuivant(array $ids, User $user): array
+    {
+        $traites = [];
+        $refus = [];
+        $rapports = BetonPvCommentaire::query()->with('pv')->whereIn('id', $ids)->get();
+        foreach ($rapports as $r) {
+            $reference = 'PV N° '.$r->pv?->numero_pv.' ('.$r->age_valeur.' '.($r->age_unite === 'H' ? 'H' : 'J').')';
+            $de = $this->circuit->statutOuPremier('beton', $r->statut)['code'];
+            try {
+                if (! $this->circuit->peutTraiter('beton', $de, $user)) {
+                    throw new InvalidArgumentException("Vous ne traitez pas le statut {$de}.");
+                }
+                $vers = $this->statutSuivant($r, $user);
+                if ($vers === null) {
+                    throw new InvalidArgumentException("Aucun statut suivant n'est paramétré après le statut {$de}.");
+                }
+                $this->changerStatut($r, $user, $vers);
+                $traites[] = ['id' => $r->id, 'reference' => $reference, 'de' => $de, 'vers' => $vers];
+            } catch (InvalidArgumentException $e) {
+                $refus[] = ['id' => $r->id, 'reference' => $reference, 'message' => $e->getMessage()];
+            }
+        }
+
+        return ['traites' => $traites, 'refus' => $refus];
+    }
+
     /** @return array<string, mixed> */
     public function detail(BetonPvCommentaire $r, ?User $user = null): array
     {

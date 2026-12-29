@@ -482,6 +482,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('beton/ecrasement', [\App\Http\Controllers\Api\BetonController::class, 'saisir']);
     Route::get('beton/commentaires', [\App\Http\Controllers\Api\BetonController::class, 'commentairesIndex']);
     Route::get('beton/rapports', [\App\Http\Controllers\Api\BetonController::class, 'rapportsIndex']);
+    Route::post('beton/rapports/statut-suivant', [\App\Http\Controllers\Api\BetonController::class, 'rapportsSuivant']);
     Route::get('beton/rapports/{rapport}', [\App\Http\Controllers\Api\BetonController::class, 'rapportShow'])->whereNumber('rapport');
     Route::put('beton/rapports/{rapport}', [\App\Http\Controllers\Api\BetonController::class, 'rapportUpdate'])->whereNumber('rapport');
     Route::post('beton/rapports/{rapport}/regenerer', [\App\Http\Controllers\Api\BetonController::class, 'rapportRegenerer'])->whereNumber('rapport');

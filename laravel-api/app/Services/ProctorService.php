@@ -17,6 +17,8 @@ class ProctorService
     /** Incertitudes annoncées dans le commentaire du rapport. */
     private const INCERTITUDE_PD = '0,0412';
 
+    private const INCERTITUDE_PD_CORRIGEE = '0,0331';
+
     private const INCERTITUDE_W = '0,342';
 
     public function __construct(
@@ -103,6 +105,7 @@ class ProctorService
             'refus' => (object) ($pv->refus ?? []),
             'ps' => $ps, 'dmax' => $pv->dmax, 'type_ps' => $pv->type_ps, 'dame' => $pv->dame, 'moule' => $pv->moule,
             'courbe_type' => $pv->courbe_type,
+            'masse_volumique_corrigee' => $pv->masse_volumique_corrigee, 'teneur_eau_corrigee' => $pv->teneur_eau_corrigee,
             'commentaire' => $pv->commentaire, 'commentaire_manuel' => $pv->commentaire_manuel,
             'notes' => $pv->notes,
             'echantillons' => $lignes,
@@ -127,6 +130,9 @@ class ProctorService
             }
             if ($pv->etat_reception === null && $creating) {
                 $pv->etat_reception = 'R.A.S';
+            }
+            if ($creating && trim((string) $pv->provenance) === '') {
+                $pv->provenance = 'N.C';
             }
             if (array_key_exists('commentaire', $data)) {
                 $texte = trim((string) $data['commentaire']);
@@ -182,6 +188,14 @@ class ProctorService
         $sigle = $pv->type_proctor === 'normal' ? 'OPN' : 'OPM';
         $nombre = fn (float $v, int $d) => rtrim(rtrim(number_format($v, $d, '.', ''), '0'), '.');
 
+        // Valeurs corrigées saisies : le commentaire les annonce à la suite des valeurs mesurées.
+        if ($pv->masse_volumique_corrigee !== null && $pv->teneur_eau_corrigee !== null) {
+            return "L'essai Proctor réalisé sur l'échantillon testé a révélé une masse volumique sèche ρd({$sigle}) de ({$nombre($pd, 2)}± ".self::INCERTITUDE_PD.') Mg/m³ '
+                ."avec une masse volumique corrigée ρ'd({$sigle}) de ({$nombre((float) $pv->masse_volumique_corrigee, 2)}± ".self::INCERTITUDE_PD_CORRIGEE.') Mg/m³ '
+                ."et une teneur en eau W({$sigle}) de ({$nombre($w, 1)}± ".self::INCERTITUDE_W.') (%) '
+                ."avec une teneur en eau corrigée W'({$sigle}) de ({$nombre((float) $pv->teneur_eau_corrigee, 1)}± ".self::INCERTITUDE_W.') (%).';
+        }
+
         return "L'essai Proctor réalisé sur l'échantillon testé a révélé une masse volumique sèche ρd({$sigle}) de ({$nombre($pd, 2)}± ".self::INCERTITUDE_PD.") Mg/m³ "
             ."avec une teneur en eau W({$sigle}) de ({$nombre($w, 1)}± ".self::INCERTITUDE_W.') (%).';
     }
@@ -200,6 +214,7 @@ class ProctorService
             'date_essai' => $pv->date_essai?->toDateString(), 'lieu_prelevement' => $pv->lieu_prelevement,
             'nature_materiau' => $pv->nature_materiau, 'designation_materiau' => $pv->designation_materiau,
             'masse_volumique_seche_max' => $pv->masse_volumique_seche_max, 'teneur_eau_optimale' => $pv->teneur_eau_optimale,
+            'masse_volumique_corrigee' => $pv->masse_volumique_corrigee, 'teneur_eau_corrigee' => $pv->teneur_eau_corrigee,
         ];
     }
 

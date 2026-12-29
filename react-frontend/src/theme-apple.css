@@ -789,3 +789,5 @@ body {
 
 /* Essai Proctor : ligne de l'optimum dans le tableau des résultats. */
 .data-table tr.proctor-optimum td { font-weight: 700; background: #fff5ea; }
+/* Essai Proctor : séparation entre la partie Proctor et la détermination de la teneur en eau. */
+.data-table th.proctor-groupe-teneur { border-left: 2px solid #c9ccd1; }

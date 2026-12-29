@@ -69,18 +69,21 @@ class ProctorController extends Controller
     /** @return array<string, mixed> */
     private function valider(Request $request, ?ProctorPv $pv): array
     {
+        $oblig = $pv ? ['sometimes', 'required'] : ['required'];
+
         return $request->validate([
             'reference_labo' => ['nullable', 'string', 'max:60', Rule::unique('proctor_pvs', 'reference_labo')->ignore($pv?->id)],
             'reference_rapport' => 'nullable|string|max:80',
             'norme' => [$pv ? 'sometimes' : 'required', Rule::in(array_keys(ProctorPv::NORMES))],
             'type_proctor' => [$pv ? 'sometimes' : 'required', Rule::in(array_keys(ProctorPv::TYPES))],
-            'client_id' => 'nullable|integer|exists:clients,id',
-            'site_id' => 'nullable|integer|exists:sites,id',
+            // Obligatoires à la création ; en modification, dès que le champ est envoyé.
+            'client_id' => [...$oblig, 'integer', 'exists:clients,id'],
+            'site_id' => [...$oblig, 'integer', 'exists:sites,id'],
             'dossier_id' => 'nullable|integer|exists:dossiers,id',
-            'lab_centre_group_id' => 'nullable|integer|exists:lab_centre_groups,id',
-            'technicien_id' => 'nullable|integer|exists:users,id',
-            'date_prelevement' => 'nullable|date', 'date_reception' => 'nullable|date', 'date_essai' => 'nullable|date', 'date_emission' => 'nullable|date',
-            'lieu_prelevement' => 'nullable|string|max:255',
+            'lab_centre_group_id' => [...$oblig, 'integer', 'exists:lab_centre_groups,id'],
+            'technicien_id' => [...$oblig, 'integer', 'exists:users,id'],
+            'date_prelevement' => [...$oblig, 'date'], 'date_reception' => [...$oblig, 'date'], 'date_essai' => 'nullable|date', 'date_emission' => 'nullable|date',
+            'lieu_prelevement' => [...$oblig, 'string', 'max:255'],
             'profondeur' => 'nullable|string|max:60',
             'nature_materiau' => 'nullable|string|max:160', 'couleur' => 'nullable|string|max:80', 'etat_reception' => 'nullable|string|max:160',
             'preleve_par' => ['nullable', Rule::in(array_keys(ProctorPv::PRELEVE_PAR))], 'preleve_par_autre' => 'nullable|string|max:120',
@@ -89,11 +92,15 @@ class ProctorController extends Controller
             'ps' => 'nullable|numeric|min:1|max:5', 'dmax' => 'nullable|string|max:40',
             'type_ps' => 'nullable|in:estime,mesure', 'dame' => 'nullable|in:A,B,C', 'moule' => 'nullable|in:A,B,C',
             'courbe_type' => 'nullable|integer|in:1,2',
+            'masse_volumique_corrigee' => 'nullable|numeric|min:0|max:10', 'teneur_eau_corrigee' => 'nullable|numeric|min:0|max:100',
             'commentaire' => 'nullable|string|max:3000',
             'notes' => 'nullable|string|max:2000',
             'echantillons' => 'sometimes|array|max:30',
             'echantillons.*.mesures' => 'nullable|array',
             'echantillons.*.mesures.*' => 'nullable|numeric|min:0',
+        ], [], [
+            'client_id' => 'client', 'site_id' => 'chantier', 'lab_centre_group_id' => 'centre', 'technicien_id' => 'technicien',
+            'date_prelevement' => 'date de prélèvement', 'date_reception' => 'date de réception', 'lieu_prelevement' => 'lieu de prélèvement',
         ]);
     }
 

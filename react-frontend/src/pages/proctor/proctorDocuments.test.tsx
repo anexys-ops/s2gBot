@@ -20,7 +20,7 @@ const pv: ProctorPv = {
   nature_materiau: 'argile', nombre_echantillons: 5, masse_volumique_seche_max: 1.45, teneur_eau_optimale: 22.4,
   code_client: 'TI1829', date_reception: '2026-12-21', date_emission: '2026-12-23', profondeur: null, couleur: 'brunâtre', etat_reception: 'R.A.S', preleve_par: 's2g', preleve_par_autre: null,
   designation_materiau: null, provenance: 'Emprunt PK 12', destination: 'les travaux de remblaiement', refus: { 5: '0', 20: '0' }, ps: 2.65, dmax: null, type_ps: null, dame: null, moule: null,
-  courbe_type: 2, commentaire: 'L’essai Proctor réalisé sur l’échantillon testé a révélé une masse volumique sèche ρd(OPM) de (1.45± 0,0412) Mg/m³ avec une teneur en eau W(OPM) de (22.4± 0,342) (%).',
+  courbe_type: 2, masse_volumique_corrigee: null, teneur_eau_corrigee: null, commentaire: 'L’essai Proctor réalisé sur l’échantillon testé a révélé une masse volumique sèche ρd(OPM) de (1.45± 0,0412) Mg/m³ avec une teneur en eau W(OPM) de (22.4± 0,342) (%).',
   commentaire_manuel: false, notes: null,
   echantillons: [ech(1, 1.3, 18.2), ech(2, 1.41, 20.3), ech(3, 1.45, 22.4), ech(4, 1.37, 24.2), ech(5, 1.27, 26.4)],
   signataires: { page1: { ...sig, fonction: 'Responsable Activité Contrôle & Pilotage Technique', nom: 'F. Hajjami' }, page2: sig },
@@ -60,14 +60,23 @@ describe('essai Proctor : rapport et fiche', () => {
       </QueryClientProvider>,
     )
     await screen.findByText('Refus à 20 mm (%)')
+    // Signalétique : champs obligatoires signalés, provenance « N.C » par défaut, plus de champ « Matériau destiné pour ».
+    expect(screen.getByRole('alert').textContent).toContain('client, chantier, centre, technicien, lieu de prélèvement, date de réception')
+    expect((screen.getByLabelText('Provenance') as HTMLInputElement).value).toBe('N.C')
+    expect(screen.queryByLabelText('Matériau destiné pour')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Créer l’essai' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('tab', { name: 'Données Proctor' }))
     expect(screen.getAllByLabelText(/^Masse du moule — P/)).toHaveLength(5)
+    expect(screen.getByText('DÉTERMINATION DE LA TENEUR EN EAU')).toBeTruthy()
+    expect(screen.getByLabelText('Masse volumique corrigée (Mg/m³)')).toBeTruthy()
+    expect(screen.getByLabelText('Teneur en eau corrigée (%)')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Nombre d’échantillons'), { target: { value: '6' } })
     expect(screen.getAllByLabelText(/^Masse du moule — P/)).toHaveLength(6)
     const saisir = (label: string, v: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: v } })
     saisir('Masse totale humide — P1', '5600'); saisir('Masse du moule — P1', '3800'); saisir('Volume du moule — P1', '944')
-    saisir('Masse de la tare — P1', '200'); saisir('Sol humide + tare — P1', '2000'); saisir('Sol sec + tare — P1', '1700')
-    expect(screen.getByText('1,59')).toBeTruthy()      // ρd sèche calculée en direct
+    saisir('Masse de la tare — P1', '200'); saisir('Masse du sol humide + tare — P1', '2000'); saisir('Masse du sol sec + tare — P1', '1700')
+    expect(screen.getAllByText('1,59')).toHaveLength(2)   // ρd sèche calculée en direct, et ρd à Sr = 80 % pour w = 20 %
+    expect(screen.getByText('1,73')).toBeTruthy()         // ρd à Sr = 100 %
     expect(screen.getByText('20,0')).toBeTruthy()      // teneur en eau
     // Réduire le nombre de lignes : sans question si les lignes retirées sont vides…
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)

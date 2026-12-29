@@ -28,11 +28,12 @@ class ProctorTest extends TestCase
         $this->assertSame(2.24, $en['masse_volumique_humide']);
         $this->assertSame(2.155, $en['masse_volumique_seche']);
 
-        // NF P 94-093 : sol humide = total − moule ; sol sec = sec+tare − tare ; ρ = masse / volume ; w = eau / sec.
+        // NF P 94-093 : sol humide = total − moule ; w = eau / (sec+tare − tare) ; sol sec du moule = sol humide / (1 + w) ; ρ = masse / volume.
         $nf = $c->calculer('nf_p94_093', ['masse_totale_humide' => 5600, 'masse_moule' => 3800, 'volume_moule' => 944,
             'masse_tare' => 200, 'masse_humide_tare' => 2000, 'masse_seche_tare' => 1700]);
         $this->assertSame(1800.0, $nf['masse_sol_humide']);
         $this->assertSame(1500.0, $nf['masse_sol_sec']);
+        $this->assertSame(1500.0, $nf['masse_sol_sec_teneur']);
         $this->assertSame(300.0, $nf['masse_eau']);
         $this->assertSame(20.0, $nf['teneur_eau']);
         $this->assertSame(1.907, $nf['masse_volumique_humide']);
@@ -64,10 +65,11 @@ class ProctorTest extends TestCase
         $this->getJson('/api/proctor/options')->assertOk()->assertJsonCount(2, 'normes')->assertJsonPath('refus.en_13286_2.1', '31.5');
 
         // Pesées NF donnant w ≈ 18 / 20 / 22 / 24 % et ρd = 1,30 / 1,41 / 1,45 / 1,37.
-        $ligne = fn (float $pd, float $w) => ['mesures' => ['masse_totale_humide' => 5000, 'masse_moule' => 3000, 'volume_moule' => 1000,
+        $ligne = fn (float $pd, float $w) => ['mesures' => ['masse_totale_humide' => 3000 + $pd * 1000 * (1 + $w / 100), 'masse_moule' => 3000, 'volume_moule' => 1000,
             'masse_tare' => 100, 'masse_seche_tare' => 100 + $pd * 1000, 'masse_humide_tare' => 100 + $pd * 1000 * (1 + $w / 100), 'inconnu' => 5]];
         $pv = $this->postJson('/api/proctor/pvs', [
             'norme' => 'nf_p94_093', 'type_proctor' => 'modifie', 'client_id' => $client->id, 'site_id' => $site->id, 'lab_centre_group_id' => $centre->id,
+            'technicien_id' => $admin->id, 'date_reception' => '2026-12-21',
             'date_prelevement' => '2026-12-20', 'date_essai' => '2026-12-22', 'lieu_prelevement' => 's22+pk10+500', 'nature_materiau' => 'argile', 'couleur' => 'brunâtre',
             'refus' => ['5' => '0', '20' => '0', '63' => 'ignoré'],
             'echantillons' => [$ligne(1.30, 18), $ligne(1.41, 20), $ligne(1.45, 22), $ligne(1.37, 24)],
@@ -114,7 +116,9 @@ class ProctorTest extends TestCase
             ->assertJsonPath('site_id', $site->id);
 
         // Norme EN : ses propres pesées et ses tamis de refus.
-        $this->postJson('/api/proctor/pvs', ['norme' => 'en_13286_2', 'type_proctor' => 'modifie', 'date_essai' => '2026-12-23', 'ps' => 2.7, 'dame' => 'B', 'moule' => 'B',
+        $this->postJson('/api/proctor/pvs', ['norme' => 'en_13286_2', 'type_proctor' => 'modifie', 'date_essai' => '2026-12-23',
+            'client_id' => $client->id, 'site_id' => $site->id, 'lab_centre_group_id' => $centre->id, 'technicien_id' => $admin->id,
+            'date_prelevement' => '2026-12-20', 'date_reception' => '2026-12-21', 'lieu_prelevement' => 'Sur chantier', 'ps' => 2.7, 'dame' => 'B', 'moule' => 'B',
             'refus' => ['16' => '48', '31.5' => '20', '63' => '0', '5' => 'x'],
             'echantillons' => [['mesures' => ['masse_moule' => 3684, 'volume_moule' => 2105, 'masse_totale_humide' => 8400, 'masse_contenant' => 650.1,
                 'masse_contenant_humide' => 1640, 'masse_contenant_seche' => 1602.5, 'seconde_pesee' => 1602.1]]],

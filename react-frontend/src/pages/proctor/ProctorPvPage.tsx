@@ -5,7 +5,7 @@ import QRCode from 'qrcode'
 import { clientsApi, proctorApi, sitesApi, type ProctorPv, type ProctorPvPayload } from '../../api/client'
 import ModuleEntityShell from '../../components/module/ModuleEntityShell'
 import SearchableSelect from '../../components/ds/SearchableSelect'
-import { calculerProctor, optimumProctor, PROCTOR_MESURES, saturationProctor, type ProctorNorme } from '../../lib/proctorCalc'
+import { calculerProctor, optimumProctor, PROCTOR_COLONNES, PROCTOR_MESURES, saturationProctor, type ProctorNorme } from '../../lib/proctorCalc'
 import { imprimerDocumentBeton } from '../beton/betonPrint'
 import ProctorChart from './ProctorChart'
 import ProctorRapportDocument from './ProctorRapportDocument'
@@ -19,9 +19,14 @@ const fr = (n: number | null, d: number) => (n === null ? '—' : n.toLocaleStri
 const VIDE = {
   reference_rapport: '', norme: 'nf_p94_093' as ProctorNorme, type_proctor: 'modifie', client_id: '', site_id: '', lab_centre_group_id: '', technicien_id: '',
   date_prelevement: today(), date_reception: '', date_essai: today(), date_emission: '', lieu_prelevement: '', profondeur: '', nature_materiau: '', couleur: '',
-  etat_reception: 'R.A.S', preleve_par: 's2g', preleve_par_autre: '', designation_materiau: '', provenance: '', destination: '',
-  ps: '2.65', dmax: '', type_ps: '', dame: '', moule: '', courbe_type: '1', notes: '',
+  etat_reception: 'R.A.S', preleve_par: 's2g', preleve_par_autre: '', designation_materiau: '', provenance: 'N.C', destination: '',
+  ps: '2.65', dmax: '', type_ps: '', dame: '', moule: '', courbe_type: '1', masse_volumique_corrigee: '', teneur_eau_corrigee: '', notes: '',
 }
+/** Champs de la signalétique sans lesquels l'essai ne s'enregistre pas. */
+const OBLIGATOIRES: Array<[keyof typeof VIDE, string]> = [
+  ['client_id', 'client'], ['site_id', 'chantier'], ['lab_centre_group_id', 'centre'], ['technicien_id', 'technicien'],
+  ['date_prelevement', 'date de prélèvement'], ['lieu_prelevement', 'lieu de prélèvement'], ['date_reception', 'date de réception'],
+]
 
 /** Essai Proctor — fiche d'un PV : signalétique, pesées des échantillons, résultats avec courbe, rapport. */
 export default function ProctorPvPage() {
@@ -58,7 +63,9 @@ export default function ProctorPvPage() {
       lieu_prelevement: pv.lieu_prelevement ?? '', profondeur: pv.profondeur ?? '', nature_materiau: pv.nature_materiau ?? '', couleur: pv.couleur ?? '',
       etat_reception: pv.etat_reception ?? '', preleve_par: pv.preleve_par, preleve_par_autre: pv.preleve_par_autre ?? '',
       designation_materiau: pv.designation_materiau ?? '', provenance: pv.provenance ?? '', destination: pv.destination ?? '',
-      ps: String(pv.ps ?? 2.65), dmax: pv.dmax ?? '', type_ps: pv.type_ps ?? '', dame: pv.dame ?? '', moule: pv.moule ?? '', courbe_type: String(pv.courbe_type), notes: pv.notes ?? '',
+      ps: String(pv.ps ?? 2.65), dmax: pv.dmax ?? '', type_ps: pv.type_ps ?? '', dame: pv.dame ?? '', moule: pv.moule ?? '', courbe_type: String(pv.courbe_type),
+      masse_volumique_corrigee: pv.masse_volumique_corrigee === null || pv.masse_volumique_corrigee === undefined ? '' : String(pv.masse_volumique_corrigee),
+      teneur_eau_corrigee: pv.teneur_eau_corrigee === null || pv.teneur_eau_corrigee === undefined ? '' : String(pv.teneur_eau_corrigee), notes: pv.notes ?? '',
     })
     setRefus({ ...pv.refus })
     setLignes(pv.echantillons.length ? pv.echantillons.map((e) => Object.fromEntries(Object.entries(e.mesures).map(([k, v]) => [k, v === null ? '' : String(v)]))) : [{}])
@@ -70,6 +77,10 @@ export default function ProctorPvPage() {
 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => { setF((cur) => ({ ...cur, [k]: v })); setModifie(true) }
   const champs = PROCTOR_MESURES[f.norme]
+  const colonnes = PROCTOR_COLONNES[f.norme]
+  const colonnesProctor = colonnes.filter((c) => !c.teneur).length
+  const manquants = OBLIGATOIRES.filter(([k]) => String(f[k]).trim() === '').map(([, label]) => label)
+  const nombre = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')))
   const tamis = options?.refus[f.norme] ?? (f.norme === 'en_13286_2' ? ['16', '31.5', '63'] : ['5', '20'])
   const ps = Number(f.ps.replace(',', '.')) || 2.65
   const calculs = lignes.map((l) => calculerProctor(f.norme, l))
@@ -111,7 +122,8 @@ export default function ProctorPvPage() {
         lieu_prelevement: texte(f.lieu_prelevement), profondeur: texte(f.profondeur), nature_materiau: texte(f.nature_materiau), couleur: texte(f.couleur),
         etat_reception: texte(f.etat_reception), preleve_par: f.preleve_par, preleve_par_autre: texte(f.preleve_par_autre),
         designation_materiau: texte(f.designation_materiau), provenance: texte(f.provenance), destination: texte(f.destination),
-        refus, ps, dmax: texte(f.dmax), type_ps: f.type_ps || null, dame: f.dame || null, moule: f.moule || null, courbe_type: Number(f.courbe_type), notes: texte(f.notes),
+        refus, ps, dmax: texte(f.dmax), type_ps: f.type_ps || null, dame: f.dame || null, moule: f.moule || null, courbe_type: Number(f.courbe_type),
+        masse_volumique_corrigee: nombre(f.masse_volumique_corrigee), teneur_eau_corrigee: nombre(f.teneur_eau_corrigee), notes: texte(f.notes),
         echantillons: lignes.map((l) => ({ mesures: Object.fromEntries(champs.map((c) => [c.cle, l[c.cle] === undefined || l[c.cle] === '' ? null : Number(String(l[c.cle]).replace(',', '.'))])) })),
         // Le commentaire n'est envoyé que s'il a été retouché : sinon il reste automatique et suit les résultats.
         ...(pv && commentaire !== (pv.commentaire ?? '') ? { commentaire } : {}),
@@ -129,7 +141,14 @@ export default function ProctorPvPage() {
     mutationFn: () => proctorApi.modifier(id as number, { commentaire: '' }),
     onSuccess: (res) => qc.setQueryData(['proctor', 'pv', res.id], res),
   })
-  const invalides = lignes.some((l) => Object.values(l).some((v) => v !== '' && !Number.isFinite(Number(String(v).replace(',', '.')))))
+  // Modèle du rapport (courbe seule ou avec saturation) : choisi au moment d'imprimer, enregistré aussitôt s'il n'y a rien d'autre en attente.
+  const modele = useMutation({
+    mutationFn: (type: number) => proctorApi.modifier(id as number, { courbe_type: type }),
+    onSuccess: (res) => qc.setQueryData(['proctor', 'pv', res.id], res),
+  })
+  const choisirModele = (v: string) => { if (modifie || id === null) set('courbe_type', v); else { setF((cur) => ({ ...cur, courbe_type: v })); modele.mutate(Number(v)) } }
+  const corrigesInvalides = [f.masse_volumique_corrigee, f.teneur_eau_corrigee].some((v) => v.trim() !== '' && !Number.isFinite(Number(v.replace(',', '.'))))
+  const invalides = corrigesInvalides || lignes.some((l) => Object.values(l).some((v) => v !== '' && !Number.isFinite(Number(String(v).replace(',', '.')))))
 
   return (
     <ModuleEntityShell
@@ -140,7 +159,7 @@ export default function ProctorPvPage() {
       actions={(
         <>
           <Link to="/proctor" className="btn btn-secondary btn-sm">Tous les essais</Link>
-          <button type="button" className="btn btn-primary btn-sm" disabled={save.isPending || invalides || (id !== null && !modifie)} onClick={() => save.mutate()}>
+          <button type="button" className="btn btn-primary btn-sm" disabled={save.isPending || invalides || manquants.length > 0 || (id !== null && !modifie)} onClick={() => save.mutate()}>
             {save.isPending ? 'Enregistrement…' : id === null ? 'Créer l’essai' : 'Enregistrer'}
           </button>
         </>
@@ -148,7 +167,8 @@ export default function ProctorPvPage() {
     >
       {error ? <p className="error">{(error as Error).message}</p> : null}
       {save.error ? <p className="error" role="alert">{(save.error as Error).message}</p> : null}
-      {invalides ? <p className="error" role="alert">Une pesée n’est pas un nombre : corrigez-la avant d’enregistrer.</p> : null}
+      {invalides ? <p className="error" role="alert">Une valeur saisie n’est pas un nombre : corrigez-la avant d’enregistrer.</p> : null}
+      {manquants.length > 0 && (modifie || id === null) ? <p className="error" role="alert">À renseigner dans la signalétique : {manquants.join(', ')}.</p> : null}
       {id !== null && isLoading ? <p className="muted">Chargement…</p> : (
         <>
           <div className="mission-task-list__filters" role="tablist" aria-label="Parties de l’essai">
@@ -168,21 +188,21 @@ export default function ProctorPvPage() {
                 </label>
                 <label className="form-group">Référence laboratoire<input value={pv?.reference_labo ?? 'Attribuée à la création'} disabled /></label>
                 <label className="form-group">Référence rapport<input value={f.reference_rapport} maxLength={80} placeholder="25/63-ES-2026" onChange={(e) => set('reference_rapport', e.target.value)} /></label>
-                <label className="form-group">Client
+                <label className="form-group">Client *
                   <SearchableSelect options={clientOptions} value={f.client_id} onChange={(v) => { setF((c) => ({ ...c, client_id: v ? String(v) : '', site_id: '' })); setModifie(true) }} placeholder="Choisir un client" emptyLabel="—" />
                 </label>
-                <label className="form-group">Chantier
+                <label className="form-group">Chantier *
                   <select value={f.site_id} disabled={!f.client_id} onChange={(e) => set('site_id', e.target.value)}><option value="">—</option>{(sites ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
                 </label>
-                <label className="form-group">Centre
+                <label className="form-group">Centre *
                   <select value={f.lab_centre_group_id} onChange={(e) => set('lab_centre_group_id', e.target.value)}><option value="">—</option>{(options?.centres ?? []).map((c) => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}</select>
                 </label>
-                <label className="form-group">Technicien
+                <label className="form-group">Technicien *
                   <select value={f.technicien_id} onChange={(e) => set('technicien_id', e.target.value)}><option value="">—</option>{(options?.techniciens ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
                 </label>
-                <label className="form-group">Date de prélèvement<input type="date" value={f.date_prelevement} onChange={(e) => set('date_prelevement', e.target.value)} /></label>
-                <label className="form-group">Lieu de prélèvement<input value={f.lieu_prelevement} maxLength={255} onChange={(e) => set('lieu_prelevement', e.target.value)} /></label>
-                <label className="form-group">Date de réception<input type="date" value={f.date_reception} onChange={(e) => set('date_reception', e.target.value)} /></label>
+                <label className="form-group">Date de prélèvement *<input type="date" required value={f.date_prelevement} onChange={(e) => set('date_prelevement', e.target.value)} /></label>
+                <label className="form-group">Lieu de prélèvement *<input required value={f.lieu_prelevement} maxLength={255} onChange={(e) => set('lieu_prelevement', e.target.value)} /></label>
+                <label className="form-group">Date de réception *<input type="date" required value={f.date_reception} onChange={(e) => set('date_reception', e.target.value)} /></label>
                 <label className="form-group">Date d’essai<input type="date" value={f.date_essai} onChange={(e) => set('date_essai', e.target.value)} /></label>
                 <label className="form-group">Profondeur<input value={f.profondeur} maxLength={60} placeholder="1,20 m" onChange={(e) => set('profondeur', e.target.value)} /></label>
                 <label className="form-group">Nature du matériau<input value={f.nature_materiau} maxLength={160} placeholder="argile" onChange={(e) => set('nature_materiau', e.target.value)} /></label>
@@ -194,7 +214,6 @@ export default function ProctorPvPage() {
                 {f.preleve_par === 'autre' ? <label className="form-group">Préciser<input value={f.preleve_par_autre} maxLength={120} onChange={(e) => set('preleve_par_autre', e.target.value)} /></label> : null}
                 <label className="form-group">Désignation du matériau<input value={f.designation_materiau} maxLength={255} onChange={(e) => set('designation_materiau', e.target.value)} /></label>
                 <label className="form-group">Provenance<input value={f.provenance} maxLength={255} onChange={(e) => set('provenance', e.target.value)} /></label>
-                <label className="form-group">Matériau destiné pour<input value={f.destination} maxLength={255} placeholder="les travaux de remblaiement" onChange={(e) => set('destination', e.target.value)} /></label>
                 {tamis.map((t) => (
                   <label className="form-group" key={t}>Refus à {t.replace('.', ',')} mm (%)<input inputMode="decimal" value={refus[t] ?? ''} maxLength={40} onChange={(e) => { setRefus((cur) => ({ ...cur, [t]: e.target.value })); setModifie(true) }} /></label>
                 ))}
@@ -220,35 +239,48 @@ export default function ProctorPvPage() {
 
           {onglet === 'donnees' ? (
             <section className="card" style={{ padding: '0.9rem 1rem' }}>
-              <label className="form-group" style={{ maxWidth: '14rem' }}>
-                Nombre d’échantillons
-                <input type="number" min={1} max={30} value={lignes.length} onChange={(e) => setNombre(Number(e.target.value))} />
-              </label>
-              <p className="muted" style={{ fontSize: '0.82rem', margin: '0 0 0.5rem' }}>Masses en g, volume en cm³. Les colonnes grisées se calculent pendant la saisie. Flèches ↑ et ↓ : même colonne, ligne voisine.</p>
+              <div className="form-grid-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 14rem))' }}>
+                <label className="form-group">
+                  Nombre d’échantillons
+                  <input type="number" min={1} max={30} value={lignes.length} onChange={(e) => setNombre(Number(e.target.value))} />
+                </label>
+                <label className="form-group">Masse volumique corrigée (Mg/m³)<input inputMode="decimal" value={f.masse_volumique_corrigee} onChange={(e) => set('masse_volumique_corrigee', e.target.value)} /></label>
+                <label className="form-group">Teneur en eau corrigée (%)<input inputMode="decimal" value={f.teneur_eau_corrigee} onChange={(e) => set('teneur_eau_corrigee', e.target.value)} /></label>
+              </div>
+              <p className="muted" style={{ fontSize: '0.82rem', margin: '0 0 0.5rem' }}>Masses en g, volume en cm³. Les colonnes grisées se calculent pendant la saisie. Flèches ↑ et ↓ : même colonne, ligne voisine. Les deux valeurs corrigées, une fois saisies, sont reprises dans le commentaire du rapport.</p>
               <div className="table-wrap">
                 <table className="data-table data-table--compact beton-grid">
                   <thead>
+                    {colonnesProctor < colonnes.length ? (
+                      <tr>
+                        <th />
+                        <th colSpan={colonnesProctor} style={{ textAlign: 'center' }}>ESSAI PROCTOR</th>
+                        <th colSpan={colonnes.length - colonnesProctor} style={{ textAlign: 'center' }} className="proctor-groupe-teneur">DÉTERMINATION DE LA TENEUR EN EAU</th>
+                      </tr>
+                    ) : null}
                     <tr>
                       <th>N°</th>
-                      {champs.map((c) => <th key={c.cle} className="data-table__num">{c.label} ({c.unite})</th>)}
-                      <th className="data-table__num">Sol sec (g)</th><th className="data-table__num">Eau (g)</th>
-                      <th className="data-table__num">ρ humide (Mg/m³)</th><th className="data-table__num">ρd sèche (Mg/m³)</th><th className="data-table__num">Teneur en eau (%)</th>
+                      {colonnes.map((c) => <th key={c.cle} className="data-table__num">{c.label} ({c.unite})</th>)}
                     </tr>
                   </thead>
                   <tbody>
                     {lignes.map((l, i) => (
                       <tr key={i}>
                         <td className="data-table__code">P{i + 1}</td>
-                        {champs.map((c) => (
-                          <td key={c.cle} className="data-table__num">
-                            <input className="beton-grid__input" inputMode="decimal" value={l[c.cle] ?? ''} aria-label={`${c.label} — P${i + 1}`} data-ligne={i} data-colonne={c.cle} onKeyDown={naviguer} onChange={(e) => setCellule(i, c.cle, e.target.value)} />
-                          </td>
-                        ))}
-                        <td className="data-table__num beton-grid__calc">{fr(calculs[i].masse_sol_sec, 1)}</td>
-                        <td className="data-table__num beton-grid__calc">{fr(calculs[i].masse_eau, 1)}</td>
-                        <td className="data-table__num beton-grid__calc">{fr(calculs[i].masse_volumique_humide, 2)}</td>
-                        <td className="data-table__num beton-grid__calc beton-grid__calc--main">{fr(calculs[i].masse_volumique_seche, 2)}</td>
-                        <td className="data-table__num beton-grid__calc beton-grid__calc--main">{fr(calculs[i].teneur_eau, 1)}</td>
+                        {colonnes.map((c) => {
+                          if (!c.calcul) {
+                            return (
+                              <td key={c.cle} className="data-table__num">
+                                <input className="beton-grid__input" inputMode="decimal" value={l[c.cle] ?? ''} aria-label={`${c.label} — P${i + 1}`} data-ligne={i} data-colonne={c.cle} onKeyDown={naviguer} onChange={(e) => setCellule(i, c.cle, e.target.value)} />
+                              </td>
+                            )
+                          }
+                          const w = calculs[i].teneur_eau
+                          const valeur = c.cle === 'sr100' || c.cle === 'sr80'
+                            ? (w === null ? null : saturationProctor(w, c.cle === 'sr100' ? 100 : 80, ps))
+                            : calculs[i][c.cle as keyof (typeof calculs)[number]]
+                          return <td key={c.cle} className={`data-table__num beton-grid__calc${c.principal ? ' beton-grid__calc--main' : ''}`}>{fr(valeur, c.decimales ?? 1)}</td>
+                        })}
                       </tr>
                     ))}
                   </tbody>
@@ -302,13 +334,19 @@ export default function ProctorPvPage() {
                   </label>
                   <div className="crud-actions" style={{ alignItems: 'end', flexWrap: 'wrap' }}>
                     <label className="form-group" style={{ margin: 0 }}>Date d’émission<input type="date" value={f.date_emission} onChange={(e) => set('date_emission', e.target.value)} /></label>
+                    <label className="form-group" style={{ margin: 0 }}>Modèle de rapport
+                      <select value={f.courbe_type} disabled={modele.isPending} onChange={(e) => choisirModele(e.target.value)}>
+                        <option value="1">Type 1 — courbe Proctor seule</option>
+                        <option value="2">Type 2 — avec les courbes de saturation</option>
+                      </select>
+                    </label>
                     {pv.commentaire_manuel ? <button type="button" className="btn btn-secondary btn-sm" disabled={commentaireAuto.isPending} onClick={() => commentaireAuto.mutate()}>Remettre le commentaire automatique</button> : null}
                     <button type="button" className="btn btn-primary btn-sm" disabled={modifie} title={modifie ? 'Enregistrez d’abord vos modifications' : undefined}
                       onClick={() => imprimerDocumentBeton(docRef.current, pv.reference_rapport ?? pv.reference_labo ?? 'Essai Proctor')}>Imprimer / PDF</button>
                   </div>
                   {modifie ? <p className="muted" style={{ margin: 0 }}>Enregistrez pour mettre l’aperçu à jour.</p> : null}
                 </section>
-                <div className="beton-rapport-apercu"><ProctorRapportDocument ref={docRef} pv={pv} qr={qr} /></div>
+                <div className="beton-rapport-apercu"><ProctorRapportDocument ref={docRef} pv={{ ...pv, courbe_type: f.courbe_type === '2' ? 2 : 1 }} qr={qr} /></div>
               </>
             )
           ) : null}

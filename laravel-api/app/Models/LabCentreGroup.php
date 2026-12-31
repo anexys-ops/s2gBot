@@ -8,6 +8,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LabCentreGroup extends Model
 {
+    /** Droits par centre : les listes de choix ne proposent que les centres affectés à l'utilisateur. */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('centres', function (\Illuminate\Database\Eloquent\Builder $query) {
+            $ids = \App\Support\CentreAccess::ids();
+            if ($ids !== null) {
+                $query->whereIn($query->getModel()->getTable().'.id', $ids);
+            }
+        });
+    }
+
     protected $fillable = [
         'code',
         'name',

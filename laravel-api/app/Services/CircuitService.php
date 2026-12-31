@@ -15,7 +15,7 @@ use InvalidArgumentException;
  */
 class CircuitService
 {
-    public const MODULES = ['beton' => 'Rapports béton', 'rapport_bc' => 'Rapports de mission'];
+    public const MODULES = ['beton' => 'Rapports béton', 'compactage' => 'Rapports de compactage', 'rapport_bc' => 'Rapports de mission'];
 
     /** @var array<string, array<int, array<string, mixed>>> */
     private array $cache = [];
@@ -120,7 +120,7 @@ class CircuitService
             return true;
         }
 
-        return $module === 'beton' ? $user->isResponsable() : true;
+        return $module === 'rapport_bc' ? true : $user->isResponsable();
     }
 
     public function peutConsulter(string $module, ?string $code, ?User $user): bool
@@ -218,9 +218,11 @@ class CircuitService
                 }
             }
         }
-        $utilises = $module === 'beton'
-            ? BetonPvCommentaire::query()->distinct()->pluck('statut')->all()
-            : RapportBC::query()->distinct()->pluck('statut')->all();
+        $utilises = match ($module) {
+            'beton' => BetonPvCommentaire::query()->distinct()->pluck('statut')->all(),
+            'compactage' => DB::table('compactage_pvs')->whereNull('deleted_at')->distinct()->pluck('statut')->all(),
+            default => RapportBC::query()->distinct()->pluck('statut')->all(),
+        };
         $orphelins = array_diff(array_map('strval', $utilises), $codes);
         if ($orphelins !== []) {
             throw new InvalidArgumentException('Des rapports sont encore au statut « '.implode(' », « ', $orphelins).' » : ce statut ne peut pas être supprimé.');
@@ -243,7 +245,7 @@ class CircuitService
     /** @return array<int, array<string, mixed>> */
     public function defauts(string $module): array
     {
-        if ($module === 'beton') {
+        if ($module !== 'rapport_bc') {
             return [
                 ['code' => '01', 'libelle' => 'Validation responsable laboratoire', 'modification' => true, 'modification_pv' => false, 'impression' => false, 'transitions' => [['vers' => '10']]],
                 ['code' => '10', 'libelle' => 'Validation responsable contrôle', 'modification' => true, 'modification_pv' => true, 'impression' => false, 'transitions' => [['vers' => '20'], ['vers' => '01']]],

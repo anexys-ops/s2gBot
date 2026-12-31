@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Invoice extends Model
 {
+    use \App\Models\Concerns\LimiteAuxCentres;
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_VALIDATED = 'validated';
@@ -68,12 +70,15 @@ class Invoice extends Model
         'reminder_notes',
         'notes',
         'meta',
+        'date_envoi', 'date_accuse', 'agent_suivi_id', 'charge_recouvrement_id', 'rib', 'modalites_paiement', 'transmis_par', 'adresse_facturation_libre',
     ];
 
     protected function casts(): array
     {
         return [
             'invoice_date' => 'date',
+            'date_envoi' => 'date:Y-m-d',
+            'date_accuse' => 'date:Y-m-d',
             'order_date' => 'date',
             'site_delivery_date' => 'date',
             'due_date' => 'date',

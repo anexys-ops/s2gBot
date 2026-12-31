@@ -80,8 +80,8 @@ class ProctorCalculService
     }
 
     /**
-     * Optimum Proctor : le sommet de la courbe, c'est-à-dire le premier échantillon (par teneur en eau croissante)
-     * après lequel la masse volumique sèche redescend ; à défaut, la plus forte valeur.
+     * Optimum Proctor : le maximum de la courbe, c'est-à-dire l'échantillon de plus forte masse volumique sèche ;
+     * la teneur en eau optimale est celle de cet échantillon. À égalité, le premier par teneur en eau croissante.
      *
      * @param  array<int, array{w: float, pd: float}>  $points
      * @return array{w: float, pd: float}|null
@@ -89,17 +89,14 @@ class ProctorCalculService
     public function optimum(array $points): ?array
     {
         usort($points, fn ($a, $b) => $a['w'] <=> $b['w']);
-        $n = count($points);
-        if ($n === 0) {
-            return null;
-        }
-        for ($i = 0; $i < $n - 1; $i++) {
-            if (round($points[$i + 1]['pd'], 2) < round($points[$i]['pd'], 2) && ($i === 0 || round($points[$i]['pd'], 2) >= round($points[$i - 1]['pd'], 2))) {
-                return $points[$i];
+        $max = null;
+        foreach ($points as $p) {
+            if ($max === null || $p['pd'] > $max['pd']) {
+                $max = $p;
             }
         }
 
-        return collect($points)->sortByDesc('pd')->first();
+        return $max;
     }
 
     /** @param  array<string, float|null>  $out */

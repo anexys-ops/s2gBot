@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Quote extends Model
 {
+    use \App\Models\Concerns\LimiteAuxCentres;
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_VALIDATED = 'validated';

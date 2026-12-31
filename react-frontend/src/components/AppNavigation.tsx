@@ -48,6 +48,7 @@ function isCommercialActive(pathname: string): boolean {
   if (pathname.startsWith('/bons-commande')) return true
   if (pathname.startsWith('/bons-livraison')) return true
   if (pathname.startsWith('/factures')) return true
+  if (pathname.startsWith('/facturation/suivi') || pathname.startsWith('/recouvrement') || pathname.startsWith('/reglements-clients')) return true
   if (pathname.startsWith('/invoices')) return true
   return false
 }
@@ -180,6 +181,9 @@ export default function AppNavigation() {
           { to: '/facturation/rapports', label: 'Rapports (facturation)', module: 'commercial' },
           { to: '/attachements', label: 'Attachements', module: 'commercial' },
           { to: '/factures', label: 'Factures', module: 'commercial' },
+          { to: '/facturation/suivi', label: 'Suivi des factures', module: 'commercial' },
+          { to: '/recouvrement', label: 'Recouvrement', module: 'commercial' },
+          { to: '/reglements-clients', label: 'Règlements', module: 'commercial' },
         ]),
       },
       {
@@ -220,6 +224,7 @@ export default function AppNavigation() {
           { to: '/labo/fiches', label: 'Fiches techniques', module: 'laboratoire' },
           { to: '/beton/pvs', label: 'Contrôle de béton', module: 'laboratoire' },
           { to: '/proctor', label: 'Essai Proctor', module: 'laboratoire' },
+          { to: '/compactage/pvs', label: 'Essai de compactage', module: 'laboratoire' },
           { to: '/labo/transco', label: 'Transco FOLD', module: 'laboratoire', permission: 'config.manage' },
         ]),
       },

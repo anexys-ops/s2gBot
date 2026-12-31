@@ -158,7 +158,7 @@ export default function SettingsUsersPage() {
   })
   const { data: labCentres = [] } = useQuery({
     queryKey: ['lab-centre-groups', 'settings-users'],
-    queryFn: () => labCentreGroupsApi.list(),
+    queryFn: () => labCentreGroupsApi.listAll(),
     enabled: allowed && (modal === 'create' || modal === 'edit') && needsLabAgency,
   })
   const { data: labAgencesForm = [] } = useQuery({

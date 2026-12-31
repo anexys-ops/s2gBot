@@ -463,6 +463,31 @@ Route::middleware('auth:sanctum')->group(function () {
     // Module Facturation (lot 1) : rapports facturés / non facturés, attachement multi-devis.
     Route::get('facturation/rapports', [\App\Http\Controllers\Api\AttachementController::class, 'rapports']);
     // Module « Contrôle de béton » (lot A) : PV et éprouvettes, réception, liste d'écrasement.
+    // Facturation / Recouvrement / Règlement : suivi des factures, chargés de recouvrement, règlements répartis sur plusieurs factures.
+    Route::get('facturation/suivi/options', [\App\Http\Controllers\Api\RecouvrementController::class, 'options']);
+    Route::get('facturation/suivi/factures', [\App\Http\Controllers\Api\RecouvrementController::class, 'factures']);
+    Route::get('facturation/suivi/factures/{invoice}', [\App\Http\Controllers\Api\RecouvrementController::class, 'facture'])->whereNumber('invoice');
+    Route::put('facturation/suivi/factures/{invoice}', [\App\Http\Controllers\Api\RecouvrementController::class, 'modifier'])->whereNumber('invoice');
+    Route::get('recouvrement/factures', [\App\Http\Controllers\Api\RecouvrementController::class, 'recouvrement']);
+    Route::post('recouvrement/affectation', [\App\Http\Controllers\Api\RecouvrementController::class, 'affecter']);
+    Route::get('reglements-clients', [\App\Http\Controllers\Api\RecouvrementController::class, 'encaissements']);
+    Route::post('reglements-clients', [\App\Http\Controllers\Api\RecouvrementController::class, 'encaisser']);
+    Route::get('reglements-clients/a-regler', [\App\Http\Controllers\Api\RecouvrementController::class, 'aRegler']);
+    Route::get('recouvrement/listes', [\App\Http\Controllers\Api\RecouvrementController::class, 'listes']);
+    Route::post('recouvrement/listes', [\App\Http\Controllers\Api\RecouvrementController::class, 'listeStore']);
+    Route::put('recouvrement/listes/{liste}', [\App\Http\Controllers\Api\RecouvrementController::class, 'listeUpdate'])->whereNumber('liste');
+    // Module « Essai de compactage » : PV, points contrôlés, indice de compactage, rapports et circuit de validation.
+    Route::get('compactage/options', [\App\Http\Controllers\Api\CompactageController::class, 'options']);
+    Route::get('compactage/pvs', [\App\Http\Controllers\Api\CompactageController::class, 'index']);
+    Route::post('compactage/pvs', [\App\Http\Controllers\Api\CompactageController::class, 'store']);
+    Route::get('compactage/pvs/{pv}', [\App\Http\Controllers\Api\CompactageController::class, 'show'])->whereNumber('pv');
+    Route::put('compactage/pvs/{pv}', [\App\Http\Controllers\Api\CompactageController::class, 'update'])->whereNumber('pv');
+    Route::delete('compactage/pvs/{pv}', [\App\Http\Controllers\Api\CompactageController::class, 'destroy'])->whereNumber('pv');
+    Route::get('compactage/rapports', [\App\Http\Controllers\Api\CompactageController::class, 'rapports']);
+    Route::post('compactage/rapports/suivant', [\App\Http\Controllers\Api\CompactageController::class, 'suivant']);
+    Route::post('compactage/pvs/{pv}/statut', [\App\Http\Controllers\Api\CompactageController::class, 'statut'])->whereNumber('pv');
+    Route::get('compactage/commentaires', [\App\Http\Controllers\Api\CompactageController::class, 'commentaires']);
+    Route::put('compactage/commentaires/{commentaire}', [\App\Http\Controllers\Api\CompactageController::class, 'commentaireUpdate'])->whereNumber('commentaire');
     // Module « Essai Proctor » : PV traités un par un ; son résultat (optimum) est repris par l'essai de compactage.
     Route::get('proctor/options', [\App\Http\Controllers\Api\ProctorController::class, 'options']);
     Route::get('proctor/pvs', [\App\Http\Controllers\Api\ProctorController::class, 'index']);
@@ -491,8 +516,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('beton/reception/valider', [\App\Http\Controllers\Api\BetonController::class, 'receptionValider']);
     Route::get('beton/signataires', [\App\Http\Controllers\Api\BetonController::class, 'signatairesShow']);
     Route::put('beton/signataires', [\App\Http\Controllers\Api\BetonController::class, 'signatairesUpdate']);
-    Route::get('circuits/{module}', [\App\Http\Controllers\Api\CircuitController::class, 'show'])->whereIn('module', ['beton', 'rapport_bc']);
-    Route::put('circuits/{module}', [\App\Http\Controllers\Api\CircuitController::class, 'update'])->whereIn('module', ['beton', 'rapport_bc']);
+    Route::get('circuits/{module}', [\App\Http\Controllers\Api\CircuitController::class, 'show'])->whereIn('module', ['beton', 'compactage', 'rapport_bc']);
+    Route::put('circuits/{module}', [\App\Http\Controllers\Api\CircuitController::class, 'update'])->whereIn('module', ['beton', 'compactage', 'rapport_bc']);
     Route::get('beton/referentiels', [\App\Http\Controllers\Api\BetonController::class, 'referentielsIndex']);
     Route::post('beton/referentiels', [\App\Http\Controllers\Api\BetonController::class, 'referentielStore']);
     Route::put('beton/referentiels/{referentiel}', [\App\Http\Controllers\Api\BetonController::class, 'referentielUpdate'])->whereNumber('referentiel');

@@ -101,7 +101,8 @@ class User extends Authenticatable
     /** Centres du laboratoire auxquels l'utilisateur est affecté (un ou plusieurs). */
     public function labCentreGroups(): BelongsToMany
     {
-        return $this->belongsToMany(LabCentreGroup::class, 'lab_centre_group_user')->withTimestamps();
+        // L'affectation elle-même n'est pas soumise au filtre par centre.
+        return $this->belongsToMany(LabCentreGroup::class, 'lab_centre_group_user')->withoutGlobalScope('centres')->withTimestamps();
     }
 
     public function accessGroups(): BelongsToMany

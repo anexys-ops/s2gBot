@@ -24,7 +24,7 @@ describe('calculs Proctor (mêmes valeurs que le test serveur)', () => {
     expect(saturationProctor(18.2, 100)).toBe(1.788)
     expect(saturationProctor(18.2, 80)).toBe(1.653)
     expect(optimumProctor([{ w: 26.4, pd: 1.27 }, { w: 18.2, pd: 1.3 }, { w: 20.3, pd: 1.41 }, { w: 22.4, pd: 1.45 }, { w: 24.2, pd: 1.37 }])).toEqual({ w: 22.4, pd: 1.45 })
-    expect(optimumProctor([{ w: 4, pd: 2.15 }, { w: 5, pd: 2.25 }, { w: 6.1, pd: 2.2 }, { w: 6.9, pd: 2.25 }, { w: 7.8, pd: 2.34 }])).toEqual({ w: 5, pd: 2.25 })
+    expect(optimumProctor([{ w: 4, pd: 2.15 }, { w: 5, pd: 2.25 }, { w: 6.1, pd: 2.2 }, { w: 6.9, pd: 2.25 }, { w: 7.8, pd: 2.34 }])).toEqual({ w: 7.8, pd: 2.34 })
     expect(optimumProctor([{ w: 5, pd: 1.8 }, { w: 9, pd: 2 }])).toEqual({ w: 9, pd: 2 })
     expect(optimumProctor([])).toBeNull()
   })

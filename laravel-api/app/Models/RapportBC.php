@@ -10,6 +10,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class RapportBC extends Model
 {
+    /** Droits par centre : un rapport suit le centre de son bon de commande. */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('centres', function (\Illuminate\Database\Eloquent\Builder $query) {
+            if (\App\Support\CentreAccess::ids() !== null) {
+                $query->whereHas('bonCommande');
+            }
+        });
+    }
+
     protected $table = 'rapport_bcs';
 
     public const STATUT_BROUILLON    = 'brouillon';

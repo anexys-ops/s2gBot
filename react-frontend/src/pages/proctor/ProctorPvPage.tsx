@@ -320,7 +320,7 @@ export default function ProctorPvPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="muted" style={{ fontSize: '0.82rem' }}>L’optimum retenu est le sommet de la courbe : le premier échantillon, par teneur en eau croissante, après lequel la masse volumique sèche redescend. Ce résultat est celui que reprendra l’essai de compactage.</p>
+              <p className="muted" style={{ fontSize: '0.82rem' }}>L’optimum retenu est le maximum de la courbe : l’échantillon de plus forte masse volumique sèche, avec sa teneur en eau. Ce résultat est celui que reprendra l’essai de compactage.</p>
             </section>
           ) : null}
 

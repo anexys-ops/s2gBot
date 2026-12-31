@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /** PV d'essai Proctor : un prélèvement, ses échantillons compactés, la courbe et l'optimum qui en découlent. */
 class ProctorPv extends Model
 {
+    use \App\Models\Concerns\LimiteAuxCentres;
+
     use SoftDeletes;
 
     public const NORMES = ['nf_p94_093' => 'NF P 94-093 (2014)', 'en_13286_2' => 'EN 13286-2 (2010)'];

@@ -19,7 +19,7 @@ class UserManagementController extends Controller
     {
         $this->authorizeUsers($request);
 
-        $q = User::query()->with(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups:id,code,name']);
+        $q = User::query()->with(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups' => fn ($q) => $q->withoutGlobalScope('centres')->select('lab_centre_groups.id', 'code', 'name')]);
         ListQuery::filter($q, $request);
         ListQuery::sort($q, $request, [
             'nom' => 'users.name',
@@ -95,14 +95,14 @@ class UserManagementController extends Controller
             $user->labCentreGroups()->sync($validated['lab_centre_group_ids'] ?? []);
         }
 
-        return response()->json($user->fresh()->load(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups:id,code,name']), 201);
+        return response()->json($user->fresh()->load(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups' => fn ($q) => $q->withoutGlobalScope('centres')->select('lab_centre_groups.id', 'code', 'name')]), 201);
     }
 
     public function show(Request $request, User $user): JsonResponse
     {
         $this->authorizeUsers($request);
 
-        return response()->json($user->load(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups:id,code,name']));
+        return response()->json($user->load(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups' => fn ($q) => $q->withoutGlobalScope('centres')->select('lab_centre_groups.id', 'code', 'name')]));
     }
 
     public function update(Request $request, User $user): JsonResponse
@@ -172,7 +172,7 @@ class UserManagementController extends Controller
         $user->fill($validated);
         $user->save();
 
-        return response()->json($user->fresh()->load(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups:id,code,name']));
+        return response()->json($user->fresh()->load(['client', 'site', 'agency', 'accessGroups', 'agencies', 'labCentreGroups' => fn ($q) => $q->withoutGlobalScope('centres')->select('lab_centre_groups.id', 'code', 'name')]));
     }
 
     public function destroy(Request $request, User $user): JsonResponse

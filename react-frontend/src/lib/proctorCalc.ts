@@ -49,14 +49,11 @@ export function calculerProctor(norme: ProctorNorme, m: Record<string, number | 
 /** Masse volumique sèche sur la courbe de saturation Sr (%) : ρd = Sr × ρs / (Sr + w × ρs). */
 export const saturationProctor = (w: number, sr: number, ps = 2.65) => arrondi((sr * ps) / (sr + w * ps), 3)
 
-/** Optimum : sommet de la courbe (premier point après lequel ρd redescend), sinon la plus forte valeur. */
+/** Optimum : maximum de la courbe (échantillon de plus forte masse volumique sèche) et sa teneur en eau. */
 export function optimumProctor(points: Array<{ w: number; pd: number }>): { w: number; pd: number } | null {
   const p = [...points].sort((a, b) => a.w - b.w)
   if (p.length === 0) return null
-  const r = (n: number) => Math.round(n * 100) / 100
-  for (let i = 0; i < p.length - 1; i += 1) {
-    if (r(p[i + 1].pd) < r(p[i].pd) && (i === 0 || r(p[i].pd) >= r(p[i - 1].pd))) return p[i]
-  }
+  // Maximum de la courbe ; à égalité, le premier par teneur en eau croissante.
   return p.reduce((best, x) => (x.pd > best.pd ? x : best), p[0])
 }
 

@@ -84,12 +84,24 @@ export type LaravelPaginator<T> = {
   total: number
 }
 
+/** Double authentification : état de l'utilisateur, mise en place et réponses de la connexion. */
+export type TwoFactorState = { active: boolean; echeance: string | null; jours_restants: number | null; delai_jours: number }
+export type TwoFactorSetup = { secret: string; otpauth_url: string }
+export type LoginResponse =
+  | { user: User; token: string; recovery_codes?: string[]; two_factor?: undefined }
+  | { two_factor: 'code'; message: string; token?: undefined }
+  | { two_factor: 'setup'; setup: TwoFactorSetup; message: string; token?: undefined }
+
 export const authApi = {
-  login: (email: string, password: string) =>
-    api<{ user: User; token: string }>('/login', {
+  login: (email: string, password: string, code?: string) =>
+    api<LoginResponse>('/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...(code ? { code } : {}) }),
     }),
+  twoFactorSetup: () => api<TwoFactorSetup>('/two-factor/setup', { method: 'POST' }),
+  twoFactorConfirm: (code: string) =>
+    api<{ recovery_codes: string[]; two_factor: TwoFactorState }>('/two-factor/confirm', { method: 'POST', body: JSON.stringify({ code }) }),
+  twoFactorReset: (userId: number) => api<{ two_factor: TwoFactorState }>(`/users/${userId}/two-factor`, { method: 'DELETE' }),
   forgotPassword: (email: string) =>
     api<{ message: string }>('/forgot-password', {
       method: 'POST',
@@ -3108,6 +3120,7 @@ export interface User {
   agencies?: AgencyRow[]
   lab_centre_groups?: Array<{ id: number; code: string; name: string }>
   effective_permissions?: string[]
+  two_factor?: TwoFactorState
   /** Modules portail activés (rôles client / contact chantier). */
   effective_portal_modules?: string[]
   is_portal_user?: boolean

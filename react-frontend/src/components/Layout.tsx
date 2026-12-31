@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import TwoFactorRappel from './securite/TwoFactorRappel'
 import { Outlet } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAppConnectivity } from '../hooks/useAppConnectivity'
@@ -71,6 +72,7 @@ export default function Layout() {
           </div>
         </div>
       )}
+      <TwoFactorRappel />
       <main className="container main-content app-shell__main app-shell__main--footer-dock">
         <Outlet />
       </main>

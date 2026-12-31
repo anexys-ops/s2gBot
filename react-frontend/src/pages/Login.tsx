@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { authApi } from '../api/client'
+import { authApi, type TwoFactorSetup, type User } from '../api/client'
+import { TwoFactorCodesSecours, TwoFactorQr } from '../components/securite/TwoFactorQr'
 import { useAuth } from '../contexts/AuthContext'
 import { isPortalUser } from '../lib/portalAccess'
 import AppVersionFooter from '../components/AppVersionFooter'
@@ -16,7 +17,12 @@ export default function Login() {
   const [info, setInfo] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [forgotSubmitting, setForgotSubmitting] = useState(false)
-  const { login } = useAuth()
+  // Double authentification : étape en cours après un mot de passe correct.
+  const [etape, setEtape] = useState<'identifiants' | 'code' | 'mise_en_place'>('identifiants')
+  const [setup, setSetup] = useState<TwoFactorSetup | null>(null)
+  const [code, setCode] = useState('')
+  const [codesSecours, setCodesSecours] = useState<{ codes: string[]; user: User } | null>(null)
+  const { login, setUser } = useAuth()
   const navigate = useNavigate()
 
   async function handleSubmit(e: React.FormEvent) {
@@ -25,8 +31,16 @@ export default function Login() {
     setInfo('')
     setSubmitting(true)
     try {
-      const u = await login(email, password)
-      navigate(isPortalUser(u) ? '/portal' : '/')
+      const res = await login(email, password, etape === 'identifiants' ? undefined : code.trim())
+      if (res.etape === 'code') {
+        setEtape('code'); setCode(''); setInfo(res.message)
+      } else if (res.etape === 'mise_en_place') {
+        setEtape('mise_en_place'); setSetup(res.setup); setCode(''); setInfo(res.message)
+      } else if (res.codesSecours?.length) {
+        setCodesSecours({ codes: res.codesSecours, user: res.user })
+      } else {
+        navigate(isPortalUser(res.user) ? '/portal' : '/')
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erreur de connexion'
       setError(
@@ -91,7 +105,7 @@ export default function Login() {
                 className="login-input"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setEmail(e.target.value); setEtape('identifiants') }}
                 required
                 autoComplete="email"
                 placeholder="vous@exemple.fr"
@@ -118,7 +132,7 @@ export default function Login() {
                   className="login-input login-input--password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => { setPassword(e.target.value); setEtape('identifiants') }}
                   required
                   autoComplete="current-password"
                   placeholder="••••••••"
@@ -136,6 +150,38 @@ export default function Login() {
               </div>
             </div>
 
+            {etape !== 'identifiants' && !codesSecours ? (
+              <div className="login-field">
+                {etape === 'mise_en_place' && setup ? <TwoFactorQr setup={setup} /> : null}
+                <label className="login-label" htmlFor="login-code">
+                  {etape === 'code' ? 'Code de l’application d’authentification (ou code de secours)' : 'Code à 6 chiffres'}
+                </label>
+                <input
+                  id="login-code"
+                  className="login-input"
+                  inputMode={etape === 'code' ? 'text' : 'numeric'}
+                  autoComplete="one-time-code"
+                  maxLength={20}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  autoFocus
+                  disabled={submitting}
+                />
+              </div>
+            ) : null}
+            {codesSecours ? (
+              <>
+                <TwoFactorCodesSecours codes={codesSecours.codes} />
+                <button
+                  type="button"
+                  className="login-submit"
+                  onClick={() => { setUser(codesSecours.user); navigate(isPortalUser(codesSecours.user) ? '/portal' : '/') }}
+                >
+                  J’ai noté mes codes, continuer
+                </button>
+              </>
+            ) : null}
+
             {error ? (
               <div className="login-alert" role="alert">
                 {error}
@@ -147,16 +193,18 @@ export default function Login() {
               </div>
             ) : null}
 
-            <button type="submit" className="login-submit" disabled={submitting}>
+            {codesSecours ? null : (
+            <button type="submit" className="login-submit" disabled={submitting || (etape !== 'identifiants' && code.trim().length < 6)}>
               {submitting ? (
                 <>
                   <span className="login-spinner" aria-hidden />
                   Connexion en cours…
                 </>
               ) : (
-                'Se connecter'
+                etape === 'identifiants' ? 'Se connecter' : etape === 'code' ? 'Valider le code' : 'Activer et se connecter'
               )}
             </button>
+            )}
           </form>
 
           {showForgot ? (

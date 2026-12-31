@@ -219,6 +219,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/user', [AuthController::class, 'user']);
+    // Double authentification : mise en place par l'utilisateur, remise à zéro par un administrateur.
+    Route::post('/two-factor/setup', [AuthController::class, 'twoFactorSetup']);
+    Route::post('/two-factor/confirm', [AuthController::class, 'twoFactorConfirm']);
+    Route::delete('/users/{user}/two-factor', [AuthController::class, 'twoFactorReset'])->whereNumber('user');
     Route::get('staff-users', [StaffDirectoryController::class, 'index']);
 
     Route::put('user/profile', [AccountController::class, 'updateProfile']);

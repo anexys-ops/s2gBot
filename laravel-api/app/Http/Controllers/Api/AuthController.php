@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\SecurityLogger;
 use App\Services\SessionPresenceService;
+use App\Services\TwoFactorService;
 use App\Support\ClientPortalAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ class AuthController extends Controller
         private SecurityLogger $securityLogger,
         private ActivityLogger $activityLogger,
         private SessionPresenceService $presence,
+        private TwoFactorService $twoFactor,
     ) {}
 
     public function forgotPassword(Request $request): JsonResponse
@@ -109,6 +111,7 @@ class AuthController extends Controller
             'email' => 'required|email',
             'password' => 'required',
             'device_name' => 'nullable|string|max:255',
+            'code' => 'nullable|string|max:20',
         ]);
 
         // Verrouillage par identifiant tente (pas par IP : l'infra devant cette
@@ -127,7 +130,8 @@ class AuthController extends Controller
             ], 429);
         }
 
-        if (! Auth::attempt($request->only('email', 'password'))) {
+        // once() ne crée pas de session : une double authentification inachevée ne laisse aucun accès.
+        if (! Auth::guard('web')->once($request->only('email', 'password'))) {
             RateLimiter::hit($throttleKey, 900);
             $this->securityLogger->log('login_failed', $email, [
                 'reason' => 'invalid_credentials',
@@ -136,8 +140,36 @@ class AuthController extends Controller
             return response()->json(['message' => 'Identifiants invalides'], 401);
         }
 
+        $user = Auth::guard('web')->user();
+        // Double authentification : code demandé une fois activée ; mise en place imposée passé le délai de 7 jours.
+        $code = trim((string) $request->input('code', ''));
+        if ($this->twoFactor->active($user)) {
+            if ($code === '') {
+                return response()->json(['two_factor' => 'code', 'message' => 'Saisissez le code de votre application d’authentification.']);
+            }
+            if (! $this->twoFactor->verifier($user, $code)) {
+                RateLimiter::hit($throttleKey, 900);
+                $this->securityLogger->log('login_failed', $email, ['reason' => 'invalid_two_factor_code']);
+
+                return response()->json(['two_factor' => 'code', 'message' => 'Code incorrect ou déjà utilisé.'], 422);
+            }
+        } elseif ($this->twoFactor->delaiDepasse($user)) {
+            $codes = $code !== '' ? $this->twoFactor->confirmer($user, $code) : null;
+            if ($codes === null) {
+                if ($code !== '') {
+                    RateLimiter::hit($throttleKey, 900);
+                }
+
+                return response()->json(['two_factor' => 'setup', 'setup' => $this->twoFactor->preparer($user),
+                    'message' => $code !== '' ? 'Code incorrect : vérifiez l’heure de votre téléphone et réessayez.'
+                        : 'Le délai de '.TwoFactorService::DELAI_JOURS.' jours est écoulé : activez la double authentification pour vous connecter.'], $code !== '' ? 422 : 200);
+            }
+            $recoveryCodes = $codes;
+        }
+        if ($user->first_login_at === null) {
+            $user->forceFill(['first_login_at' => now()])->save();
+        }
         RateLimiter::clear($throttleKey);
-        $user = Auth::user();
         $device = $request->input('device_name');
         $tokenName = is_string($device) && trim($device) !== '' ? trim($device) : 'spa';
         // Keep existing SPA tokens so another tab/device login does not disconnect active sessions.
@@ -156,7 +188,42 @@ class AuthController extends Controller
             'user' => $payload,
             'token' => $token,
             'token_type' => 'Bearer',
-        ]);
+        ] + (isset($recoveryCodes) ? ['recovery_codes' => $recoveryCodes] : []));
+    }
+
+    /** POST /two-factor/setup — prépare la mise en place pour l'utilisateur connecté. */
+    public function twoFactorSetup(Request $request): JsonResponse
+    {
+        try {
+            return response()->json($this->twoFactor->preparer($request->user()));
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /** POST /two-factor/confirm — active la double authentification avec un premier code ; renvoie les codes de secours. */
+    public function twoFactorConfirm(Request $request): JsonResponse
+    {
+        $data = $request->validate(['code' => 'required|string|max:12']);
+        $codes = $this->twoFactor->confirmer($request->user(), $data['code']);
+        if ($codes === null) {
+            return response()->json(['message' => 'Code incorrect : vérifiez l’heure de votre téléphone et réessayez.'], 422);
+        }
+        $this->activityLogger->log($request->user(), 'auth.two_factor_enabled');
+
+        return response()->json(['recovery_codes' => $codes, 'two_factor' => $this->twoFactor->etat($request->user())]);
+    }
+
+    /** DELETE /users/{user}/two-factor — remise à zéro par un administrateur (téléphone perdu ou changé). */
+    public function twoFactorReset(Request $request, User $user): JsonResponse
+    {
+        if (! $request->user()->isLabAdmin()) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+        $this->twoFactor->reinitialiser($user);
+        $this->activityLogger->log($request->user(), 'auth.two_factor_reset', $user);
+
+        return response()->json(['two_factor' => $this->twoFactor->etat($user)]);
     }
 
     public function register(Request $request): JsonResponse
@@ -268,6 +335,7 @@ class AuthController extends Controller
     {
         $data = $user->toArray();
         $data['effective_permissions'] = $user->effectivePermissionKeys();
+        $data['two_factor'] = $this->twoFactor->etat($user);
 
         return array_merge($data, ClientPortalAccess::authPayload($user));
     }

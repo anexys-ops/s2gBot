@@ -1,10 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { authApi, type User } from '../api/client'
+import { authApi, type TwoFactorSetup, type User } from '../api/client'
+
+/** Résultat d'une tentative de connexion : connecté, ou étape de double authentification à franchir. */
+export type LoginOutcome =
+  | { etape: 'connecte'; user: User; codesSecours?: string[] }
+  | { etape: 'code'; message: string }
+  | { etape: 'mise_en_place'; setup: TwoFactorSetup; message: string }
 
 interface AuthContextValue {
   user: User | null
   loading: boolean
-  login: (email: string, password: string) => Promise<User>
+  login: (email: string, password: string, code?: string) => Promise<LoginOutcome>
   logout: () => Promise<void>
   setUser: (u: User | null) => void
   refreshUser: () => Promise<void>
@@ -44,11 +50,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('s2g:session-expired', onSessionExpired)
   }, [])
 
-  const login = useCallback(async (email: string, password: string) => {
-    const { user: u, token } = await authApi.login(email, password)
-    localStorage.setItem('token', token)
-    setUser(u)
-    return u
+  const login = useCallback(async (email: string, password: string, code?: string): Promise<LoginOutcome> => {
+    const res = await authApi.login(email, password, code)
+    if (res.two_factor === 'code') return { etape: 'code', message: res.message }
+    if (res.two_factor === 'setup') return { etape: 'mise_en_place', setup: res.setup, message: res.message }
+    localStorage.setItem('token', res.token)
+    // Avec des codes de secours à montrer, l'entrée dans l'application attend que l'utilisateur les ait notés.
+    if (!res.recovery_codes?.length) setUser(res.user)
+    return { etape: 'connecte', user: res.user, codesSecours: res.recovery_codes }
   }, [])
 
   const logout = useCallback(async () => {

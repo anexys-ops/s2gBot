@@ -463,6 +463,19 @@ Route::middleware('auth:sanctum')->group(function () {
     // Module Facturation (lot 1) : rapports facturés / non facturés, attachement multi-devis.
     Route::get('facturation/rapports', [\App\Http\Controllers\Api\AttachementController::class, 'rapports']);
     // Module « Contrôle de béton » (lot A) : PV et éprouvettes, réception, liste d'écrasement.
+    // Facturation / Recouvrement / Règlement : suivi des factures, chargés de recouvrement, règlements répartis sur plusieurs factures.
+    Route::get('facturation/suivi/options', [\App\Http\Controllers\Api\RecouvrementController::class, 'options']);
+    Route::get('facturation/suivi/factures', [\App\Http\Controllers\Api\RecouvrementController::class, 'factures']);
+    Route::get('facturation/suivi/factures/{invoice}', [\App\Http\Controllers\Api\RecouvrementController::class, 'facture'])->whereNumber('invoice');
+    Route::put('facturation/suivi/factures/{invoice}', [\App\Http\Controllers\Api\RecouvrementController::class, 'modifier'])->whereNumber('invoice');
+    Route::get('recouvrement/factures', [\App\Http\Controllers\Api\RecouvrementController::class, 'recouvrement']);
+    Route::post('recouvrement/affectation', [\App\Http\Controllers\Api\RecouvrementController::class, 'affecter']);
+    Route::get('reglements-clients', [\App\Http\Controllers\Api\RecouvrementController::class, 'encaissements']);
+    Route::post('reglements-clients', [\App\Http\Controllers\Api\RecouvrementController::class, 'encaisser']);
+    Route::get('reglements-clients/a-regler', [\App\Http\Controllers\Api\RecouvrementController::class, 'aRegler']);
+    Route::get('recouvrement/listes', [\App\Http\Controllers\Api\RecouvrementController::class, 'listes']);
+    Route::post('recouvrement/listes', [\App\Http\Controllers\Api\RecouvrementController::class, 'listeStore']);
+    Route::put('recouvrement/listes/{liste}', [\App\Http\Controllers\Api\RecouvrementController::class, 'listeUpdate'])->whereNumber('liste');
     // Module « Essai de compactage » : PV, points contrôlés, indice de compactage, rapports et circuit de validation.
     Route::get('compactage/options', [\App\Http\Controllers\Api\CompactageController::class, 'options']);
     Route::get('compactage/pvs', [\App\Http\Controllers\Api\CompactageController::class, 'index']);

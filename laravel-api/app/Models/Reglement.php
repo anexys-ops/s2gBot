@@ -27,6 +27,7 @@ class Reglement extends Model
         'payment_date',
         'notes',
         'created_by',
+        'encaissement_id',
     ];
 
     protected function casts(): array
@@ -44,6 +45,11 @@ class Reglement extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    public function encaissement(): BelongsTo
+    {
+        return $this->belongsTo(Encaissement::class);
     }
 
     public function bonLivraison(): BelongsTo

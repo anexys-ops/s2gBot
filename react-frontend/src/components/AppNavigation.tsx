@@ -48,6 +48,7 @@ function isCommercialActive(pathname: string): boolean {
   if (pathname.startsWith('/bons-commande')) return true
   if (pathname.startsWith('/bons-livraison')) return true
   if (pathname.startsWith('/factures')) return true
+  if (pathname.startsWith('/facturation/suivi') || pathname.startsWith('/recouvrement') || pathname.startsWith('/reglements-clients')) return true
   if (pathname.startsWith('/invoices')) return true
   return false
 }
@@ -180,6 +181,9 @@ export default function AppNavigation() {
           { to: '/facturation/rapports', label: 'Rapports (facturation)', module: 'commercial' },
           { to: '/attachements', label: 'Attachements', module: 'commercial' },
           { to: '/factures', label: 'Factures', module: 'commercial' },
+          { to: '/facturation/suivi', label: 'Suivi des factures', module: 'commercial' },
+          { to: '/recouvrement', label: 'Recouvrement', module: 'commercial' },
+          { to: '/reglements-clients', label: 'Règlements', module: 'commercial' },
         ]),
       },
       {

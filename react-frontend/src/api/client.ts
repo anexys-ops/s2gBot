@@ -5687,3 +5687,45 @@ export const betonApi = {
   modifierLieu: (id: number, payload: { libelle: string; actif: boolean }) => api<BetonLieu>(`/beton/lieux/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   supprimerLieu: (id: number) => api<{ ok: boolean }>(`/beton/lieux/${id}`, { method: 'DELETE' }),
 }
+
+// —— Facturation / Recouvrement / Règlement ——
+export type FactureSuivi = {
+  id: number; numero: string; date: string | null; client: { id: number; name: string } | null; chantier: string | null; dossiers: string | null
+  bons_commande: string | null; attachements: string | null; montant_ht: number; tva: number; montant_ttc: number; adresse_facturation: string | null
+  rib: string | null; modalites_paiement: string | null; transmis_par: string | null; suivi: string; suivi_label: string
+  date_envoi: string | null; date_accuse: string | null; agent_suivi_id: number | null; charge_recouvrement_id: number | null
+  montant_regle: number; reste: number; reglement: string; reglement_label: string
+  reglements?: Array<{ id: number; numero: string; date: string; montant: number; mode: string; reference: string | null; encaissement: string | null }>
+}
+export type FactureSuiviPayload = Partial<{
+  suivi: string; date_envoi: string | null; date_accuse: string | null; agent_suivi_id: number | null; charge_recouvrement_id: number | null
+  rib: string; modalites_paiement: string; transmis_par: string; adresse_facturation_libre: string
+}>
+export type RecouvrementOptions = {
+  suivi: Array<{ value: string; label: string }>; reglement: Array<{ value: string; label: string }>; modes: Array<{ value: string; label: string }>
+  banques: string[]; ribs: string[]; agents: Array<{ id: number; name: string }>; responsable: boolean
+}
+export type FactureARegler = { id: number; numero: string; date: string | null; montant_ttc: number; montant_regle: number; reste: number }
+export type EncaissementClient = {
+  id: number; numero: string; client: string | null; date_reglement: string | null; date_echeance: string | null; reference: string | null; mode: string; mode_label: string
+  banque: string | null; rib: string | null; beneficiaire: string | null; montant: number; affectations: Array<{ facture: string | null; invoice_id: number; montant: number }>
+}
+export type EncaissementPayload = {
+  client_id: number; date_reglement: string; date_echeance: string | null; reference: string | null; mode: string; banque: string | null; rib: string | null
+  beneficiaire: string | null; montant: number; affectations: Array<{ invoice_id: number; montant: number }>
+}
+export type RecouvrementListe = { id: number; type: 'banque' | 'rib'; libelle: string; actif: boolean }
+export const recouvrementApi = {
+  options: () => api<RecouvrementOptions>('/facturation/suivi/options'),
+  factures: (params: Record<string, string> = {}) => api<{ data: FactureSuivi[] }>(`/facturation/suivi/factures${compactageQuery(params)}`),
+  facture: (id: number) => api<FactureSuivi>(`/facturation/suivi/factures/${id}`),
+  modifier: (id: number, payload: FactureSuiviPayload) => api<FactureSuivi>(`/facturation/suivi/factures/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  recouvrement: (params: Record<string, string> = {}) => api<{ data: FactureSuivi[] }>(`/recouvrement/factures${compactageQuery(params)}`),
+  affecter: (ids: number[], charge_recouvrement_id: number | null) => api<{ affectees: number }>('/recouvrement/affectation', { method: 'POST', body: JSON.stringify({ ids, charge_recouvrement_id }) }),
+  aRegler: (clientId: number) => api<{ data: FactureARegler[] }>(`/reglements-clients/a-regler?client_id=${clientId}`),
+  encaissements: (params: Record<string, string> = {}) => api<{ data: EncaissementClient[] }>(`/reglements-clients${compactageQuery(params)}`),
+  encaisser: (payload: EncaissementPayload) => api<{ id: number }>('/reglements-clients', { method: 'POST', body: JSON.stringify(payload) }),
+  listes: () => api<{ data: RecouvrementListe[] }>('/recouvrement/listes'),
+  creerListe: (payload: { type: 'banque' | 'rib'; libelle: string }) => api<RecouvrementListe>('/recouvrement/listes', { method: 'POST', body: JSON.stringify(payload) }),
+  modifierListe: (id: number, payload: { libelle: string; actif: boolean }) => api<RecouvrementListe>(`/recouvrement/listes/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+}

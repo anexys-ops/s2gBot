@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tansta
 import {
   accessGroupsApi,
   adminUsersApi,
+  authApi,
   agenciesApi,
   labCentreGroupsApi,
   agencesApi,
@@ -348,6 +349,18 @@ export default function SettingsUsersPage() {
                   <td>{(u.access_groups ?? []).map((g) => g.name).join(', ') || '—'}</td>
                   <td>
                     <div className="crud-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        title="Téléphone perdu ou changé : l’utilisateur retrouve 7 jours pour réactiver la double authentification"
+                        onClick={() => {
+                          if (window.confirm(`Remettre à zéro la double authentification de ${u.email} ?`)) {
+                            authApi.twoFactorReset(u.id).then(() => window.alert('Double authentification remise à zéro.')).catch((e: unknown) => window.alert(e instanceof Error ? e.message : 'Action impossible.'))
+                          }
+                        }}
+                      >
+                        Réinit. 2FA
+                      </button>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(u)}>
                         Modifier
                       </button>

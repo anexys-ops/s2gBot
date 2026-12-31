@@ -100,6 +100,7 @@ const BonLivraisonFichePage = lazy(() => import('./pages/commercial/BonLivraison
 const RapportsFacturationPage = lazy(() => import('./pages/commercial/RapportsFacturationPage'))
 const AttachementNouveauPage = lazy(() => import('./pages/commercial/AttachementNouveauPage'))
 const AttachementsListPage = lazy(() => import('./pages/commercial/AttachementsListPage'))
+const SecuritePage = lazy(() => import('./pages/SecuritePage'))
 const FacturesSuiviPage = lazy(() => import('./pages/recouvrement/FacturesSuiviPage'))
 const ReglementsClientsPage = lazy(() => import('./pages/recouvrement/ReglementsClientsPage'))
 const CompactageListPage = lazy(() => import('./pages/compactage/CompactageListPage'))
@@ -309,6 +310,7 @@ function AppRoutes() {
         <Route path="bons-livraison" element={<BonsLivraisonListPage />} />
         <Route path="bons-livraison/:id" element={<BonLivraisonFichePage />} />
         <Route path="facturation/rapports" element={<RapportsFacturationPage />} />
+        <Route path="securite" element={<SecuritePage />} />
         <Route path="facturation/suivi" element={<FacturesSuiviPage />} />
         <Route path="recouvrement" element={<FacturesSuiviPage mode="recouvrement" />} />
         <Route path="reglements-clients" element={<ReglementsClientsPage />} />

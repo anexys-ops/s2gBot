@@ -17,7 +17,11 @@ class DossierController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $q = Dossier::query()->with(['client', 'site', 'createur', 'mission', 'centreGroup']);
+        // « light » : listes déroulantes — colonnes d'identification seules, sans relations.
+        $light = $request->boolean('light');
+        $q = $light
+            ? Dossier::query()->select(['dossiers.id', 'dossiers.reference', 'dossiers.titre', 'dossiers.client_id', 'dossiers.site_id', 'dossiers.statut', 'dossiers.lab_centre_group_id'])
+            : Dossier::query()->with(['client', 'site', 'createur', 'mission', 'centreGroup']);
         AgencyAccess::applyDossierScope($q, $request->user());
 
         ListQuery::filter($q, $request);
@@ -55,8 +59,19 @@ class DossierController extends Controller
             'statut' => 'dossiers.statut',
         ]);
 
+        if ($light) {
+            if ($request->filled('ids')) {
+                $q->whereIn('dossiers.id', array_map('intval', explode(',', (string) $request->query('ids'))));
+            }
+            if ($request->filled('limit')) {
+                $q->limit(min(100, max(1, (int) $request->query('limit'))));
+            }
+
+            return response()->json($q->get()->makeHidden($q->getModel()->getAppends()));
+        }
+
         if ($request->has('page') || $request->has('per_page')) {
-            $perPage = (int) $request->query('per_page', 20);
+            $perPage = (int) $request->query('per_page', 25);
             $perPage = min(100, max(1, $perPage));
 
             return response()->json($q->paginate($perPage));

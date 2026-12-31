@@ -1,3 +1,4 @@
+import { LETTRES_MIN, RESULTATS_MAX, SEUIL_RECHERCHE } from '../ds/SearchableSelect'
 import { useEffect, useMemo, useState } from 'react'
 import type { Site } from '../../api/client'
 
@@ -47,12 +48,17 @@ export default function SiteSelectField({
   }, [selectedId])
 
   const filtered = useMemo(() => {
-    const list = sites.filter((s) => matchesSite(s, search))
+    // Grandes listes : rien avant LETTRES_MIN lettres, puis les RESULTATS_MAX premiers résultats.
+    const grande = sites.length > SEUIL_RECHERCHE
+    const attente = grande && search.trim().length < LETTRES_MIN
+    const trouves = attente ? [] : sites.filter((s) => matchesSite(s, search))
+    const list = grande ? trouves.slice(0, RESULTATS_MAX) : trouves
     if (selected && !list.some((s) => s.id === selected.id) && !search.trim()) {
       return [selected, ...list.filter((s) => s.id !== selected.id)]
     }
     return list
   }, [sites, search, selected])
+  const enAttente = sites.length > SEUIL_RECHERCHE && search.trim().length < LETTRES_MIN
 
   return (
     <div className="form-group site-select-field">
@@ -86,8 +92,13 @@ export default function SiteSelectField({
         <p className="site-select-field__empty">Aucun chantier pour ce client.</p>
       ) : (
         <div id="site-select-listbox" className="site-select-field__list" role="listbox" aria-label={label}>
+          {enAttente ? (
+            <p className="site-select-field__empty">
+              Saisissez au moins {LETTRES_MIN} lettres pour chercher parmi {sites.length} chantiers.
+            </p>
+          ) : null}
           {filtered.length === 0 ? (
-            <p className="site-select-field__empty">{emptyMessage}</p>
+            enAttente ? null : <p className="site-select-field__empty">{emptyMessage}</p>
           ) : (
             filtered.map((s) => {
               const isSelected = s.id === selectedId

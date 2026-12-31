@@ -143,7 +143,7 @@ export default function Orders() {
         </table>
         </div>
         {orders.length === 0 && <p className="dossier-tab-empty">Aucune commande.</p>}
-        <PaginationBar page={data?.current_page ?? 1} lastPage={lastPage} onPage={setPage} />
+        <PaginationBar page={data?.current_page ?? 1} lastPage={lastPage} onPage={setPage} perPage={listControls.perPage} onPerPage={listControls.setPerPage} total={data?.total} />
       </div>
     </div>
   )

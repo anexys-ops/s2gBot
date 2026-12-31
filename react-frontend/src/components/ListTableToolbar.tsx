@@ -1,7 +1,8 @@
+import SelectRecherche from './ds/SelectRecherche'
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { clientsApi } from '../api/client'
-import { LIST_SORT_LABELS, type ListControls, type ListSortKey, type ListSortOption } from '../hooks/useListControls'
+import { LIST_SORT_LABELS, PAGE_SIZES, type ListControls, type ListSortKey, type ListSortOption } from '../hooks/useListControls'
 
 export type ColumnToggleDef = { id: string; label: string }
 
@@ -31,19 +32,20 @@ type Props = {
 function ListClientSelect({ value, onChange }: { value: number | ''; onChange: (id: number | '') => void }) {
   const { data: clients = [] } = useQuery({
     queryKey: ['clients', 'select-options'],
-    queryFn: () => clientsApi.list(),
+    queryFn: () => clientsApi.options(),
     staleTime: 120_000,
   })
   return (
-    <label className="list-table-toolbar__field list-table-toolbar__client">
+    <div className="list-table-toolbar__field list-table-toolbar__client">
       <span className="filter-label">Client</span>
-      <select value={value} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : '')}>
-        <option value="">Tous les clients</option>
-        {clients.map((c) => (
-          <option key={c.id} value={c.id}>{c.name}</option>
-        ))}
-      </select>
-    </label>
+      <SelectRecherche
+        options={clients.map((c) => ({ id: c.id, label: c.name }))}
+        value={value}
+        onChange={(v) => onChange(v ? Number(v) : '')}
+        emptyLabel="Tous les clients"
+        placeholder="Nom du client…"
+      />
+    </div>
   )
 }
 
@@ -208,19 +210,48 @@ export function PaginationBar({
   page,
   lastPage,
   onPage,
+  perPage,
+  onPerPage,
+  total,
 }: {
   page: number
   lastPage: number
   onPage: (p: number) => void
+  /** Taille de page courante et son changement : affiche le choix 25 / 50 / 100. */
+  perPage?: number
+  onPerPage?: (n: number) => void
+  /** Nombre total de lignes (toutes pages). */
+  total?: number
 }) {
-  if (lastPage <= 1) return null
+  const choix = perPage != null && onPerPage != null
+  // Une seule page : la barre reste visible si une taille autre que la plus petite est choisie,
+  // sinon on ne pourrait plus revenir en arrière.
+  if (lastPage <= 1 && !(choix && (perPage !== PAGE_SIZES[0] || (total ?? 0) > PAGE_SIZES[0]))) return null
   return (
     <div className="crud-actions pagination-bar">
+      {choix && (
+        <label className="pagination-bar__size">
+          <span>Lignes par page</span>
+          <select
+            aria-label="Lignes par page"
+            value={perPage}
+            onChange={(e) => {
+              onPerPage(Number(e.target.value))
+              onPage(1)
+            }}
+          >
+            {PAGE_SIZES.map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {total != null && <span className="pagination-bar__total">{total} au total</span>}
       <button type="button" className="btn btn-secondary btn-sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
         Précédent
       </button>
       <span style={{ alignSelf: 'center', fontSize: '0.9rem' }}>
-        Page {page} / {lastPage}
+        Page {page} / {Math.max(1, lastPage)}
       </span>
       <button
         type="button"

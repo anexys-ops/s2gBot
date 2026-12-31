@@ -1,3 +1,4 @@
+import SelectRecherche from '../../components/ds/SelectRecherche'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
@@ -44,7 +45,7 @@ export default function SiteFicheTab() {
 
   const { data: clientsData } = useQuery({
     queryKey: ['clients'],
-    queryFn: () => clientsApi.list(),
+    queryFn: () => clientsApi.options(),
     enabled: isAdmin,
   })
   const clients = Array.isArray(clientsData) ? clientsData : []
@@ -191,18 +192,13 @@ export default function SiteFicheTab() {
           <form onSubmit={handleSubmit}>
             <div className="form-group">
               <label>Client *</label>
-              <select
+              <SelectRecherche
+                options={clients.map((c) => ({ id: c.id, label: c.name }))}
                 value={form.client_id || ''}
-                onChange={(e) => setForm((f) => ({ ...f, client_id: Number(e.target.value) }))}
+                onChange={(v) => setForm((f) => ({ ...f, client_id: Number(v) }))}
+                placeholder="Nom du client…"
                 required
-              >
-                <option value="">Choisir…</option>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             {form.client_id ? (
               <ClientFilialeAgencyField

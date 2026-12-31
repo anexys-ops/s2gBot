@@ -129,7 +129,7 @@ export default function MaterielPlanningPage() {
   })
   const { data: dossiers = [] } = useQuery({
     queryKey: ['dossiers', 'materiel-planning'],
-    queryFn: () => dossiersApi.list(),
+    queryFn: () => dossiersApi.options(),
     enabled: isAdmin && newEventOpen,
   })
   const { data: usersPage } = useQuery({

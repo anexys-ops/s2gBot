@@ -45,8 +45,8 @@ export default function ProctorPvPage() {
 
   const { data: options } = useQuery({ queryKey: ['proctor', 'options'], queryFn: proctorApi.options })
   const { data: pv, isLoading, error } = useQuery({ queryKey: ['proctor', 'pv', id], queryFn: () => proctorApi.pv(id as number), enabled: id !== null })
-  const { data: clients } = useQuery({ queryKey: ['clients', 'proctor'], queryFn: () => clientsApi.list() })
-  const { data: sites } = useQuery({ queryKey: ['sites', 'proctor', f.client_id], queryFn: () => sitesApi.list({ client_id: Number(f.client_id) }), enabled: f.client_id !== '' })
+  const { data: clients } = useQuery({ queryKey: ['clients', 'proctor'], queryFn: () => clientsApi.options() })
+  const { data: sites } = useQuery({ queryKey: ['sites', 'proctor', f.client_id], queryFn: () => sitesApi.options({ client_id: Number(f.client_id) }), enabled: f.client_id !== '' })
   const clientOptions = useMemo(() => {
     const rows = (Array.isArray(clients) ? clients : (clients as { data?: Array<{ id: number; name: string }> } | undefined)?.data) ?? []
     return rows.map((c) => ({ id: String(c.id), label: c.name }))

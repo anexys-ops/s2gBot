@@ -35,10 +35,14 @@ class ClientController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user  = $request->user();
-        $query = Client::query()->with([
-            'sites',
-            ...self::REFERENT_RELATIONS,
-        ]);
+        // « light » : listes déroulantes — colonnes d'identification seules, sans relations.
+        $light = $request->boolean('light');
+        $query = $light
+            ? Client::query()->select(['clients.id', 'clients.name', 'clients.city', 'clients.email', 'clients.ice', 'clients.ca_annuel_tva_regime'])
+            : Client::query()->with([
+                'sites',
+                ...self::REFERENT_RELATIONS,
+            ]);
 
         if ($user->isClient() || $user->isSiteContact()) {
             $query->where('id', $user->client_id);
@@ -79,8 +83,19 @@ class ClientController extends Controller
             'numero' => 'clients.prolab_code',
         ], $request->filled('sort') ? ListQuery::DEFAULT_SORT : 'nom');
 
+        if ($light) {
+            if ($request->filled('ids')) {
+                $query->whereIn('clients.id', array_map('intval', explode(',', (string) $request->query('ids'))));
+            }
+            if ($request->filled('limit')) {
+                $query->limit(min(100, max(1, (int) $request->query('limit'))));
+            }
+
+            return response()->json($query->get()->makeHidden($query->getModel()->getAppends()));
+        }
+
         if ($request->has('page') || $request->has('per_page')) {
-            $perPage = (int) $request->query('per_page', 20);
+            $perPage = (int) $request->query('per_page', 25);
             $perPage = min(100, max(1, $perPage));
 
             $paginator = $query->paginate($perPage);

@@ -1,3 +1,4 @@
+import SelectRecherche from '../../components/ds/SelectRecherche'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
@@ -138,12 +139,12 @@ export default function SettingsUsersPage() {
   })
   const { data: clients = [] } = useQuery({
     queryKey: ['clients', 'settings-users'],
-    queryFn: () => clientsApi.list(),
+    queryFn: () => clientsApi.options(),
     enabled: allowed && (modal === 'create' || modal === 'edit'),
   })
   const { data: sites = [] } = useQuery({
     queryKey: ['sites', 'settings-users'],
-    queryFn: () => sitesApi.list(),
+    queryFn: () => sitesApi.options(),
     enabled: allowed && (modal === 'create' || modal === 'edit'),
   })
   const agencyClientId = form.client_id === '' ? null : form.client_id
@@ -388,7 +389,7 @@ export default function SettingsUsersPage() {
             </tbody>
           </table>
         </div>
-        <PaginationBar page={data?.current_page ?? 1} lastPage={lastPage} onPage={setPage} />
+        <PaginationBar page={data?.current_page ?? 1} lastPage={lastPage} onPage={setPage} perPage={listControls.perPage} onPerPage={listControls.setPerPage} total={data?.total} />
       </div>
 
       {modal && (
@@ -634,26 +635,21 @@ export default function SettingsUsersPage() {
                     <div className="quote-form-grid user-admin-form__grid">
                       <div className="form-group">
                         <label htmlFor="user-client">Client *</label>
-                        <select
-                          id="user-client"
+                        <SelectRecherche
+                          options={clients.map((c) => ({ id: c.id, label: c.name }))}
                           value={form.client_id === '' ? '' : String(form.client_id)}
-                          onChange={(e) =>
+                          onChange={(v) =>
                             setForm((f) => ({
                               ...f,
-                              client_id: e.target.value === '' ? '' : Number(e.target.value),
+                              client_id: v === '' ? '' : Number(v),
                               site_id: '',
                               agency_ids: [],
                             }))
                           }
+                          emptyLabel="— Choisir —"
+                          placeholder="Nom du client…"
                           required
-                        >
-                          <option value="">— Choisir —</option>
-                          {clients.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </div>
                       {needsSite && (
                         <div className="form-group">

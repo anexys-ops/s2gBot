@@ -136,7 +136,7 @@ export default function ClientContactsPage() {
 
   const { data: clients = [] } = useQuery({
     queryKey: ['clients', 'contacts-pick'],
-    queryFn: () => clientsApi.list(),
+    queryFn: () => clientsApi.options(),
   })
 
   const filteredClientName = useMemo(() => {

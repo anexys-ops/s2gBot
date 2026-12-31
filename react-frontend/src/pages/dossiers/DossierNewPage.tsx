@@ -89,7 +89,7 @@ export default function DossierNewPage() {
 
   const { data: clientsData } = useQuery({
     queryKey: ['clients', 'select-options'],
-    queryFn: () => clientsApi.list(),
+    queryFn: () => clientsApi.options(),
     enabled: isLab,
     staleTime: 60_000,
   })
@@ -98,7 +98,7 @@ export default function DossierNewPage() {
 
   const { data: sitesData, isLoading: sitesLoading } = useQuery({
     queryKey: ['sites', 'by-client', clientId],
-    queryFn: () => sitesApi.list({ client_id: clientId as number }),
+    queryFn: () => sitesApi.options({ client_id: clientId as number }),
     enabled: isLab && clientId !== '',
   })
 

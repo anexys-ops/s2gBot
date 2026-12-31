@@ -1,3 +1,4 @@
+import { LETTRES_MIN, RESULTATS_MAX, SEUIL_RECHERCHE } from '../ds/SearchableSelect'
 import { useEffect, useMemo, useState } from 'react'
 import type { Client } from '../../api/client'
 
@@ -44,12 +45,17 @@ export default function ClientSelectField({
   }, [selectedId])
 
   const filtered = useMemo(() => {
-    const list = clients.filter((c) => matchesClient(c, search))
+    // Grandes listes : rien avant LETTRES_MIN lettres, puis les RESULTATS_MAX premiers résultats.
+    const grande = clients.length > SEUIL_RECHERCHE
+    const attente = grande && search.trim().length < LETTRES_MIN
+    const trouves = attente ? [] : clients.filter((c) => matchesClient(c, search))
+    const list = grande ? trouves.slice(0, RESULTATS_MAX) : trouves
     if (selected && !list.some((c) => c.id === selected.id) && !search.trim()) {
       return [selected, ...list.filter((c) => c.id !== selected.id)]
     }
     return list
   }, [clients, search, selected])
+  const enAttente = clients.length > SEUIL_RECHERCHE && search.trim().length < LETTRES_MIN
 
   return (
     <div className="form-group client-select-field">
@@ -82,8 +88,13 @@ export default function ClientSelectField({
         role="listbox"
         aria-label={label}
       >
+        {enAttente ? (
+          <p className="client-select-field__empty">
+            Saisissez au moins {LETTRES_MIN} lettres pour chercher parmi {clients.length} clients.
+          </p>
+        ) : null}
         {filtered.length === 0 ? (
-          <p className="client-select-field__empty">Aucun client ne correspond à cette recherche.</p>
+          enAttente ? null : <p className="client-select-field__empty">Aucun client ne correspond à cette recherche.</p>
         ) : (
           filtered.map((c) => {
             const isSelected = c.id === selectedId

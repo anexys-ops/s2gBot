@@ -106,7 +106,7 @@ export default function MobileMeasuresPage() {
         ))}
       </div>
 
-      <PaginationBar page={data?.current_page ?? page} lastPage={data?.last_page ?? 1} onPage={setPage} />
+      <PaginationBar page={data?.current_page ?? page} lastPage={data?.last_page ?? 1} onPage={setPage} perPage={listControls.perPage} onPerPage={listControls.setPerPage} total={data?.total} />
     </ModuleEntityShell>
   )
 }

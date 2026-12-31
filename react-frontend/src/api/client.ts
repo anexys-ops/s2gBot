@@ -181,6 +181,8 @@ export type ListQueryParams = {
   client_id?: number
   created_from?: string
   created_to?: string
+  /** Taille de page choisie dans la barre de pagination (25, 50 ou 100). */
+  per_page?: number
 }
 
 function appendListParams(q: URLSearchParams, p?: ListQueryParams) {
@@ -190,6 +192,7 @@ function appendListParams(q: URLSearchParams, p?: ListQueryParams) {
   if (p.client_id && !q.has('client_id')) q.set('client_id', String(p.client_id))
   if (p.created_from) q.set('created_from', p.created_from)
   if (p.created_to) q.set('created_to', p.created_to)
+  if (p.per_page) q.set('per_page', String(p.per_page))
 }
 
 export const adminUsersApi = {
@@ -268,7 +271,17 @@ export const agenciesApi = {
   listForClient: (clientId: number) => api<AgencyRow[]>(`/clients/${clientId}/agencies`),
 }
 
+/** Client réduit à ce qu'il faut pour le choisir dans une liste (GET /clients?light=1). */
+export type ClientOption = Pick<Client, 'id' | 'name'> & Partial<Pick<Client, 'city' | 'email' | 'ice' | 'ca_annuel_tva_regime'>>
+/** Chantier réduit à ce qu'il faut pour le choisir dans une liste (GET /sites?light=1). */
+export type SiteOption = Pick<Site, 'id' | 'name' | 'client_id'> & Partial<Pick<Site, 'reference' | 'address' | 'travel_fee_quote_ht' | 'travel_fee_label' | 'agency_id'>>
+/** Dossier réduit à ce qu'il faut pour le choisir dans une liste (GET /v1/dossiers?light=1). */
+export type DossierOption = Pick<DossierRow, 'id' | 'reference' | 'titre' | 'client_id' | 'site_id' | 'statut'> &
+  Partial<Pick<DossierRow, 'lab_centre_group_id'>>
+
 export const clientsApi = {
+  /** Liste allégée pour les champs de choix : identifiant, nom, ville, e-mail, ICE. */
+  options: () => api<ClientOption[]>('/clients?light=1'),
   list: (params?: { search?: string; commercial_id?: number; with_gps?: boolean }) => {
     const q = new URLSearchParams()
     if (params?.search) q.set('search', params.search)
@@ -1092,6 +1105,8 @@ export type BonLivraison = {
 }
 
 export const dossiersApi = {
+  /** Liste allégée pour les champs de choix : référence, titre, client, chantier, statut. */
+  options: () => api<DossierOption[]>('/v1/dossiers?light=1'),
   list: (params?: {
     client_id?: number
     statut?: DossierStatut
@@ -1509,6 +1524,9 @@ export const reportFormDefinitionsApi = {
 }
 
 export const sitesApi = {
+  /** Liste allégée pour les champs de choix : nom, référence, client, adresse. */
+  options: (params?: { client_id?: number }) =>
+    api<SiteOption[]>(`/sites?light=1${params?.client_id ? `&client_id=${params.client_id}` : ''}`),
   list: (params?: { search?: string; client_id?: number }) => {
     const q = new URLSearchParams()
     if (params?.search) q.set('search', params.search)

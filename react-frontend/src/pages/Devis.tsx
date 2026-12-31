@@ -515,7 +515,7 @@ export default function Devis() {
         ) : (
           <p className="dossier-tab-empty">Aucun devis ne correspond aux filtres.</p>
         )}
-        <PaginationBar page={data?.current_page ?? 1} lastPage={lastPage} onPage={setPage} />
+        <PaginationBar page={data?.current_page ?? 1} lastPage={lastPage} onPage={setPage} perPage={listControls.perPage} onPerPage={listControls.setPerPage} total={data?.total} />
       </div>
 
       {statusModalQuote !== null && (

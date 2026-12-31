@@ -43,6 +43,12 @@ final class ListQuery
         return $query->orderBy($query->getModel()->getQualifiedKeyName(), $direction);
     }
 
+    /** Taille de page demandée (per_page), bornée à 1–100 ; $default si absente. */
+    public static function perPage(Request $request, int $default = 25): int
+    {
+        return min(100, max(1, (int) $request->query('per_page', $default)));
+    }
+
     /** Filtres communs : période de création et client. */
     public static function filter(Builder $query, Request $request, ?string $clientColumn = 'client_id'): Builder
     {

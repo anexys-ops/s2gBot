@@ -16,8 +16,8 @@ export default function BetonRecapPage() {
   const [f, setF] = useState(FILTRES_VIDES)
   const docRef = useRef<HTMLDivElement>(null)
   const { data, isLoading, error } = useQuery({ queryKey: ['beton', 'recap', f], queryFn: () => betonApi.recap(f) })
-  const { data: clients } = useQuery({ queryKey: ['clients', 'beton'], queryFn: () => clientsApi.list() })
-  const { data: sites } = useQuery({ queryKey: ['sites', 'beton', f.client_id], queryFn: () => sitesApi.list({ client_id: Number(f.client_id) }), enabled: f.client_id !== '' })
+  const { data: clients } = useQuery({ queryKey: ['clients', 'beton'], queryFn: () => clientsApi.options() })
+  const { data: sites } = useQuery({ queryKey: ['sites', 'beton', f.client_id], queryFn: () => sitesApi.options({ client_id: Number(f.client_id) }), enabled: f.client_id !== '' })
   const clientNom = useMemo(() => {
     const rows = (Array.isArray(clients) ? clients : (clients as { data?: Array<{ id: number; name: string }> } | undefined)?.data) ?? []
     return rows.find((c) => String(c.id) === f.client_id)?.name

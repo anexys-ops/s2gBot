@@ -22,7 +22,12 @@ export type ListControlsState = {
   clientId: number | ''
   createdFrom: string
   createdTo: string
+  /** Nombre de lignes par page (25, 50 ou 100). */
+  perPage: number
 }
+
+/** Tailles de page proposées sur toutes les listes. */
+export const PAGE_SIZES = [25, 50, 100] as const
 
 const DEFAULT_STATE: ListControlsState = {
   sort: 'created_at',
@@ -30,6 +35,7 @@ const DEFAULT_STATE: ListControlsState = {
   clientId: '',
   createdFrom: '',
   createdTo: '',
+  perPage: 25,
 }
 
 /** Sens naturel d'un tri : dates et montants du plus récent / grand, textes de A à Z. */
@@ -43,6 +49,7 @@ export type ListControls = ListControlsState & {
   setClientId: (id: number | '') => void
   setCreatedFrom: (date: string) => void
   setCreatedTo: (date: string) => void
+  setPerPage: (perPage: number) => void
   reset: () => void
   /** Nombre de filtres actifs (client, période). */
   activeFilterCount: number
@@ -59,7 +66,9 @@ export function useListControls(storageKey: string, onChange?: () => void): List
   const [state, setState] = useState<ListControlsState>(() => {
     try {
       const raw = localStorage.getItem(key)
-      return raw ? { ...DEFAULT_STATE, ...(JSON.parse(raw) as Partial<ListControlsState>) } : DEFAULT_STATE
+      if (!raw) return DEFAULT_STATE
+      const saved = { ...DEFAULT_STATE, ...(JSON.parse(raw) as Partial<ListControlsState>) }
+      return (PAGE_SIZES as readonly number[]).includes(saved.perPage) ? saved : { ...saved, perPage: DEFAULT_STATE.perPage }
     } catch {
       return DEFAULT_STATE
     }
@@ -88,7 +97,9 @@ export function useListControls(storageKey: string, onChange?: () => void): List
     setClientId: (clientId) => update({ clientId }),
     setCreatedFrom: (createdFrom) => update({ createdFrom }),
     setCreatedTo: (createdTo) => update({ createdTo }),
-    reset: () => update(DEFAULT_STATE),
+    setPerPage: (perPage) => update({ perPage }),
+    // La taille de page est une préférence d'affichage : « Réinitialiser » ne la touche pas.
+    reset: () => update({ ...DEFAULT_STATE, perPage: state.perPage }),
     activeFilterCount: (state.clientId ? 1 : 0) + (state.createdFrom ? 1 : 0) + (state.createdTo ? 1 : 0),
     params: {
       sort: state.sort,
@@ -96,6 +107,7 @@ export function useListControls(storageKey: string, onChange?: () => void): List
       client_id: state.clientId || undefined,
       created_from: state.createdFrom || undefined,
       created_to: state.createdTo || undefined,
+      per_page: state.perPage,
     },
   }), [state, update])
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { QuoteFormState, QuoteLineDraft } from '../QuoteFormFields'
 import type {
   Site,
-  DossierRow,
+  DossierOption,
   ClientAddress,
   ClientContactRow,
   DocumentPdfTemplateRow,
@@ -23,7 +23,7 @@ type Props = {
   clients: { id: number; name: string }[]
   clientContacts: ClientContactRow[]
   allSites: Site[]
-  dossiers: DossierRow[]
+  dossiers: DossierOption[]
   addresses: ClientAddress[]
   quoteTemplates: DocumentPdfTemplateRow[]
   addLine: () => void

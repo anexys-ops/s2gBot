@@ -108,7 +108,6 @@ export default function MaterielStocksPage() {
         search: debouncedSearch.trim() || undefined,
         kind: 'product',
         track_stock: true,
-        per_page: 30,
         ...listControls.params,
         page,
       }),
@@ -478,7 +477,7 @@ export default function MaterielStocksPage() {
             <p className="dossier-tab-empty">Aucun consommable ne correspond aux filtres.</p>
           )}
 
-          <PaginationBar page={page} lastPage={lastPage} onPage={setPage} />
+          <PaginationBar page={page} lastPage={lastPage} onPage={setPage} perPage={listControls.perPage} onPerPage={listControls.setPerPage} total={data?.total} />
         </div>
       )}
 

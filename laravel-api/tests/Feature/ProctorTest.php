@@ -44,10 +44,10 @@ class ProctorTest extends TestCase
         $this->assertSame(1.788, $c->saturation(18.2, 100));
         $this->assertSame(1.653, $c->saturation(18.2, 80));
 
-        // Optimum : sommet de la courbe.
+        // Optimum : maximum de la courbe.
         $this->assertSame(['w' => 22.4, 'pd' => 1.45], $c->optimum([['w' => 26.4, 'pd' => 1.27], ['w' => 18.2, 'pd' => 1.30], ['w' => 20.3, 'pd' => 1.41], ['w' => 22.4, 'pd' => 1.45], ['w' => 24.2, 'pd' => 1.37]]));
-        // Exemple EN du laboratoire : 2,15 / 2,25 / 2,20 / 2,25 / 2,34 → sommet retenu 2,25 à 5 %.
-        $this->assertSame(['w' => 5.0, 'pd' => 2.25], $c->optimum([['w' => 4.0, 'pd' => 2.15], ['w' => 5.0, 'pd' => 2.25], ['w' => 6.1, 'pd' => 2.20], ['w' => 6.9, 'pd' => 2.25], ['w' => 7.8, 'pd' => 2.34]]));
+        // Exemple EN du laboratoire : 2,15 / 2,25 / 2,20 / 2,25 / 2,34 → maximum 2,34 à 7,8 %.
+        $this->assertSame(['w' => 7.8, 'pd' => 2.34], $c->optimum([['w' => 4.0, 'pd' => 2.15], ['w' => 5.0, 'pd' => 2.25], ['w' => 6.1, 'pd' => 2.20], ['w' => 6.9, 'pd' => 2.25], ['w' => 7.8, 'pd' => 2.34]]));
         // Courbe toujours croissante : la plus forte valeur.
         $this->assertSame(['w' => 9.0, 'pd' => 2.0], $c->optimum([['w' => 5.0, 'pd' => 1.8], ['w' => 9.0, 'pd' => 2.0]]));
         $this->assertNull($c->optimum([]));

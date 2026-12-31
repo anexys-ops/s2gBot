@@ -101,7 +101,6 @@ export default function CrmDocuments() {
     queryFn: () =>
       commercialOfferingsApi.list({
         search: debouncedSearch.trim() || undefined,
-        per_page: 30,
         page,
         ...offeringsListControls.params,
       }),
@@ -482,7 +481,14 @@ export default function CrmDocuments() {
         {tab === 'offerings' && !offerings.length && <p className="dossier-tab-empty">Aucune offre commerciale.</p>}
       </div>
 
-      <PaginationBar page={currentPage} lastPage={lastPage} onPage={setPage} />
+      <PaginationBar
+        page={currentPage}
+        lastPage={lastPage}
+        onPage={setPage}
+        perPage={listControls.perPage}
+        onPerPage={listControls.setPerPage}
+        total={data?.total}
+      />
 
       <p style={{ marginTop: '1.5rem', fontSize: '0.9rem' }}>
         <Link to="/clients">Gérer les clients</Link>

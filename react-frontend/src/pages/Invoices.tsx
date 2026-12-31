@@ -676,7 +676,7 @@ export default function Invoices() {
         ) : (
           <p className="dossier-tab-empty">Aucune facture ne correspond aux filtres.</p>
         )}
-        <PaginationBar page={data?.current_page ?? 1} lastPage={lastPage} onPage={setPage} />
+        <PaginationBar page={data?.current_page ?? 1} lastPage={lastPage} onPage={setPage} perPage={listControls.perPage} onPerPage={listControls.setPerPage} total={data?.total} />
       </div>
 
       {deleteTarget ? (

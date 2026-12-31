@@ -92,7 +92,7 @@ class InvoiceController extends Controller
             'montant' => 'invoices.amount_ht',
             'statut' => 'invoices.status',
         ]);
-        $invoices = $query->paginate(15);
+        $invoices = $query->paginate(ListQuery::perPage($request, 15));
 
         return response()->json($invoices);
     }

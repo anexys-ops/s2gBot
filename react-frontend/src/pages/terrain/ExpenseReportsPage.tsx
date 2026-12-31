@@ -917,6 +917,9 @@ export default function ExpenseReportsPage() {
               page={data?.current_page ?? 1}
               lastPage={data?.last_page ?? 1}
               onPage={setPage}
+              perPage={listControls.perPage}
+              onPerPage={listControls.setPerPage}
+              total={data?.total}
             />
           </>
         )}

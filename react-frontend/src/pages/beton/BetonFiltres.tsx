@@ -13,10 +13,10 @@ export default function BetonFiltres({ value, onChange, champs }: {
 }) {
   const set = (patch: Partial<BetonFiltresPv>) => onChange({ ...value, ...patch })
   const { data: options } = useQuery({ queryKey: ['beton', 'options'], queryFn: betonApi.options })
-  const { data: clients } = useQuery({ queryKey: ['clients', 'beton'], queryFn: () => clientsApi.list() })
+  const { data: clients } = useQuery({ queryKey: ['clients', 'beton'], queryFn: () => clientsApi.options() })
   const { data: sites } = useQuery({
     queryKey: ['sites', 'beton', value.client_id],
-    queryFn: () => sitesApi.list({ client_id: Number(value.client_id) }),
+    queryFn: () => sitesApi.options({ client_id: Number(value.client_id) }),
     enabled: value.client_id !== '',
   })
   const clientOptions = useMemo(() => {

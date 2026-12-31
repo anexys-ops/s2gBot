@@ -20,7 +20,7 @@ export default function ReglementsClientsPage() {
   const [listes, setListes] = useState(false)
   const [message, setMessage] = useState('')
   const { data: options } = useQuery({ queryKey: ['recouvrement', 'options'], queryFn: recouvrementApi.options })
-  const { data: clients } = useQuery({ queryKey: ['clients', 'reglements'], queryFn: () => clientsApi.list() })
+  const { data: clients } = useQuery({ queryKey: ['clients', 'reglements'], queryFn: () => clientsApi.options() })
   const { data: historique, isLoading } = useQuery({ queryKey: ['recouvrement', 'encaissements'], queryFn: () => recouvrementApi.encaissements() })
   const { data: aRegler } = useQuery({ queryKey: ['recouvrement', 'a-regler', f.client_id], queryFn: () => recouvrementApi.aRegler(Number(f.client_id)), enabled: saisie && f.client_id !== '' })
   const clientOptions = useMemo(() => {

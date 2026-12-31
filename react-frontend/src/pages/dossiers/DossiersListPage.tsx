@@ -44,7 +44,6 @@ export default function DossiersListPage({ mode = 'staff' }: DossiersListPagePro
   const listControls = useListControls('dossiers', () => setPage(1))
   const [dossierToDelete, setDossierToDelete] = useState<DossierRow | null>(null)
   const [statusModalDossier, setStatusModalDossier] = useState<{ id: number; reference: string; statut: DossierStatut } | null>(null)
-  const perPage = 20
 
   const { visible, toggle } = usePersistedColumnVisibility('dossiers', {
     reference: true,
@@ -58,7 +57,7 @@ export default function DossiersListPage({ mode = 'staff' }: DossiersListPagePro
 
   const { data: clientsData } = useQuery({
     queryKey: ['clients', 'select-options'],
-    queryFn: () => clientsApi.list(),
+    queryFn: () => clientsApi.options(),
     enabled: isLab,
     staleTime: 60_000,
   })
@@ -73,7 +72,6 @@ export default function DossiersListPage({ mode = 'staff' }: DossiersListPagePro
       statut,
       listControls.params,
       page,
-      perPage,
     ],
     queryFn: () =>
       dossiersApi.listPaginated({
@@ -81,7 +79,6 @@ export default function DossiersListPage({ mode = 'staff' }: DossiersListPagePro
         statut: statut !== '' ? statut : undefined,
         ...listControls.params,
         page,
-        per_page: perPage,
       }),
     placeholderData: keepPreviousData,
   })
@@ -339,7 +336,7 @@ export default function DossiersListPage({ mode = 'staff' }: DossiersListPagePro
           </table>
         </div>
         {!list.length && <p style={{ padding: '1rem' }}>Aucun dossier pour cette vue.</p>}
-        <PaginationBar page={currentPage} lastPage={lastPage} onPage={setPage} />
+        <PaginationBar page={currentPage} lastPage={lastPage} onPage={setPage} perPage={listControls.perPage} onPerPage={listControls.setPerPage} total={data?.total} />
       </div>
 
       {statusModalDossier ? (

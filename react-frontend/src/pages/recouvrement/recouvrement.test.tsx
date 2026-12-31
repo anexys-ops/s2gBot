@@ -13,7 +13,7 @@ const facture = { id: 3, numero: 'FC0987', date: '2026-12-01', client: { id: 1, 
   date_envoi: '2026-12-10', date_accuse: null, agent_suivi_id: null, charge_recouvrement_id: 7, montant_regle: 20000, reste: 10000, reglement: 'partiel', reglement_label: 'Réglé partiel' }
 
 vi.mock('../../api/client', () => ({
-  clientsApi: { list: () => Promise.resolve([{ id: 1, name: 'ACCIONA' }]) },
+  clientsApi: { options: () => Promise.resolve([{ id: 1, name: 'ACCIONA' }]) },
   recouvrementApi: {
     options: () => Promise.resolve(options),
     encaissements: () => Promise.resolve({ data: [] }),

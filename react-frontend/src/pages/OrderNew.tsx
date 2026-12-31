@@ -1,3 +1,4 @@
+import SelectRecherche from '../components/ds/SelectRecherche'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import PageBackNav from '../components/PageBackNav'
@@ -25,13 +26,13 @@ export default function OrderNew() {
   const [testTypes, setTestTypes] = useState<Array<{ id: number; name: string }>>([])
 
   useEffect(() => {
-    clientsApi.list().then(setClients).catch(() => {})
+    clientsApi.options().then(setClients).catch(() => {})
     testTypesApi.list().then((list) => setTestTypes(list)).catch(() => {})
   }, [])
 
   useEffect(() => {
     if (clientId) {
-      sitesApi.list().then((list) => setSites(list.filter((s) => s.client_id === Number(clientId)))).catch(() => {})
+      sitesApi.options({ client_id: Number(clientId) }).then(setSites).catch(() => {})
       setSiteId('')
     } else {
       setSites([])
@@ -88,14 +89,14 @@ export default function OrderNew() {
       <form onSubmit={handleSubmit} className="card">
         <div className="form-group">
           <label>Client *</label>
-          <select value={clientId} onChange={(e) => setClientId(e.target.value ? Number(e.target.value) : '')} required>
-            <option value="">-- Choisir --</option>
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <SelectRecherche
+            options={clients.map((c) => ({ id: c.id, label: c.name }))}
+            value={clientId}
+            onChange={(v) => setClientId(v ? Number(v) : '')}
+            emptyLabel="-- Choisir --"
+            placeholder="Nom du client…"
+            required
+          />
         </div>
         <div className="form-group">
           <label>Chantier</label>

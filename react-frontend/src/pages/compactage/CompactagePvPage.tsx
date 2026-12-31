@@ -39,8 +39,8 @@ export default function CompactagePvPage() {
 
   const { data: options } = useQuery({ queryKey: ['compactage', 'options'], queryFn: compactageApi.options })
   const { data: pv, isLoading, error } = useQuery({ queryKey: ['compactage', 'pv', id], queryFn: () => compactageApi.pv(id as number), enabled: id !== null })
-  const { data: clients } = useQuery({ queryKey: ['clients', 'compactage'], queryFn: () => clientsApi.list() })
-  const { data: sites } = useQuery({ queryKey: ['sites', 'compactage', f.client_id], queryFn: () => sitesApi.list({ client_id: Number(f.client_id) }), enabled: f.client_id !== '' })
+  const { data: clients } = useQuery({ queryKey: ['clients', 'compactage'], queryFn: () => clientsApi.options() })
+  const { data: sites } = useQuery({ queryKey: ['sites', 'compactage', f.client_id], queryFn: () => sitesApi.options({ client_id: Number(f.client_id) }), enabled: f.client_id !== '' })
   // Proctor de référence : uniquement les essais déjà saisis pour le client et le chantier choisis.
   const { data: proctors } = useQuery({
     queryKey: ['proctor', 'pvs', 'compactage', f.client_id, f.site_id],

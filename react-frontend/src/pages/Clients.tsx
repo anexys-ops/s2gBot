@@ -69,7 +69,6 @@ export default function Clients() {
   const [viewFilter, setViewFilter] = useState<ViewFilter>('all')
   const [page, setPage] = useState(1)
   const listControls = useListControls('clients', () => setPage(1))
-  const perPage = 20
   const [toast, setToast] = useState<{ message: string; variant: ToastVariant } | null>(null)
   const [clientToDelete, setClientToDelete] = useState<Client | null>(null)
   const { visible, toggle } = usePersistedColumnVisibility('clients', {
@@ -85,14 +84,13 @@ export default function Clients() {
   })
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['clients', 'paginated', debouncedSearch, viewFilter, listControls.params, page, perPage],
+    queryKey: ['clients', 'paginated', debouncedSearch, viewFilter, listControls.params, page],
     queryFn: () =>
       clientsApi.listPaginated({
         search: debouncedSearch.trim() || undefined,
         view: viewFilter,
         ...listControls.params,
         page,
-        per_page: perPage,
       }),
     placeholderData: keepPreviousData,
   })
@@ -431,7 +429,7 @@ export default function Clients() {
           </table>
         </div>
         {!list.length && <p style={{ padding: '1rem' }}>Aucun client pour cette vue.</p>}
-        <PaginationBar page={currentPage} lastPage={lastPage} onPage={setPage} />
+        <PaginationBar page={currentPage} lastPage={lastPage} onPage={setPage} perPage={listControls.perPage} onPerPage={listControls.setPerPage} total={data?.total} />
       </div>
 
       {modal && (

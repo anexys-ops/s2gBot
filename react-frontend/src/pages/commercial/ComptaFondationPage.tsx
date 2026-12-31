@@ -1,3 +1,4 @@
+import SelectRecherche from '../../components/ds/SelectRecherche'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -40,16 +41,17 @@ export default function ComptaFondationPage() {
 
   const { data: clients = [] } = useQuery({
     queryKey: ['clients', 'compta-forms'],
-    queryFn: () => clientsApi.list(),
+    queryFn: () => clientsApi.options(),
     enabled: isLab && (modal === 'reglement' || modal === 'avoir'),
   })
   const { data: dossiers = [] } = useQuery({
     queryKey: ['dossiers', 'compta-situation'],
-    queryFn: () => dossiersApi.list(),
+    queryFn: () => dossiersApi.options(),
     enabled: isLab && modal === 'situation',
   })
 
   const [regClient, setRegClient] = useState(0)
+  const [situDossier, setSituDossier] = useState('')
   const [avoirClient, setAvoirClient] = useState(0)
   const clientForInvoices = modal === 'reglement' ? regClient : modal === 'avoir' ? avoirClient : 0
   const { data: invPage } = useQuery({
@@ -252,19 +254,14 @@ export default function ComptaFondationPage() {
           >
             <label>
               Client *
-              <select
+              <SelectRecherche
                 name="client_id"
                 required
+                options={clients.map((c) => ({ id: c.id, label: c.name }))}
                 value={regClient || ''}
-                onChange={(e) => setRegClient(Number(e.target.value) || 0)}
-              >
-                <option value="">Choisir…</option>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setRegClient(Number(v) || 0)}
+                placeholder="Nom du client…"
+              />
             </label>
             <label>
               Facture (optionnel)
@@ -332,14 +329,14 @@ export default function ComptaFondationPage() {
           >
             <label>
               Dossier *
-              <select name="dossier_id" required>
-                <option value="">Choisir…</option>
-                {dossiers.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.reference} — {d.titre}
-                  </option>
-                ))}
-              </select>
+              <SelectRecherche
+                name="dossier_id"
+                required
+                options={dossiers.map((d) => ({ id: d.id, label: `${d.reference} — ${d.titre}` }))}
+                value={situDossier}
+                onChange={setSituDossier}
+                placeholder="Référence ou titre du dossier…"
+              />
             </label>
             <label>
               Libellé *
@@ -398,19 +395,14 @@ export default function ComptaFondationPage() {
           >
             <label>
               Client *
-              <select
+              <SelectRecherche
                 name="client_id"
                 required
+                options={clients.map((c) => ({ id: c.id, label: c.name }))}
                 value={avoirClient || ''}
-                onChange={(e) => setAvoirClient(Number(e.target.value) || 0)}
-              >
-                <option value="">Choisir…</option>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setAvoirClient(Number(v) || 0)}
+                placeholder="Nom du client…"
+              />
             </label>
             <label>
               Facture source *

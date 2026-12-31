@@ -62,7 +62,7 @@ class ExpenseReportController extends Controller
             'statut' => 'expense_reports.statut',
         ]);
 
-        return response()->json($q->paginate(20));
+        return response()->json($q->paginate(ListQuery::perPage($request, 20)));
     }
 
     // ── OMs éligibles pour créer une NDF (terrain/ingenieur) ─────────────────

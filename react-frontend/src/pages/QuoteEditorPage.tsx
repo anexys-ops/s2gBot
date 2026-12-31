@@ -132,19 +132,19 @@ export default function QuoteEditorPage() {
 
   const { data: clientsData } = useQuery({
     queryKey: ['clients'],
-    queryFn: () => clientsApi.list(),
+    queryFn: () => clientsApi.options(),
     enabled: isLab,
   })
 
   const { data: allSitesData } = useQuery({
     queryKey: ['sites', 'all'],
-    queryFn: () => sitesApi.list(),
+    queryFn: () => sitesApi.options(),
     enabled: isLab,
   })
 
   const { data: dossiersData } = useQuery({
     queryKey: ['dossiers', 'all-devis'],
-    queryFn: () => dossiersApi.list(),
+    queryFn: () => dossiersApi.options(),
     enabled: isLab,
   })
 
@@ -790,7 +790,12 @@ export default function QuoteEditorPage() {
       ? `Consulter le devis ${quote?.number ?? ''}`
       : `Modifier le devis ${quote?.number ?? ''}`
 
-  const selectedDossier = form.dossier_id ? dossiers.find((d) => d.id === form.dossier_id) : undefined
+  // La liste allégée ne porte pas le centre : on lit la fiche du dossier choisi.
+  const { data: selectedDossier } = useQuery({
+    queryKey: ['dossier', form.dossier_id],
+    queryFn: () => dossiersApi.get(form.dossier_id as number),
+    enabled: Boolean(form.dossier_id),
+  })
 
   const pageSubtitle = isReadOnly ? (
     <span className="bc-fiche__subtitle">

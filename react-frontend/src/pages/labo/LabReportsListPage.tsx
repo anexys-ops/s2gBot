@@ -127,7 +127,7 @@ export default function LabReportsListPage() {
           </section>
         ) : null}
 
-        <PaginationBar page={paginator?.current_page ?? page} lastPage={paginator?.last_page ?? 1} onPage={setPage} />
+        <PaginationBar page={paginator?.current_page ?? page} lastPage={paginator?.last_page ?? 1} onPage={setPage} perPage={listControls.perPage} onPerPage={listControls.setPerPage} total={paginator?.total} />
       </>}
     </ModuleEntityShell>
   )

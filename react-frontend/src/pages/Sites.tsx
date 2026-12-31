@@ -57,7 +57,6 @@ export default function Sites() {
   const [page, setPage] = useState(1)
   const listControls = useListControls('sites', () => setPage(1))
   const [siteToDelete, setSiteToDelete] = useState<Site | null>(null)
-  const perPage = 20
   const { visible, toggle } = usePersistedColumnVisibility('sites', {
     name: true,
     client: true,
@@ -71,13 +70,12 @@ export default function Sites() {
   })
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['sites', 'paginated', debouncedSearch, listControls.params, page, perPage],
+    queryKey: ['sites', 'paginated', debouncedSearch, listControls.params, page],
     queryFn: () =>
       sitesApi.listPaginated({
         search: debouncedSearch.trim() || undefined,
         ...listControls.params,
         page,
-        per_page: perPage,
       }),
     placeholderData: keepPreviousData,
   })
@@ -88,7 +86,7 @@ export default function Sites() {
 
   const { data: clientsData } = useQuery({
     queryKey: ['clients', 'select-options'],
-    queryFn: () => clientsApi.list(),
+    queryFn: () => clientsApi.options(),
     enabled: canManage,
     staleTime: 60_000,
   })
@@ -358,7 +356,7 @@ export default function Sites() {
           </table>
         </div>
         {!list.length && <p className="dossier-tab-empty">Aucun chantier pour cette vue.</p>}
-        <PaginationBar page={currentPage} lastPage={lastPage} onPage={setPage} />
+        <PaginationBar page={currentPage} lastPage={lastPage} onPage={setPage} perPage={listControls.perPage} onPerPage={listControls.setPerPage} total={data?.total} />
       </div>
 
       {modal && canManage && (

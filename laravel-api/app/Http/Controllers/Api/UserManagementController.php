@@ -34,7 +34,7 @@ class UserManagementController extends Controller
             });
         }
 
-        return response()->json($q->paginate(20));
+        return response()->json($q->paginate(ListQuery::perPage($request, 20)));
     }
 
     public function store(Request $request): JsonResponse

@@ -17,7 +17,11 @@ class SiteController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $query = Site::query()->with(['client', 'agency']);
+        // « light » : listes déroulantes — colonnes d'identification seules, sans relations.
+        $light = $request->boolean('light');
+        $query = $light
+            ? Site::query()->select(['sites.id', 'sites.name', 'sites.reference', 'sites.client_id', 'sites.address', 'sites.travel_fee_quote_ht', 'sites.travel_fee_label', 'sites.agency_id'])
+            : Site::query()->with(['client', 'agency']);
 
         if (! $user->isLab()) {
             AgencyAccess::applySiteScope($query, $user);
@@ -39,8 +43,19 @@ class SiteController extends Controller
             'client' => ListQuery::byClientName('sites'),
         ], $request->filled('sort') ? ListQuery::DEFAULT_SORT : 'nom');
 
+        if ($light) {
+            if ($request->filled('ids')) {
+                $query->whereIn('sites.id', array_map('intval', explode(',', (string) $request->query('ids'))));
+            }
+            if ($request->filled('limit')) {
+                $query->limit(min(100, max(1, (int) $request->query('limit'))));
+            }
+
+            return response()->json($query->get()->makeHidden($query->getModel()->getAppends()));
+        }
+
         if ($request->has('page') || $request->has('per_page')) {
-            $perPage = (int) $request->query('per_page', 20);
+            $perPage = (int) $request->query('per_page', 25);
             $perPage = min(100, max(1, $perPage));
 
             return response()->json($query->paginate($perPage));

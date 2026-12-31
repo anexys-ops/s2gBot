@@ -30,7 +30,7 @@ export default function OperationsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [actionError, setActionError] = useState('')
 
-  const { data: clients = [] } = useQuery({ queryKey: ['clients-light'], queryFn: () => clientsApi.list() })
+  const { data: clients = [] } = useQuery({ queryKey: ['clients-light'], queryFn: () => clientsApi.options() })
   const { data, isLoading, error } = useQuery({
     queryKey: ['operations', clientId, dateFrom, dateTo, search],
     queryFn: () => operationsApi.list({ client_id: clientId || null, date_from: dateFrom, date_to: dateTo, search }),

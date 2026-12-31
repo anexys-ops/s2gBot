@@ -16,6 +16,30 @@ type Props = {
   onOpen?: () => void
 }
 
+/** Au-delà de ce nombre de choix, la liste ne s'affiche qu'après une recherche. */
+export const SEUIL_RECHERCHE = 30
+/** Nombre de lettres à saisir avant d'afficher des résultats (grandes listes). */
+export const LETTRES_MIN = 3
+/** Nombre de résultats affichés au plus (grandes listes). */
+export const RESULTATS_MAX = 10
+
+/** Minuscules sans accents, pour chercher « beton » et trouver « Béton ». */
+export function normaliserRecherche(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+}
+
+/**
+ * Choix filtrés pour une saisie : petites listes, tout est montré ; grandes listes, rien avant
+ * LETTRES_MIN lettres, puis les RESULTATS_MAX premiers.
+ */
+export function filtrerChoix<T extends { label: string }>(options: T[], saisie: string) {
+  const q = normaliserRecherche(saisie)
+  const grande = options.length > SEUIL_RECHERCHE
+  if (grande && q.length < LETTRES_MIN) return { visibles: [] as T[], total: 0, attente: true }
+  const trouves = q ? options.filter((o) => normaliserRecherche(o.label).includes(q)) : options
+  return { visibles: grande ? trouves.slice(0, RESULTATS_MAX) : trouves, total: trouves.length, attente: false }
+}
+
 export default function SearchableSelect({
   options,
   value,
@@ -31,9 +55,7 @@ export default function SearchableSelect({
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const filteredOptions = options.filter((opt) =>
-    opt.label.toLowerCase().includes(searchTerm.toLowerCase())
-  )
+  const { visibles: filteredOptions, total: totalTrouves, attente } = filtrerChoix(options, searchTerm)
 
   const selectedOption = options.find((opt) => String(opt.id) === String(value))
 
@@ -198,7 +220,14 @@ export default function SearchableSelect({
                   fontSize: '0.85rem',
                 }}
               >
-                Aucun résultat trouvé
+                {attente
+                  ? `Saisissez au moins ${LETTRES_MIN} lettres pour chercher parmi ${options.length} choix`
+                  : 'Aucun résultat trouvé'}
+              </div>
+            )}
+            {totalTrouves > filteredOptions.length && (
+              <div style={{ padding: '0.5rem 0.75rem', color: '#6b7280', fontSize: '0.8rem' }}>
+                {filteredOptions.length} premiers résultats sur {totalTrouves} — précisez la recherche
               </div>
             )}
           </div>

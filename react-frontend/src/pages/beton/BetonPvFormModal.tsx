@@ -90,10 +90,10 @@ export default function BetonPvFormModal({ pv, options, onClose, onSaved }: {
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((cur) => ({ ...cur, [k]: v }))
   const setInfo = (k: string, v: string) => setInfos((cur) => ({ ...cur, [k]: v }))
 
-  const { data: clients } = useQuery({ queryKey: ['clients', 'beton'], queryFn: () => clientsApi.list() })
+  const { data: clients } = useQuery({ queryKey: ['clients', 'beton'], queryFn: () => clientsApi.options() })
   const { data: sites } = useQuery({
     queryKey: ['sites', 'beton', f.client_id],
-    queryFn: () => sitesApi.list({ client_id: Number(f.client_id) }),
+    queryFn: () => sitesApi.options({ client_id: Number(f.client_id) }),
     enabled: f.client_id !== '',
   })
   const clientOptions = useMemo(() => {

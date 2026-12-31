@@ -1,6 +1,7 @@
+import { LETTRES_MIN, RESULTATS_MAX, SEUIL_RECHERCHE } from '../../ds/SearchableSelect'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { QuoteFormState, ContextMode } from '../QuoteFormFields'
-import type { Site, DossierRow } from '../../../api/client'
+import type { Site, DossierOption } from '../../../api/client'
 import { useAuth } from '../../../contexts/AuthContext'
 import ClientFilialeAgencyField from '../../agencies/ClientFilialeAgencyField'
 import CentreGroupField from '../../centres/CentreGroupField'
@@ -11,7 +12,7 @@ type Props = {
   setForm: React.Dispatch<React.SetStateAction<QuoteFormState>>
   clients: { id: number; name: string }[]
   allSites: Site[]
-  dossiers: DossierRow[]
+  dossiers: DossierOption[]
 }
 
 const PICKER_HINT_THRESHOLD = 12
@@ -34,16 +35,33 @@ export default function WizardStep1Context({ form, setForm, clients, allSites, d
 
   const q = search.toLowerCase()
 
-  const filteredClients = clients.filter((c) => c.name.toLowerCase().includes(q))
-  const filteredSites = allSites.filter(
-    (s) => s.name.toLowerCase().includes(q) || String(s.client_id).includes(q),
+  // Grandes listes : rien avant LETTRES_MIN lettres, puis les RESULTATS_MAX premiers résultats.
+  const enAttente = (total: number) => total > SEUIL_RECHERCHE && search.trim().length < LETTRES_MIN
+  const limiter = <T,>(trouves: T[], total: number): T[] =>
+    total > SEUIL_RECHERCHE ? (enAttente(total) ? [] : trouves.slice(0, RESULTATS_MAX)) : trouves
+
+  const tousClients = clients.filter((c) => c.name.toLowerCase().includes(q))
+  const tousSites = allSites.filter(
+    (s) =>
+      s.name.toLowerCase().includes(q) ||
+      (s.reference ?? '').toLowerCase().includes(q) ||
+      String(s.client_id).includes(q),
   )
-  const filteredDossiers = dossiers.filter(
+  const tousDossiers = dossiers.filter(
     (d) =>
       d.reference?.toLowerCase().includes(q) ||
       d.titre?.toLowerCase().includes(q) ||
       String(d.client_id).includes(q),
   )
+  /** Le choix en cours reste visible même sans recherche. */
+  const avecChoix = <T extends { id: number }>(liste: T[], source: T[], id: number | null | undefined): T[] => {
+    if (!id || liste.some((x) => x.id === id)) return liste
+    const choisi = source.find((x) => x.id === id)
+    return choisi ? [choisi, ...liste] : liste
+  }
+  const filteredClients = avecChoix(limiter(tousClients, clients.length), clients, form.client_id)
+  const filteredSites = avecChoix(limiter(tousSites, allSites.length), allSites, form.site_id)
+  const filteredDossiers = avecChoix(limiter(tousDossiers, dossiers.length), dossiers, form.dossier_id)
 
   const sitesForSelectedClient =
     selectedClientId != null
@@ -55,6 +73,8 @@ export default function WizardStep1Context({ form, setForm, clients, allSites, d
   }, [mode])
 
   const pickerCount =
+    mode === 'client' ? tousClients.length : mode === 'chantier' ? tousSites.length : tousDossiers.length
+  const shownCount =
     mode === 'client'
       ? filteredClients.length
       : mode === 'chantier'
@@ -124,9 +144,16 @@ export default function WizardStep1Context({ form, setForm, clients, allSites, d
       />
 
       <p id="qw-picker-meta" className="qw-picker-meta">
-        {pickerCount} résultat{pickerCount !== 1 ? 's' : ''}
-        {search.trim() !== '' ? ` pour « ${search.trim()} »` : ''}
-        {showPickerHint ? ` — ${totalCount} au total, filtrez pour retrouver plus vite.` : ''}
+        {enAttente(totalCount) ? (
+          `Saisissez au moins ${LETTRES_MIN} lettres pour chercher parmi ${totalCount} choix.`
+        ) : (
+          <>
+            {pickerCount} résultat{pickerCount !== 1 ? 's' : ''}
+            {search.trim() !== '' ? ` pour « ${search.trim()} »` : ''}
+            {shownCount < pickerCount ? ` — les ${shownCount} premiers sont affichés, précisez la recherche.` : ''}
+            {showPickerHint ? ` — ${totalCount} au total, filtrez pour retrouver plus vite.` : ''}
+          </>
+        )}
       </p>
 
       {mode === 'client' && (

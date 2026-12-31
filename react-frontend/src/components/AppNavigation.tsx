@@ -220,6 +220,7 @@ export default function AppNavigation() {
           { to: '/labo/fiches', label: 'Fiches techniques', module: 'laboratoire' },
           { to: '/beton/pvs', label: 'Contrôle de béton', module: 'laboratoire' },
           { to: '/proctor', label: 'Essai Proctor', module: 'laboratoire' },
+          { to: '/compactage/pvs', label: 'Essai de compactage', module: 'laboratoire' },
           { to: '/labo/transco', label: 'Transco FOLD', module: 'laboratoire', permission: 'config.manage' },
         ]),
       },

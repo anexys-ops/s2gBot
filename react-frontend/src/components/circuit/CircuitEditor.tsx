@@ -36,7 +36,8 @@ export default function CircuitEditor({ module }: { module: CircuitModule }) {
   const [edition, setEdition] = useState<CircuitStatut[] | null>(null)
   const statuts = edition ?? data?.statuts ?? []
   const peutModifier = data?.peut_modifier ?? false
-  const beton = module === 'beton'
+  // Béton et compactage partagent le même principe (onglets À traiter / En cours / Clôturés, responsables par défaut).
+  const beton = module !== 'rapport_bc'
   const save = useMutation({
     mutationFn: () => circuitsApi.save(module, statuts),
     onSuccess: (res) => {
@@ -100,7 +101,7 @@ export default function CircuitEditor({ module }: { module: CircuitModule }) {
               <input type="checkbox" checked={s.modification} disabled={!peutModifier} onChange={(e) => maj(i, { modification: e.target.checked, modification_pv: e.target.checked ? s.modification_pv : false })} />
               Droit de modification : {s.modification ? 'autorisé' : 'non autorisé'}
             </label>
-            {beton ? (
+            {module === 'beton' ? (
               <label className="pdf-layout-editor__check">
                 <input type="checkbox" checked={s.modification && s.modification_pv} disabled={!peutModifier || !s.modification} onChange={(e) => maj(i, { modification_pv: e.target.checked })} />
                 Modification du PV : {s.modification && s.modification_pv ? 'autorisée' : 'non autorisée'}

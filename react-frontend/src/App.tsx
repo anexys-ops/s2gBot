@@ -100,6 +100,10 @@ const BonLivraisonFichePage = lazy(() => import('./pages/commercial/BonLivraison
 const RapportsFacturationPage = lazy(() => import('./pages/commercial/RapportsFacturationPage'))
 const AttachementNouveauPage = lazy(() => import('./pages/commercial/AttachementNouveauPage'))
 const AttachementsListPage = lazy(() => import('./pages/commercial/AttachementsListPage'))
+const CompactageListPage = lazy(() => import('./pages/compactage/CompactageListPage'))
+const CompactagePvPage = lazy(() => import('./pages/compactage/CompactagePvPage'))
+const CompactageRapportsPage = lazy(() => import('./pages/compactage/CompactageRapportsPage'))
+const CompactageParametragePage = lazy(() => import('./pages/compactage/CompactageParametragePage'))
 const ProctorListPage = lazy(() => import('./pages/proctor/ProctorListPage'))
 const ProctorPvPage = lazy(() => import('./pages/proctor/ProctorPvPage'))
 const BetonPvListPage = lazy(() => import('./pages/beton/BetonPvListPage'))
@@ -303,6 +307,12 @@ function AppRoutes() {
         <Route path="bons-livraison" element={<BonsLivraisonListPage />} />
         <Route path="bons-livraison/:id" element={<BonLivraisonFichePage />} />
         <Route path="facturation/rapports" element={<RapportsFacturationPage />} />
+        <Route path="compactage" element={<Navigate to="/compactage/pvs" replace />} />
+        <Route path="compactage/pvs" element={<CompactageListPage />} />
+        <Route path="compactage/pvs/nouveau" element={<CompactagePvPage />} />
+        <Route path="compactage/pvs/:id" element={<CompactagePvPage />} />
+        <Route path="compactage/rapports" element={<CompactageRapportsPage />} />
+        <Route path="compactage/parametrage" element={<CompactageParametragePage />} />
         <Route path="proctor" element={<ProctorListPage />} />
         <Route path="proctor/nouveau" element={<ProctorPvPage />} />
         <Route path="proctor/:id" element={<ProctorPvPage />} />

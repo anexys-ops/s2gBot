@@ -5110,6 +5110,80 @@ export const mobileMeasureSubmissionsApi = {
   },
 }
 
+/* ——— Module « Essai de compactage » ——— */
+export type CompactageCalcul = Record<'volume_trou' | 'masse_humide' | 'masse_seche' | 'masse_eau' | 'teneur_eau' | 'masse_volumique_humide' | 'masse_volumique_seche'
+  | 'pourcentage_20mm' | 'masse_volumique_proctor' | 'masse_volumique_corrigee' | 'indice_compactage', number | null>
+export type CompactagePoint = { id?: number; ordre: number; numero: string; point_implantation: string | null; implantation: string | null; nature: string | null; mesures: Record<string, number | string | null>; calcul: CompactageCalcul }
+export type CompactagePvResume = {
+  id: number
+  numero_pv: string
+  reference_labo: string | null
+  date_prelevement: string | null
+  situation: string
+  client: { id: number; name: string } | null
+  chantier: { id: number; name: string } | null
+  entreprise: string | null
+  technicien: { id: number; name: string } | null
+  centre: { id: number; code: string } | null
+  proctor: { id: number | null; reference: string | null; sigle: string | null; norme: string | null; masse_volumique: number | null; teneur_eau: number | null }
+  nombre_points: number
+  complet: boolean
+  statut: string | null
+  statut_label: string
+  signe: boolean
+  cloture: boolean
+}
+export type CompactagePv = CompactagePvResume & {
+  code_client: string | null
+  date_emission: string | null
+  notes: string | null
+  compactage_commentaire_id: number | null
+  commentaire_code: string | null
+  points_commentaire: string[]
+  commentaire: string | null
+  commentaire_manuel: boolean
+  points: CompactagePoint[]
+  droits: { modifier: boolean; imprimer: boolean; traiter: boolean; transitions: Array<{ code: string; libelle: string }> }
+  signataires: Record<'page1' | 'page2', { fonction: string; nom: string; date_depot: string; signature?: string; qr: string | null }>
+  historique: Array<{ id: number; action: string; de: string | null; vers: string | null; detail: string | null; par: string | null; le: string | null }>
+}
+export type CompactagePvPayload = Partial<{
+  numero_pv: string; date_prelevement: string; date_emission: string | null; situation: string; client_id: number | null; site_id: number | null
+  entreprise: string | null; technicien_id: number | null; lab_centre_group_id: number | null; proctor_pv_id: number | null; notes: string | null
+  compactage_commentaire_id: number | null; points_commentaire: string[]; commentaire: string | null
+  points: Array<{ point_implantation: string | null; implantation: string | null; nature: string | null; mesures: Record<string, number | null> }>
+}>
+export type CompactageCommentaire = { id: number; code: string; libelle: string; actif: boolean }
+export type CompactageOptions = {
+  mesures: string[]
+  commentaires: CompactageCommentaire[]
+  techniciens: Array<{ id: number; name: string }>
+  centres: Array<{ id: number; code: string; name: string }>
+  statuts: Array<{ value: string; label: string }>
+  peut_configurer: boolean
+}
+const compactageQuery = (params: Record<string, string | undefined>) => {
+  const q = new URLSearchParams()
+  Object.entries(params).forEach(([k, v]) => { if (v) q.set(k, v) })
+  const s = q.toString()
+  return s ? `?${s}` : ''
+}
+export const compactageApi = {
+  options: () => api<CompactageOptions>('/compactage/options'),
+  pvs: (params: { client_id?: string; du?: string; au?: string; numero?: string } = {}) => api<{ data: CompactagePvResume[] }>(`/compactage/pvs${compactageQuery(params)}`),
+  pv: (id: number) => api<CompactagePv>(`/compactage/pvs/${id}`),
+  creer: (payload: CompactagePvPayload) => api<CompactagePv>('/compactage/pvs', { method: 'POST', body: JSON.stringify(payload) }),
+  modifier: (id: number, payload: CompactagePvPayload) => api<CompactagePv>(`/compactage/pvs/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  supprimer: (id: number) => api<{ ok: boolean }>(`/compactage/pvs/${id}`, { method: 'DELETE' }),
+  statut: (id: number, vers: string, note?: string) => api<CompactagePv>(`/compactage/pvs/${id}/statut`, { method: 'POST', body: JSON.stringify({ vers, note: note || null }) }),
+  rapports: (params: { onglet: string; statut?: string; numero?: string; du?: string; au?: string }) =>
+    api<{ data: CompactagePvResume[]; statuts: Array<{ value: string; label: string }> }>(`/compactage/rapports${compactageQuery(params)}`),
+  suivant: (ids: number[]) => api<{ traites: Array<{ id: number; reference: string; de: string; vers: string }>; refus: Array<{ id: number; reference: string; message: string }> }>(
+    '/compactage/rapports/suivant', { method: 'POST', body: JSON.stringify({ ids }) }),
+  commentaires: () => api<{ data: CompactageCommentaire[] }>('/compactage/commentaires'),
+  modifierCommentaire: (id: number, payload: { libelle: string; actif: boolean }) => api<CompactageCommentaire>(`/compactage/commentaires/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+}
+
 /* ——— Module « Essai Proctor » ——— */
 export type ProctorCalculLigne = {
   masse_sol_humide: number | null
@@ -5373,7 +5447,7 @@ export type BetonSignataire = { fonction: string; nom: string; date_depot: strin
 export type BetonSignataires = Record<string, Record<'page1' | 'page2', BetonSignataire>>
 
 /** Circuit de validation paramétrable (rapports béton, rapports de mission). */
-export type CircuitModule = 'beton' | 'rapport_bc'
+export type CircuitModule = 'beton' | 'compactage' | 'rapport_bc'
 export type CircuitStatut = {
   code: string
   libelle: string

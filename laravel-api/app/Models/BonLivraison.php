@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class BonLivraison extends Model
 {
+    use \App\Models\Concerns\LimiteAuxCentres;
+
     use SoftDeletes;
 
     public const STATUT_BROUILLON = 'brouillon';

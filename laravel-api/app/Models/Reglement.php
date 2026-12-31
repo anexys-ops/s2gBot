@@ -7,6 +7,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Reglement extends Model
 {
+    /** Droits par centre : un règlement suit le centre de sa facture (un règlement sans facture reste visible). */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('centres', function (\Illuminate\Database\Eloquent\Builder $query) {
+            if (\App\Support\CentreAccess::ids() !== null) {
+                $query->where(fn ($q) => $q->whereNull($q->getModel()->getTable().'.invoice_id')->orWhereHas('invoice'));
+            }
+        });
+    }
+
     protected $fillable = [
         'numero',
         'client_id',

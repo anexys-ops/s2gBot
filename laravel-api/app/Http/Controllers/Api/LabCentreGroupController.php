@@ -12,7 +12,11 @@ class LabCentreGroupController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = LabCentreGroup::query();
+        // Liste de choix : uniquement les centres affectés à l'utilisateur. Avec all=1 (paramétrage des centres,
+        // fiche utilisateur), un administrateur voit tous les centres, actifs ou non.
+        $query = $request->boolean('all') && $request->user()?->isLabAdmin()
+            ? LabCentreGroup::query()->withoutGlobalScope('centres')
+            : LabCentreGroup::query();
         if (! $request->boolean('all')) {
             $query->where('active', true);
         }

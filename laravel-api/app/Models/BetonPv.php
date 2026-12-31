@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /** PV de prélèvement béton : une ligne par prélèvement, ses éprouvettes sont générées automatiquement. */
 class BetonPv extends Model
 {
+    use \App\Models\Concerns\LimiteAuxCentres;
+
     use SoftDeletes;
 
     public const TYPE_COMPRESSION = 'compression';

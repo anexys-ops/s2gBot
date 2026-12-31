@@ -5,6 +5,8 @@
          colors="true"
 >
     <php>
+        <!-- Clé factice réservée aux tests (chiffrement du secret de double authentification). -->
+        <env name="APP_KEY" value="base64:dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHQ="/>
         <env name="APP_ENV" value="testing"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>

@@ -10,6 +10,9 @@ return [
      * et {@see \App\Support\AppVersion::resolve()}.
      */
     'env' => env('APP_ENV', 'production'),
+
+    /** Plateforme affichée dans l'interface : « prod » ou « test » (bandeau sur la plateforme de tests). */
+    'plateforme' => env('APP_PLATEFORME', 'prod'),
     'debug' => (bool) env('APP_DEBUG', false),
     'url' => env('APP_URL', 'http://localhost'),
     'timezone' => env('APP_TIMEZONE', 'Africa/Casablanca'),

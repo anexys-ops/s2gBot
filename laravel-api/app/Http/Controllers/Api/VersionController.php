@@ -21,6 +21,8 @@ class VersionController extends Controller
             'api' => AppVersion::resolve(),
             /** APP_ENV — affiché dans le footer pour valider le bon serveur (staging / production). */
             'app_env' => (string) config('app.env', 'production'),
+            /** APP_PLATEFORME — « test » affiche le bandeau de la plateforme de tests, toute autre valeur vaut « prod ». */
+            'plateforme' => config('app.plateforme') === 'test' ? 'test' : 'prod',
         ]);
     }
 }

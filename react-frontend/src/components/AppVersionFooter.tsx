@@ -8,6 +8,7 @@ type ApiVersionPayload = {
   php: string
   api: string
   app_env?: string
+  plateforme?: string
 }
 
 function formatBuildDate(iso: string): string {
@@ -87,7 +88,8 @@ export default function AppVersionFooter({ variant = 'app', dock = false, demoHi
       ? 'API indisponible'
       : 'API…'
 
-  const dockLine = `Lab BTP v${__APP_VERSION__} · ${apiShort}`
+  const plateformeLabel = apiInfo ? (apiInfo.plateforme === 'test' ? 'TEST · ' : 'PROD · ') : ''
+  const dockLine = `${plateformeLabel}Lab BTP v${__APP_VERSION__} · ${apiShort}`
   const fullTitle = `${statusText}\n${frontLabel}\n${apiLabel}`
 
   const dockClass = dock && variant !== 'auth' ? ' app-version-footer--dock' : ''
